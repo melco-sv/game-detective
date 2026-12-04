@@ -1,0 +1,151 @@
+# Uji konten Bab 2 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# NIK di bawah berasal dari scripts/seed/ch02.ts (deterministik):
+#   9971021703917880 = pelaku, 9971010211796033 = pemilik van, 9971024809933925 = kurir van BE.
+steps:
+  laporan-pembajakan:
+    pass:
+      - "SELECT * FROM laporan_kejadian WHERE tanggal = '2026-07-09' AND distrik = 'Gerbang Timur'"
+      - "select keterangan, jenis, lokasi, distrik, tanggal, id from laporan_kejadian where distrik = 'Gerbang Timur' and tanggal = '2026-07-09' order by id desc"
+      - "SELECT * FROM laporan_kejadian WHERE distrik LIKE 'gerbang timur' AND tanggal BETWEEN '2026-07-09' AND '2026-07-09'"
+    fail:
+      - "SELECT * FROM laporan_kejadian WHERE tanggal = '2026-07-09'"
+      - "SELECT * FROM laporan_kejadian WHERE distrik = 'Gerbang Timur'"
+      - "SELECT keterangan FROM laporan_kejadian WHERE distrik = 'Gerbang Timur' AND tanggal = '2026-07-09'"
+      - "SELECT * FROM laporan_kejadian WHERE distrik = 'Gerbang Timur' AND tanggal = '2026-07-09' LIMIT 3"
+    expectMistake:
+      - { sql: "SELECT * FROM laporan_kejadian WHERE tanggal = '2026-07-09'", mistake: 0 }
+      - { sql: "SELECT * FROM laporan_kejadian WHERE distrik = 'Gerbang Timur'", mistake: 1 }
+
+  gerbang-terdekat:
+    pass:
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu >= '2026-07-09 21:30' AND waktu <= '2026-07-09 22:30'"
+      - "SELECT * FROM log_gerbang_tol WHERE (gerbang = 'Timur Utama' OR gerbang = 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' ORDER BY waktu"
+      - "SELECT plat_terbaca, waktu FROM log_gerbang_tol WHERE arah = 'masuk' AND gerbang IN ('Timur Selatan', 'Timur Utama') AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'"
+    fail:
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '21:30' AND '22:30'"
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'"
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu > '2026-07-09 21:30' AND waktu < '2026-07-09 22:30'"
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:29'"
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang = 'Timur Utama' AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'"
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang = 'Timur Utama' OR gerbang = 'Timur Selatan' AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'"
+      - "SELECT waktu, gerbang FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'"
+    expectMistake:
+      - { sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '21:30' AND '22:30'", mistake: 0 }
+      - { sql: "SELECT * FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '21:30' AND '22:30'", mistake: 1 }
+      - { sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'", mistake: 2 }
+      - { sql: "SELECT * FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'", mistake: 3 }
+      - { sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu > '2026-07-09 21:30' AND waktu < '2026-07-09 22:30'", mistake: 4 }
+      - { sql: "SELECT * FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu > '2026-07-09 21:30' AND waktu < '2026-07-09 22:30'", mistake: 5 }
+      - { sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang = 'Timur Utama' AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'", mistake: 6 }
+      - { sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang = 'Timur Selatan' AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'", mistake: 7 }
+      - { sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang = 'Timur Utama' OR gerbang = 'Timur Selatan' AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'", mistake: 8 }
+
+  plat-separuh:
+    pass:
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca LIKE 'B 73__ K%'"
+      - "SELECT * FROM log_gerbang_tol WHERE plat_terbaca LIKE 'b 73__ k%' AND arah = 'masuk' AND (gerbang = 'Timur Utama' OR gerbang = 'Timur Selatan') AND waktu >= '2026-07-09 21:30' AND waktu <= '2026-07-09 22:30'"
+      - "SELECT plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca LIKE 'B 73__ K__'"
+    fail:
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca LIKE 'B%73%K%'"
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca LIKE 'B 73% K%'"
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE plat_terbaca LIKE 'B 73__ K%'"
+      - "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca IN ('B 7341 KRT', 'B 7308 KLA')"
+    expectMistake:
+      - { sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca LIKE 'B%73%K%'", mistake: 0 }
+      - { sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca LIKE 'B 73% K%'", mistake: 1 }
+      - { sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca LIKE 'B 73%K%'", mistake: 2 }
+      - { sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE plat_terbaca LIKE 'B 73__ K%'", mistake: 3 }
+
+  cek-registrasi:
+    pass:
+      - "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') IN ('B7341KRT', 'B7308KLA')"
+      - "SELECT * FROM kendaraan WHERE UPPER(REPLACE(REPLACE(plat, '-', ''), ' ', '')) IN ('B7341KRT', 'B7308KLA')"
+      - "SELECT plat, status FROM kendaraan WHERE REPLACE(REPLACE(UPPER(plat), '-', ''), ' ', '') = 'B7341KRT' OR REPLACE(REPLACE(UPPER(plat), '-', ''), ' ', '') = 'B7308KLA'"
+    fail:
+      - "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE plat IN ('B 7341 KRT', 'B 7308 KLA')"
+      - "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE REPLACE(UPPER(plat), ' ', '') IN ('B7341KRT', 'B7308KLA')"
+      - "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE REPLACE(REPLACE(plat, ' ', ''), '-', '') IN ('B7341KRT', 'B7308KLA')"
+      - "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE plat LIKE 'B%7341%KRT' OR plat LIKE 'B%7308%KLA'"
+      # Hasilnya benar, tapi tanpa fungsi teks: diblokir queryUses.
+      - "SELECT * FROM kendaraan WHERE plat LIKE 'b7341krt' OR plat LIKE 'b-7308-kla'"
+    expectMistake:
+      - { sql: "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE plat IN ('B 7341 KRT', 'B 7308 KLA')", mistake: 0 }
+      - { sql: "SELECT * FROM kendaraan WHERE plat IN ('B 7341 KRT', 'B 7308 KLA')", mistake: 1 }
+      - { sql: "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE REPLACE(UPPER(plat), ' ', '') IN ('B7341KRT', 'B7308KLA')", mistake: 2 }
+      - { sql: "SELECT * FROM kendaraan WHERE REPLACE(UPPER(plat), ' ', '') IN ('B7341KRT', 'B7308KLA')", mistake: 3 }
+      - { sql: "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE REPLACE(REPLACE(plat, ' ', ''), '-', '') IN ('B7341KRT', 'B7308KLA')", mistake: 4 }
+      - { sql: "SELECT * FROM kendaraan WHERE REPLACE(REPLACE(plat, ' ', ''), '-', '') IN ('B7341KRT', 'B7308KLA')", mistake: 5 }
+      - { sql: "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE plat LIKE 'B%7341%KRT' OR plat LIKE 'B%7308%KLA'", mistake: 6 }
+      - { sql: "SELECT * FROM kendaraan WHERE plat LIKE 'B%7341%KRT' OR plat LIKE 'B%7308%KLA'", mistake: 7 }
+
+  jejak-van:
+    pass:
+      - "SELECT DISTINCT gerbang FROM log_gerbang_tol WHERE plat_terbaca = 'B 7341 KRT' AND waktu >= '2026-07-02'"
+      - "SELECT DISTINCT gerbang FROM log_gerbang_tol WHERE plat_terbaca = 'B 7341 KRT' AND waktu > '2026-07-02' ORDER BY gerbang"
+      - "SELECT gerbang AS g FROM log_gerbang_tol WHERE plat_terbaca = 'B 7341 KRT' AND waktu BETWEEN '2026-07-02 00:00' AND '2026-07-09 23:59' GROUP BY gerbang"
+    fail:
+      - "SELECT gerbang FROM log_gerbang_tol WHERE plat_terbaca = 'B 7341 KRT' AND waktu >= '2026-07-02'"
+      - "SELECT DISTINCT gerbang FROM log_gerbang_tol WHERE plat_terbaca = 'B 7341 KRT'"
+      - "SELECT DISTINCT gerbang FROM log_gerbang_tol WHERE plat_terbaca LIKE '%7341%' AND waktu >= '2026-07-02'"
+      - "SELECT DISTINCT gerbang, arah FROM log_gerbang_tol WHERE plat_terbaca = 'B 7341 KRT' AND waktu >= '2026-07-02'"
+    expectMistake:
+      - { sql: "SELECT gerbang FROM log_gerbang_tol WHERE plat_terbaca = 'B 7341 KRT' AND waktu >= '2026-07-02'", mistake: 0 }
+      - { sql: "SELECT DISTINCT gerbang FROM log_gerbang_tol WHERE plat_terbaca = 'B 7341 KRT'", mistake: 1 }
+      - { sql: "SELECT DISTINCT gerbang FROM log_gerbang_tol WHERE plat_terbaca LIKE '%7341%' AND waktu >= '2026-07-02'", mistake: 2 }
+
+  masih-terparkir:
+    pass:
+      - "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND waktu_keluar IS NULL"
+      - "SELECT * FROM log_parkir WHERE waktu_keluar IS NULL AND UPPER(REPLACE(REPLACE(plat, '-', ''), ' ', '')) = 'B7341KRT'"
+      - "SELECT plat, lokasi, nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND waktu_keluar IS NULL"
+    fail:
+      - "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND waktu_keluar = NULL"
+      - "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'"
+      - "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE plat LIKE '%7341%' AND waktu_keluar IS NULL"
+      - "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE plat = 'B 7341 KRT' AND waktu_keluar IS NULL"
+      # Hasilnya benar, tapi tanpa IS NULL: diblokir queryUses.
+      - "SELECT * FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND waktu_masuk >= '2026-07-09 22:00'"
+    expectMistake:
+      - { sql: "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND waktu_keluar = NULL", mistake: 0 }
+      - { sql: "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE plat = 'B 7341 KRT' AND waktu_keluar IS NULL", mistake: 0 }
+      - { sql: "SELECT * FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND waktu_keluar = NULL", mistake: 1 }
+      - { sql: "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'", mistake: 2 }
+      - { sql: "SELECT * FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'", mistake: 3 }
+      - { sql: "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE plat LIKE '%7341%' AND waktu_keluar IS NULL", mistake: 4 }
+      - { sql: "SELECT * FROM log_parkir WHERE plat LIKE '%7341%' AND waktu_keluar IS NULL", mistake: 5 }
+
+  penitip-ktp:
+    pass:
+      - "SELECT DISTINCT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND nik_penitip IS NOT NULL"
+      - "SELECT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND nik_penitip IS NOT NULL GROUP BY nik_penitip"
+      - "SELECT DISTINCT nik_penitip AS nik FROM log_parkir WHERE UPPER(REPLACE(REPLACE(plat, '-', ''), ' ', '')) = 'B7341KRT' AND jenis_parkir = 'inap'"
+    fail:
+      - "SELECT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND nik_penitip IS NOT NULL"
+      - "SELECT DISTINCT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'"
+      - "SELECT DISTINCT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND nik_penitip != NULL"
+      - "SELECT DISTINCT nik_penitip FROM log_parkir WHERE plat LIKE '%7341%' AND nik_penitip IS NOT NULL"
+      - "SELECT DISTINCT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND waktu_keluar IS NULL"
+    expectMistake:
+      - { sql: "SELECT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND nik_penitip IS NOT NULL", mistake: 0 }
+      - { sql: "SELECT DISTINCT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'", mistake: 1 }
+      - { sql: "SELECT DISTINCT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND nik_penitip != NULL", mistake: 2 }
+      - { sql: "SELECT DISTINCT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND nik_penitip <> NULL", mistake: 2 }
+      - { sql: "SELECT DISTINCT nik_penitip FROM log_parkir WHERE plat LIKE '%7341%' AND nik_penitip IS NOT NULL", mistake: 3 }
+
+  sopir-lama:
+    pass:
+      - "SELECT DISTINCT sopir, nik_sopir FROM laporan_ekspedisi WHERE nik_sopir IN ('9971021703917880', '9971010211796033')"
+      - "SELECT * FROM laporan_ekspedisi WHERE nik_sopir IN ('9971010211796033', '9971021703917880')"
+      - "SELECT DISTINCT sopir, nik_sopir FROM laporan_ekspedisi WHERE nik_sopir = '9971021703917880' OR nik_sopir = '9971010211796033'"
+    fail:
+      - "SELECT DISTINCT sopir, nik_sopir FROM laporan_ekspedisi WHERE tanggal = '2026-07-09'"
+      - "SELECT DISTINCT sopir, nik_sopir FROM laporan_ekspedisi WHERE plat_armada = 'B 9046 KXE'"
+      - "SELECT DISTINCT sopir, nik_sopir FROM laporan_ekspedisi WHERE nik_sopir = '9971010211796033'"
+      - "SELECT DISTINCT sopir, nik_sopir FROM laporan_ekspedisi"
+    expectMistake:
+      - { sql: "SELECT DISTINCT sopir, nik_sopir FROM laporan_ekspedisi WHERE tanggal = '2026-07-09'", mistake: 0 }
+      - { sql: "SELECT DISTINCT sopir, nik_sopir FROM laporan_ekspedisi WHERE plat_armada = 'B 9046 KXE'", mistake: 1 }
+
+report:
+  pass: ["Rangga Pramudya", "  rangga   PRAMUDYA ", "Pak Rangga Pramudya", "Rangga Pramudya."]
+  fail: ["Agustinus Seran", "Rangga", "Pramudya", "Wawan Setiadi", "Ratna Kusumawati", "Anjani Rukmasari", "Rangga Pratama"]

@@ -1,0 +1,668 @@
+formatVersion: 1
+id: ch02-kurir-hantu-di-gerbang-tol
+slug: kurir-hantu-di-gerbang-tol
+order: 2
+version: 1.0.0
+locale: id-ID
+title: "Kurir Hantu di Gerbang Tol"
+tagline: "Saksi hanya ingat separuh plat. Kamera tol ingat semuanya."
+synopsis: >
+  Truk boks Wiralaga Lintas Ekspres berisi 1.200 ponsel baru dibawa kabur dari rest area
+  di Distrik Gerbang Timur saat sopirnya makan. Tidak ada yang terluka. Saksi melihat van putih
+  berstiker ekspedisi memindahkan kardus, padahal ekspedisi itu tidak punya van. Saksi hanya
+  ingat sebagian plat nomornya, dan van itu melaju ke gerbang tol.
+difficulty: menengah
+estimatedMinutes: 30
+concepts: [like, in, between, "null", distinct, string-fn]
+engine: sqlite
+violence: none
+# unlock: default (terbuka setelah Bab 1 selesai)
+setting: { city: Wiralaga, district: "Gerbang Timur", date: "2026-07-09", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; menulis petunjuk di panel Bantuan" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch02.ts (npm run content:seed:ch02). Jangan diedit manual.
+  seed:
+    - seed/01_laporan_kejadian.sql
+    - seed/02_penduduk.sql
+    - seed/03_kendaraan.sql
+    - seed/04_log_gerbang_tol.sql
+    - seed/05_log_parkir.sql
+    - seed/06_laporan_ekspedisi.sql
+  tables:
+    - name: laporan_kejadian
+      label: "Laporan Kejadian"
+      icon: dokumen
+      description: "Semua laporan yang masuk ke DID, 1-10 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor laporan" }
+        - { name: tanggal, type: TEXT, description: "Tanggal kejadian (YYYY-MM-DD)", example: "2026-07-09" }
+        - { name: distrik, type: TEXT, description: "Distrik di Wiralaga", example: "Gerbang Timur" }
+        - { name: lokasi, type: TEXT, description: "Lokasi kejadian" }
+        - { name: jenis, type: TEXT, description: "Jenis kejadian", example: "Pencurian Muatan" }
+        - { name: keterangan, type: TEXT, description: "Uraian singkat kejadian" }
+    - name: log_gerbang_tol
+      label: "Kamera Gerbang Tol"
+      icon: kamera
+      description: "Setiap kendaraan yang masuk atau keluar gerbang tol Wiralaga, 1-9 Juli 2026. Plat dibaca mesin dengan format seragam."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor rekaman" }
+        - { name: waktu, type: TEXT, description: "Tanggal dan jam (YYYY-MM-DD HH:MM, WIB)", example: "2026-07-09 21:52" }
+        - { name: gerbang, type: TEXT, description: "Nama gerbang tol", example: "Timur Selatan" }
+        - { name: arah, type: TEXT, description: "'masuk' atau 'keluar' tol" }
+        - { name: plat_terbaca, type: TEXT, description: "Plat terbaca kamera, format 'B 1234 XYZ'. NULL bila tidak terbaca.", example: "B 1234 XYZ" }
+        - { name: golongan, type: TEXT, description: "Golongan kendaraan tol: 'I' (mobil), 'II'/'III' (truk)" }
+    - name: kendaraan
+      label: "Registrasi Kendaraan"
+      icon: kendaraan
+      description: "Data registrasi kendaraan Wiralaga. Plat diketik tangan petugas, formatnya tidak seragam."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor registrasi" }
+        - { name: plat, type: TEXT, description: "Plat nomor sebagaimana diketik petugas", example: "b 1234 xyz" }
+        - { name: merek, type: TEXT, description: "Merek kendaraan" }
+        - { name: jenis, type: TEXT, description: "Jenis kendaraan", example: "Van" }
+        - { name: warna, type: TEXT, description: "Warna" }
+        - { name: tahun, type: INTEGER, description: "Tahun pembuatan" }
+        - { name: nik_pemilik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemilik. NULL = kendaraan perusahaan." }
+        - { name: status, type: TEXT, description: "'Aktif', 'Diblokir', atau 'Dilaporkan hilang'" }
+        - { name: tanggal_status, type: TEXT, description: "Tanggal status terakhir berubah (YYYY-MM-DD). NULL bila tidak pernah berubah." }
+    - name: log_parkir
+      label: "Catatan Parkir"
+      icon: peta
+      description: "Catatan tiga lahan parkir di Wiralaga timur, 1-10 Juli 2026. Plat ditulis tangan petugas."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor karcis" }
+        - { name: lokasi, type: TEXT, description: "Lahan parkir", example: "Dermaga Baruna" }
+        - { name: plat, type: TEXT, description: "Plat sebagaimana ditulis petugas" }
+        - { name: jenis_parkir, type: TEXT, description: "'harian' atau 'inap' (menginap, wajib titip KTP)" }
+        - { name: waktu_masuk, type: TEXT, description: "YYYY-MM-DD HH:MM (WIB)" }
+        - { name: waktu_keluar, type: TEXT, description: "YYYY-MM-DD HH:MM (WIB). NULL = kendaraan masih di dalam." }
+        - { name: nik_penitip, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pada KTP yang dititipkan. NULL untuk parkir harian." }
+    - name: laporan_ekspedisi
+      label: "Kiriman Wiralaga Lintas Ekspres"
+      icon: buku
+      description: "Daftar kiriman ekspedisi Wiralaga Lintas Ekspres, Mei-Juli 2026."
+      columns:
+        - { name: no_resi, type: TEXT, key: PK, description: "Nomor resi", example: "WLE-260709-001" }
+        - { name: tanggal, type: TEXT, description: "Tanggal berangkat (YYYY-MM-DD)" }
+        - { name: pengirim, type: TEXT, description: "Pengirim barang" }
+        - { name: penerima, type: TEXT, description: "Penerima barang" }
+        - { name: tujuan, type: TEXT, description: "Distrik tujuan" }
+        - { name: isi, type: TEXT, description: "Isi kiriman" }
+        - { name: nilai_barang, type: INTEGER, description: "Nilai barang (rupiah). NULL = tidak dideklarasikan." }
+        - { name: plat_armada, type: TEXT, description: "Plat truk ekspedisi", example: "B 9046 KXE" }
+        - { name: sopir, type: TEXT, description: "Nama sopir" }
+        - { name: nik_sopir, type: TEXT, key: FK, references: penduduk.nik, description: "NIK sopir" }
+        - { name: status, type: TEXT, description: "'Terkirim', 'Rusak', atau 'Hilang'" }
+        - { name: klaim_asuransi, type: TEXT, description: "'Diajukan' atau 'Dibayar'. NULL = tidak ada klaim." }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · pemanasan (WHERE + AND) ─────────────
+  - id: laporan-pembajakan
+    title: "Laporan malam itu"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Tampilkan SEMUA kolom laporan kejadian di distrik 'Gerbang Timur'
+      pada tanggal 9 Juli 2026.
+    concepts: [select, where]
+    relatedTables: [laporan_kejadian]
+    starterSql: "SELECT * FROM laporan_kejadian LIMIT 10;"
+    validator:
+      type: resultEquals
+      solution: |
+        SELECT * FROM laporan_kejadian
+        WHERE distrik = 'Gerbang Timur' AND tanggal = '2026-07-09';
+      options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT * FROM laporan_kejadian WHERE tanggal = '2026-07-09'"
+          message: "Ada laporan dari distrik lain yang ikut tampil. Tambahkan syarat distrik dengan AND."
+        - sql: "SELECT * FROM laporan_kejadian WHERE distrik = 'Gerbang Timur'"
+          message: "Ada laporan Gerbang Timur dari hari lain. Saring juga tanggalnya."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Cukup satu sheet. Saring dengan dua syarat sekaligus, persis seperti kasus galeri: tempat dan hari kejadian."
+      - level: 2
+        kind: tables
+        body: "Sheet `laporan_kejadian`, kolom `distrik` dan `tanggal`. Format tanggal: `'YYYY-MM-DD'`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |
+          SELECT *
+          FROM laporan_kejadian
+          WHERE distrik = '____'
+            AND tanggal = '____';
+      - level: 4
+        kind: solution
+        body: |
+          - `SELECT *` -> ambil semua kolom.
+          - `WHERE distrik = 'Gerbang Timur'` -> hanya laporan dari distrik itu.
+          - `AND tanggal = '2026-07-09'` -> dan hanya pada malam pembajakan.
+        insertSql: |
+          SELECT *
+          FROM laporan_kejadian
+          WHERE distrik = 'Gerbang Timur'
+            AND tanggal = '2026-07-09';
+    onComplete: "Empat laporan. Truk dibawa dari Rest Area KM 14 antara 20.45 dan 20.55, saksi melihat kardus dipindah ke van putih berstiker ekspedisi, dan konser di Lapangan Gerbang Timur bubar pukul 21.30. Saksi ingat sebagian plat van: kode B, empat angka diawali 73, huruf belakang diawali K."
+    suggestNote: { title: "Keterangan saksi: plat B 73.. K..", tags: [laporan, saksi] }
+
+  # ───────────── 2 · IN + BETWEEN ─────────────
+  - id: gerbang-terdekat
+    title: "Dua gerbang, satu jam"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Tampilkan kendaraan yang MASUK tol lewat gerbang 'Timur Utama' atau 'Timur Selatan'
+      antara pukul 21:30 dan 22:30 (kedua batas ikut) pada 9 Juli 2026.
+      Kolom: id, waktu, gerbang, plat_terbaca.
+    concepts: [in, between]
+    relatedTables: [log_gerbang_tol]
+    validator:
+      type: any
+      of:
+        - type: keyColumn
+          column: id
+          compare: set
+          solution: &sol-gerbang |
+            SELECT id, waktu, gerbang, plat_terbaca
+            FROM log_gerbang_tol
+            WHERE gerbang IN ('Timur Utama', 'Timur Selatan')
+              AND arah = 'masuk'
+              AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30';
+        - type: keyColumn
+          column: plat_terbaca
+          compare: multiset
+          ignoreNulls: false
+          solution: *sol-gerbang
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '21:30' AND '22:30'"
+          message: "Hasilnya kosong. Kolom `waktu` berisi tanggal DAN jam, mis. '2026-07-09 21:52'. Batas BETWEEN juga harus lengkap: '2026-07-09 21:30'."
+        - sql: "SELECT * FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '21:30' AND '22:30'"
+          message: "Hasilnya kosong. Kolom `waktu` berisi tanggal DAN jam, mis. '2026-07-09 21:52'. Batas BETWEEN juga harus lengkap: '2026-07-09 21:30'."
+        - sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'"
+          message: "Kendaraan yang KELUAR tol ikut terbawa. Van itu masuk tol, jadi saring juga kolom `arah`."
+        - sql: "SELECT * FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'"
+          message: "Kendaraan yang KELUAR tol ikut terbawa. Van itu masuk tol, jadi saring juga kolom `arah`."
+        - sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu > '2026-07-09 21:30' AND waktu < '2026-07-09 22:30'"
+          message: "Beberapa kendaraan yang masuk tepat pukul 21:30 atau 22:30 tertinggal. `>` dan `<` tidak mencakup batasnya; BETWEEN mencakup keduanya."
+        - sql: "SELECT * FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu > '2026-07-09 21:30' AND waktu < '2026-07-09 22:30'"
+          message: "Beberapa kendaraan yang masuk tepat pukul 21:30 atau 22:30 tertinggal. `>` dan `<` tidak mencakup batasnya; BETWEEN mencakup keduanya."
+        - sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang = 'Timur Utama' AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'"
+          message: "Baru satu gerbang. Van bisa lewat Timur Utama atau Timur Selatan; pakai IN untuk dua nilai sekaligus."
+        - sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang = 'Timur Selatan' AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'"
+          message: "Baru satu gerbang. Van bisa lewat Timur Utama atau Timur Selatan; pakai IN untuk dua nilai sekaligus."
+        - sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang = 'Timur Utama' OR gerbang = 'Timur Selatan' AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'"
+          message: "AND dikerjakan lebih dulu daripada OR, jadi semua rekaman Timur Utama dari jam berapa pun ikut terbawa. Bungkus OR dengan kurung, atau lebih rapi: `gerbang IN (...)`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Tiga syarat: dua gerbang terdekat, arah perjalanan, dan satu jam setelah konser bubar. Untuk 'salah satu dari beberapa nilai' ada cara yang lebih ringkas daripada OR berulang."
+      - level: 2
+        kind: tables
+        body: "Sheet `log_gerbang_tol`: kolom `gerbang`, `arah` (`'masuk'`/`'keluar'`), dan `waktu`. Isi `waktu` adalah tanggal dan jam sekaligus, format `'YYYY-MM-DD HH:MM'`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT id, waktu, gerbang, plat_terbaca
+          FROM log_gerbang_tol
+          WHERE gerbang IN ('____', '____')
+            AND arah = '____'
+            AND waktu BETWEEN '____' AND '____';
+      - level: 4
+        kind: solution
+        body: |
+          - `gerbang IN ('Timur Utama', 'Timur Selatan')` -> sama dengan dua syarat yang digabung OR.
+          - `arah = 'masuk'` -> van menuju tol, bukan keluar.
+          - `BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'` -> kedua batas ikut. Batasnya ditulis lengkap dengan tanggal, sama seperti isi kolom.
+        insertSql: |
+          SELECT id, waktu, gerbang, plat_terbaca
+          FROM log_gerbang_tol
+          WHERE gerbang IN ('Timur Utama', 'Timur Selatan')
+            AND arah = 'masuk'
+            AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30';
+    onComplete: "Lebih dari lima puluh kendaraan dalam satu jam. Antrean konser jadi tempat bersembunyi yang sempurna. Sekarang saring dengan ingatan saksi."
+    suggestNote: { title: "Masuk tol Timur Utama/Selatan 21:30-22:30", tags: [bukti] }
+
+  # ───────────── 3 · LIKE dengan % dan _ ─────────────
+  - id: plat-separuh
+    title: "Separuh plat"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Dari kendaraan di langkah 2, cari yang platnya cocok dengan ingatan saksi:
+      kode wilayah tepat B (bukan BE atau BG), empat angka diawali 73,
+      dan huruf belakang diawali K. Kolom: id, waktu, gerbang, plat_terbaca.
+    concepts: [like]
+    relatedTables: [log_gerbang_tol]
+    validator:
+      type: all
+      of:
+        - type: any
+          of:
+            - type: keyColumn
+              column: id
+              compare: set
+              solution: &sol-plat |
+                SELECT id, waktu, gerbang, plat_terbaca
+                FROM log_gerbang_tol
+                WHERE gerbang IN ('Timur Utama', 'Timur Selatan')
+                  AND arah = 'masuk'
+                  AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'
+                  AND plat_terbaca LIKE 'B 73__ K%';
+            - type: keyColumn
+              column: plat_terbaca
+              compare: multiset
+              solution: *sol-plat
+        - type: queryUses
+          require: [like]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih LIKE. Tulis ingatan saksi sebagai pola dengan `_` dan `%`, bukan daftar plat yang disalin dari hasil."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca LIKE 'B%73%K%'"
+          message: "Pola `'B%'` juga menangkap plat berkode BE, dan `%` di tengah boleh berisi angka lain sebelum 73. Tulis spasinya: kode B, spasi, lalu 73."
+        - sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca LIKE 'B 73% K%'"
+          message: "`%` bisa berarti satu karakter atau sepuluh. Saksi ingat EMPAT angka: setelah 73 ada tepat dua angka lagi. Pakai `_` untuk tepat satu karakter."
+        - sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE gerbang IN ('Timur Utama', 'Timur Selatan') AND arah = 'masuk' AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30' AND plat_terbaca LIKE 'B 73%K%'"
+          message: "Ada plat yang huruf K-nya bukan huruf pertama di bagian belakang, dan ada yang angkanya cuma tiga. Pakai `_` untuk dua angka sisanya, lalu spasi, lalu K."
+        - sql: "SELECT id, waktu, gerbang, plat_terbaca FROM log_gerbang_tol WHERE plat_terbaca LIKE 'B 73__ K%'"
+          message: "Pola platnya sudah tepat, tapi syarat gerbang, arah, dan jam dari langkah 2 hilang. Gabungkan keduanya."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Tambahkan satu syarat lagi ke query langkah 2: bentuk plat yang diingat saksi. Kamu tidak tahu semua karakternya, jadi butuh pola, bukan nilai persis."
+      - level: 2
+        kind: tables
+        body: "Kolom `plat_terbaca`. Kamera tol menulis plat dengan format seragam: kode wilayah, spasi, angka, spasi, huruf (mis. `'B 1234 XYZ'`). Di LIKE, `_` berarti tepat satu karakter dan `%` berarti berapa pun karakter, termasuk nol."
+      - level: 3
+        kind: skeleton
+        body: "Tambahkan baris terakhir ini ke query langkah 2:"
+        insertSql: |
+          SELECT id, waktu, gerbang, plat_terbaca
+          FROM log_gerbang_tol
+          WHERE gerbang IN ('Timur Utama', 'Timur Selatan')
+            AND arah = 'masuk'
+            AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'
+            AND plat_terbaca LIKE '____';
+      - level: 4
+        kind: solution
+        body: |
+          Pola `'B 73__ K%'` dibaca dari kiri:
+          - `B` lalu spasi -> kode wilayah tepat B (BE dan BG gugur karena huruf keduanya bukan spasi).
+          - `73__` -> angka diawali 73, lalu tepat dua karakter lagi: empat angka.
+          - spasi lalu `K` -> huruf belakang diawali K.
+          - `%` -> sisa huruf apa saja.
+        insertSql: |
+          SELECT id, waktu, gerbang, plat_terbaca
+          FROM log_gerbang_tol
+          WHERE gerbang IN ('Timur Utama', 'Timur Selatan')
+            AND arah = 'masuk'
+            AND waktu BETWEEN '2026-07-09 21:30' AND '2026-07-09 22:30'
+            AND plat_terbaca LIKE 'B 73__ K%';
+    onComplete: "Tinggal dua: B 7341 KRT masuk Timur Selatan pukul 21.52, dan B 7308 KLA masuk Timur Utama pukul 22.14. Van BE 7341 KRT yang lewat tiga menit lebih awal gugur: kode wilayahnya BE, bukan B."
+    suggestNote: { title: "Dua plat cocok: B 7341 KRT & B 7308 KLA", tags: [tersangka, bukti] }
+
+  # ───────────── 4 · fungsi teks (UPPER/REPLACE) + IN ─────────────
+  - id: cek-registrasi
+    title: "Plat yang diketik tangan"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Cari kedua plat itu (B 7341 KRT dan B 7308 KLA) di sheet kendaraan.
+      Plat di sheet ini diketik tangan dengan format yang tidak seragam, jadi rapikan dulu
+      sebelum dibandingkan. Kolom: id, plat, jenis, warna, nik_pemilik, status, tanggal_status.
+    concepts: [string-fn, in]
+    relatedTables: [kendaraan]
+    validator:
+      type: all
+      of:
+        - type: any
+          of:
+            - type: keyColumn
+              column: id
+              compare: set
+              solution: &sol-registrasi |
+                SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status
+                FROM kendaraan
+                WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') IN ('B7341KRT', 'B7308KLA');
+            - type: keyColumn
+              column: plat
+              compare: set
+              solution: *sol-registrasi
+        - type: queryUses
+          require: [string-fn]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih fungsi teks. Rapikan kolom plat dengan UPPER() dan REPLACE() lalu bandingkan persis, supaya tidak ada format tulisan yang lolos."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE plat IN ('B 7341 KRT', 'B 7308 KLA')"
+          message: "Hasilnya kosong. Petugas registrasi tidak menulis plat seperti kamera tol: ada yang tanpa spasi, huruf kecil, atau memakai tanda hubung. Rapikan kolom `plat` dengan UPPER() dan REPLACE()."
+        - sql: "SELECT * FROM kendaraan WHERE plat IN ('B 7341 KRT', 'B 7308 KLA')"
+          message: "Hasilnya kosong. Petugas registrasi tidak menulis plat seperti kamera tol: ada yang tanpa spasi, huruf kecil, atau memakai tanda hubung. Rapikan kolom `plat` dengan UPPER() dan REPLACE()."
+        - sql: "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE REPLACE(UPPER(plat), ' ', '') IN ('B7341KRT', 'B7308KLA')"
+          message: "Satu plat masih lolos. Ada yang ditulis dengan tanda hubung (`-`): REPLACE sekali lagi untuk membuangnya."
+        - sql: "SELECT * FROM kendaraan WHERE REPLACE(UPPER(plat), ' ', '') IN ('B7341KRT', 'B7308KLA')"
+          message: "Satu plat masih lolos. Ada yang ditulis dengan tanda hubung (`-`): REPLACE sekali lagi untuk membuangnya."
+        - sql: "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE REPLACE(REPLACE(plat, ' ', ''), '-', '') IN ('B7341KRT', 'B7308KLA')"
+          message: "Satu plat masih lolos karena ditulis huruf kecil. `=` dan IN membedakan huruf besar dan kecil; bungkus kolomnya dengan UPPER()."
+        - sql: "SELECT * FROM kendaraan WHERE REPLACE(REPLACE(plat, ' ', ''), '-', '') IN ('B7341KRT', 'B7308KLA')"
+          message: "Satu plat masih lolos karena ditulis huruf kecil. `=` dan IN membedakan huruf besar dan kecil; bungkus kolomnya dengan UPPER()."
+        - sql: "SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status FROM kendaraan WHERE plat LIKE 'B%7341%KRT' OR plat LIKE 'B%7308%KLA'"
+          message: "Pola `'B%'` ikut menangkap van berplat BE 7341 KRT. Rapikan platnya dengan UPPER() dan REPLACE(), lalu bandingkan persis."
+        - sql: "SELECT * FROM kendaraan WHERE plat LIKE 'B%7341%KRT' OR plat LIKE 'B%7308%KLA'"
+          message: "Pola `'B%'` ikut menangkap van berplat BE 7341 KRT. Rapikan platnya dengan UPPER() dan REPLACE(), lalu bandingkan persis."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Samakan dulu bentuknya: buang semua spasi dan tanda hubung, jadikan huruf besar semua, baru cocokkan dengan dua plat dari langkah 3 yang juga ditulis rapat."
+      - level: 2
+        kind: tables
+        body: "Sheet `kendaraan`, kolom `plat`. `UPPER(teks)` mengubah ke huruf besar. `REPLACE(teks, 'cari', 'ganti')` mengganti semua kemunculan, dan bisa dibungkus berlapis: `REPLACE(REPLACE(...), ...)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status
+          FROM kendaraan
+          WHERE REPLACE(REPLACE(UPPER(plat), '____', ''), '____', '')
+                IN ('____', '____');
+      - level: 4
+        kind: solution
+        body: |
+          - `UPPER(plat)` -> 'b7341krt' menjadi 'B7341KRT'.
+          - `REPLACE(..., ' ', '')` -> buang spasi.
+          - `REPLACE(..., '-', '')` -> buang tanda hubung.
+          - Daftar di `IN (...)` ditulis dalam bentuk rapi yang sama: tanpa spasi, huruf besar.
+        insertSql: |
+          SELECT id, plat, jenis, warna, nik_pemilik, status, tanggal_status
+          FROM kendaraan
+          WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '')
+                IN ('B7341KRT', 'B7308KLA');
+    onComplete: "B 7308 KLA ternyata sedan hitam. B 7341 KRT memang van putih, tetapi statusnya 'Dilaporkan hilang' sejak 2 Juli. Pemiliknya melapor kehilangan seminggu sebelum pembajakan. Plat aslinya, van curian."
+    suggestNote: { title: "B 7341 KRT: van putih, dilaporkan hilang 2 Juli", tags: [bukti] }
+
+  # ───────────── 5 · DISTINCT ─────────────
+  - id: jejak-van
+    title: "Ke mana saja van itu"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Sejak dilaporkan hilang pada 2 Juli 2026, lewat gerbang tol mana saja van B 7341 KRT?
+      Tampilkan kolom gerbang saja, setiap gerbang SATU kali.
+    concepts: [distinct, where]
+    relatedTables: [log_gerbang_tol]
+    validator:
+      type: resultEquals
+      solution: |
+        SELECT DISTINCT gerbang
+        FROM log_gerbang_tol
+        WHERE plat_terbaca = 'B 7341 KRT'
+          AND waktu >= '2026-07-02';
+      options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT gerbang FROM log_gerbang_tol WHERE plat_terbaca = 'B 7341 KRT' AND waktu >= '2026-07-02'"
+          message: "Gerbang yang sama muncul berkali-kali. Tambahkan DISTINCT setelah SELECT supaya setiap gerbang tampil sekali."
+        - sql: "SELECT DISTINCT gerbang FROM log_gerbang_tol WHERE plat_terbaca = 'B 7341 KRT'"
+          message: "Sebagian gerbang itu dari perjalanan 1 Juli, saat van masih di tangan pemiliknya. Batasi waktunya mulai 2 Juli."
+        - sql: "SELECT DISTINCT gerbang FROM log_gerbang_tol WHERE plat_terbaca LIKE '%7341%' AND waktu >= '2026-07-02'"
+          message: "Pola `'%7341%'` ikut menangkap BE 7341 KRT dan B 7341 TKR. Kamera tol menulis plat dengan rapi, jadi cocokkan persis dengan `=`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Ambil semua lintasan van itu sejak hari ia hilang, lalu buang nama gerbang yang berulang."
+      - level: 2
+        kind: tables
+        body: "Sheet `log_gerbang_tol`, kolom `plat_terbaca` (format kamera: `'B 7341 KRT'`), `waktu`, dan `gerbang`. Kata kunci untuk membuang baris kembar ditulis tepat setelah SELECT."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT ____ gerbang
+          FROM log_gerbang_tol
+          WHERE plat_terbaca = '____'
+            AND waktu >= '____';
+      - level: 4
+        kind: solution
+        body: |
+          - `SELECT DISTINCT gerbang` -> setiap nama gerbang hanya tampil sekali.
+          - `plat_terbaca = 'B 7341 KRT'` -> kamera menulis plat dengan rapi, jadi `=` cukup.
+          - `waktu >= '2026-07-02'` -> teks '2026-07-02 22:50' lebih besar dari '2026-07-02', jadi seluruh 2 Juli ikut.
+        insertSql: |
+          SELECT DISTINCT gerbang
+          FROM log_gerbang_tol
+          WHERE plat_terbaca = 'B 7341 KRT'
+            AND waktu >= '2026-07-02';
+    onComplete: "Hanya dua gerbang: Timur Selatan dan Baruna, bolak-balik. Sebelum dicuri, pemiliknya lewat Timur Utama dan Kota Lama. Sejak dicuri, van itu 'pulang' ke Baruna."
+    suggestNote: { title: "Van curian bolak-balik Timur Selatan - Baruna", tags: [bukti] }
+
+  # ───────────── 6 · IS NULL (+ fungsi teks) ─────────────
+  - id: masih-terparkir
+    title: "Belum pernah keluar"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Cari catatan parkir van B 7341 KRT yang BELUM keluar sampai data ditarik.
+      Plat di log_parkir ditulis tangan petugas.
+      Kolom: id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip.
+    concepts: ["null", string-fn]
+    relatedTables: [log_parkir]
+    validator:
+      type: all
+      of:
+        - type: any
+          of:
+            - type: keyColumn
+              column: id
+              compare: set
+              solution: &sol-parkir |
+                SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip
+                FROM log_parkir
+                WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'
+                  AND waktu_keluar IS NULL;
+            - type: keyColumn
+              column: plat
+              compare: set
+              solution: *sol-parkir
+        - type: queryUses
+          require: ["null"]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih NULL. Kendaraan yang masih di dalam tidak punya waktu keluar: saring dengan `waktu_keluar IS NULL`."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND waktu_keluar = NULL"
+          message: "Hasilnya kosong. Dua penyebab yang paling sering: `= NULL` (selalu gagal, bahkan untuk sel kosong; pakai `IS NULL`), atau plat yang belum dirapikan seperti di langkah 4."
+        - sql: "SELECT * FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND waktu_keluar = NULL"
+          message: "Hasilnya kosong. Dua penyebab yang paling sering: `= NULL` (selalu gagal, bahkan untuk sel kosong; pakai `IS NULL`), atau plat yang belum dirapikan seperti di langkah 4."
+        - sql: "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'"
+          message: "Itu semua catatan parkir van tersebut. Yang masih di dalam belum punya `waktu_keluar`, artinya nilainya NULL."
+        - sql: "SELECT * FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'"
+          message: "Itu semua catatan parkir van tersebut. Yang masih di dalam belum punya `waktu_keluar`, artinya nilainya NULL."
+        - sql: "SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip FROM log_parkir WHERE plat LIKE '%7341%' AND waktu_keluar IS NULL"
+          message: "Van berplat BE 7341 KRT juga masih parkir. Rapikan platnya dan cocokkan persis dengan 'B7341KRT'."
+        - sql: "SELECT * FROM log_parkir WHERE plat LIKE '%7341%' AND waktu_keluar IS NULL"
+          message: "Van berplat BE 7341 KRT juga masih parkir. Rapikan platnya dan cocokkan persis dengan 'B7341KRT'."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Dua syarat: plat van itu (dalam bentuk apa pun petugas menulisnya) dan catatan yang belum punya jam keluar."
+      - level: 2
+        kind: tables
+        body: "Sheet `log_parkir`, kolom `plat` (ditulis tangan; rapikan seperti langkah 4) dan `waktu_keluar`. Sel kosong di SQL bernama NULL, dan NULL tidak bisa dibandingkan dengan `=`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip
+          FROM log_parkir
+          WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = '____'
+            AND waktu_keluar ____;
+      - level: 4
+        kind: solution
+        body: |
+          - Baris `WHERE REPLACE(...)` -> plat dirapikan dulu, lalu dicocokkan persis.
+          - `waktu_keluar IS NULL` -> hanya kendaraan yang belum keluar. `= NULL` tidak pernah bernilai benar.
+        insertSql: |
+          SELECT id, lokasi, plat, waktu_masuk, waktu_keluar, nik_penitip
+          FROM log_parkir
+          WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'
+            AND waktu_keluar IS NULL;
+    onComplete: "Van itu masih di Parkir Inap Dermaga Baruna sejak 22.58, satu jam setelah pembajakan. Tim lapangan menemukannya kosong, dengan stiker ekspedisi palsu di pintunya. KTP yang dititipkan malam itu bernomor NIK yang sama dengan nik_pemilik van di langkah 4: pemiliknya sendiri."
+    suggestNote: { title: "Van di Dermaga Baruna, KTP atas NIK pemilik", tags: [bukti, tersangka] }
+
+  # ───────────── 7 · puncak: DISTINCT + IS NOT NULL + fungsi teks ─────────────
+  - id: penitip-ktp
+    title: "KTP di loket parkir"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Sejak awal, KTP siapa saja yang pernah dititipkan untuk van B 7341 KRT?
+      Tampilkan kolom nik_penitip saja: setiap NIK SATU kali, tanpa baris kosong.
+    concepts: [distinct, "null", string-fn]
+    relatedTables: [log_parkir]
+    validator:
+      type: keyColumn
+      column: nik_penitip
+      compare: multiset
+      ignoreNulls: false
+      solution: |
+        SELECT DISTINCT nik_penitip
+        FROM log_parkir
+        WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'
+          AND nik_penitip IS NOT NULL;
+    feedback:
+      rowCount: exact
+      mistakes:
+        - sql: "SELECT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND nik_penitip IS NOT NULL"
+          message: "NIK yang sama muncul berulang. Tambahkan DISTINCT supaya setiap NIK tampil sekali."
+        - sql: "SELECT DISTINCT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'"
+          message: "Ada satu baris kosong (NULL) dari parkir harian yang tidak meminta KTP. DISTINCT menganggap NULL sebagai satu nilai; buang dengan `IS NOT NULL`."
+        - sql: "SELECT DISTINCT nik_penitip FROM log_parkir WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT' AND nik_penitip != NULL"
+          message: "Hasilnya kosong. `!= NULL` dan `<> NULL` juga selalu gagal; pakai `IS NOT NULL`. Kalau sudah, periksa lagi apakah platnya sudah dirapikan."
+        - sql: "SELECT DISTINCT nik_penitip FROM log_parkir WHERE plat LIKE '%7341%' AND nik_penitip IS NOT NULL"
+          message: "Ada NIK dari van BE 7341 KRT yang ikut terbawa. Rapikan platnya dan cocokkan persis dengan 'B7341KRT'."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Mirip langkah 6, tapi tanpa syarat 'masih parkir'. Ambil hanya kolom KTP, buang yang kosong, lalu buang yang kembar."
+      - level: 2
+        kind: tables
+        body: "Sheet `log_parkir`, kolom `nik_penitip`. Parkir harian tidak meminta KTP, jadi kolomnya NULL. Kebalikan `IS NULL` adalah `IS NOT NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT ____ nik_penitip
+          FROM log_parkir
+          WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'
+            AND nik_penitip ____;
+      - level: 4
+        kind: solution
+        body: |
+          - `SELECT DISTINCT nik_penitip` -> setiap NIK sekali.
+          - Baris `WHERE REPLACE(...)` -> semua catatan van itu, apa pun cara petugas menulis platnya.
+          - `nik_penitip IS NOT NULL` -> buang parkir harian yang tidak menitipkan KTP.
+        insertSql: |
+          SELECT DISTINCT nik_penitip
+          FROM log_parkir
+          WHERE REPLACE(REPLACE(UPPER(plat), ' ', ''), '-', '') = 'B7341KRT'
+            AND nik_penitip IS NOT NULL;
+    onComplete: "Dua NIK. Yang pertama milik pemilik van, tapi baru dipakai sejak 8 Juli, setelah van dicuri. NIK kedua dititipkan pada malam 2 Juli, beberapa jam setelah van dibawa kabur dari pasar, lalu sekali lagi pada 5 Juli."
+    suggestNote: { title: "Dua NIK penitip KTP van curian", tags: [tersangka] }
+
+  # ───────────── 8 · konfirmasi lintas sheet (IN) ─────────────
+  - id: sopir-lama
+    title: "Orang yang hafal rutenya"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Periksa apakah salah satu dari dua NIK di langkah 7 pernah tercatat sebagai sopir
+      di laporan_ekspedisi. Tampilkan sopir dan nik_sopir, setiap orang satu kali.
+    concepts: [in, distinct]
+    relatedTables: [laporan_ekspedisi]
+    validator:
+      type: keyColumn
+      column: nik_sopir
+      compare: set
+      solution: |
+        SELECT DISTINCT sopir, nik_sopir
+        FROM laporan_ekspedisi
+        WHERE nik_sopir IN ('9971021703917880', '9971010211796033');
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT DISTINCT sopir, nik_sopir FROM laporan_ekspedisi WHERE tanggal = '2026-07-09'"
+          message: "Itu para sopir yang bertugas pada hari kejadian. Yang dicari adalah dua NIK penitip KTP dari langkah 7."
+        - sql: "SELECT DISTINCT sopir, nik_sopir FROM laporan_ekspedisi WHERE plat_armada = 'B 9046 KXE'"
+          message: "Itu semua sopir yang pernah membawa truk B 9046 KXE. Persempit dengan dua NIK dari langkah 7."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pelaku hafal jadwal dan kebiasaan truk itu. Cocokkan dua NIK dari langkah 7 dengan catatan sopir ekspedisi."
+      - level: 2
+        kind: tables
+        body: "Sheet `laporan_ekspedisi`, kolom `nik_sopir` dan `sopir`. Satu sopir muncul di banyak kiriman, jadi hasilnya bisa berulang."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi dengan dua NIK dari langkah 7:"
+        insertSql: |
+          SELECT DISTINCT sopir, nik_sopir
+          FROM laporan_ekspedisi
+          WHERE nik_sopir IN ('____', '____');
+      - level: 4
+        kind: solution
+        body: |
+          - `WHERE nik_sopir IN (...)` -> cocokkan kedua NIK sekaligus.
+          - `DISTINCT` -> setiap sopir cukup tampil sekali.
+          - Hanya satu dari dua NIK yang pernah menyopiri truk ekspedisi.
+        insertSql: |
+          SELECT DISTINCT sopir, nik_sopir
+          FROM laporan_ekspedisi
+          WHERE nik_sopir IN ('9971021703917880', '9971010211796033');
+    onComplete: "Hanya satu NIK yang cocok. Ia menyopiri truk B 9046 KXE di rute Lintas Timur sampai pertengahan Juni, hafal kebiasaan sopir makan di Rest Area KM 14, dan tinggal di Kelurahan Dermaga, lima menit dari parkir inap. Pemilik van tidak pernah bekerja di ekspedisi itu."
+    suggestNote: { title: "Mantan sopir truk yang dibajak", tags: [tersangka, bukti] }
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Rangga Pramudya"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+    - { table: laporan_ekspedisi, key: nik_sopir, name: sopir }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Agustinus Seran", note: "Agustinus pemilik van yang melapor kehilangan sejak 2 Juli. KTP-nya ikut hilang di laci dasbor, dan baru muncul di loket parkir setelah vannya dicuri." }
+    - { name: "Wawan Setiadi", note: "Wawan sopir truk yang sedang makan di rest area. NIK-nya tidak pernah muncul di catatan parkir van curian itu." }
+    - { name: "Ratna Kusumawati", note: "Ratna mengemudikan van berplat BE, bukan B. Van kurirnya terdaftar resmi atas nama perusahaan." }
+    - { name: "Lestari Handayani", note: "Kendaraan Lestari sedan hitam, bukan van putih seperti yang dilihat saksi." }
+    - { name: "Bambang Wirayuda", note: "Plat kendaraannya hanya punya tiga angka. Saksi ingat empat." }
+    - { name: "Sri Wahyuningsih", note: "Huruf belakang plat kendaraannya diawali T, bukan K." }
+    - { name: "Yosef Larantuka", note: "Angka plat kendaraannya diawali 13, bukan 73." }
+    - { name: "Anjani Rukmasari", note: "Anjani hanya tercatat sebagai pengirim salah satu kiriman. Tidak ada jejaknya di gerbang tol maupun di loket parkir." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: plat van curian, KTP di parkir Dermaga Baruna, dan kedekatan dengan rute truk."
+  arrest:
+    scene: penangkapan-dermaga-malam
+    epilogue: { file: story/epilog.md }

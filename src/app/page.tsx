@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import Link from "next/link";
+import type { ChapterManifest, ChapterSummary } from "@/engine/content/manifest";
 
 // Beranda / Landing (docs/03-design.md §4.1). MVP: navigasi tanpa akun
 // (v1 menambah tautan "Papan Peringkat" dan "Masuk", lihat §4.1 & ADR-12).
@@ -37,9 +40,47 @@ const FITUR = [
   },
 ] as const;
 
-const STATISTIK = ["3 bab siap dimainkan", "23 tantangan query", "5 bab lagi segera hadir"] as const;
+/** Jumlah bab yang direncanakan (B4 di docs/00-keputusan.md). */
+const TOTAL_BAB_DIRENCANAKAN = 8;
+
+/**
+ * Statistik beranda diturunkan dari katalog hasil `content:build`
+ * (public/generated/chapters/), bukan ditulis tangan, supaya tidak basi
+ * setiap kali bab baru ditambahkan. Dibaca saat build (situs statis).
+ * "Tantangan query" = jumlah step semua bab (laporan polisi tidak dihitung).
+ */
+function loadStatistik(): string[] {
+  const publicDir = path.join(process.cwd(), "public");
+  let chapters: ChapterSummary[];
+  try {
+    chapters = JSON.parse(
+      readFileSync(path.join(publicDir, "generated", "chapters", "index.json"), "utf-8")
+    ) as ChapterSummary[];
+  } catch {
+    return ["Berkas kasus sedang disiapkan"];
+  }
+  let steps = 0;
+  for (const c of chapters) {
+    try {
+      const manifest = JSON.parse(readFileSync(path.join(publicDir, c.manifestUrl), "utf-8")) as Pick<
+        ChapterManifest,
+        "steps"
+      >;
+      steps += manifest.steps.length;
+    } catch {
+      // Manifest hilang: bab tetap dihitung, step-nya tidak.
+    }
+  }
+  const sisa = TOTAL_BAB_DIRENCANAKAN - chapters.length;
+  return [
+    `${chapters.length} bab siap dimainkan`,
+    `${steps} tantangan query`,
+    ...(sisa > 0 ? [`${sisa} bab lagi segera hadir`] : []),
+  ];
+}
 
 export default function BerandaPage() {
+  const statistik = loadStatistik();
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-border-subtle">
@@ -128,7 +169,7 @@ export default function BerandaPage() {
 
         <section className="border-y border-border-subtle bg-surface-1">
           <div className="mx-auto flex max-w-[1200px] flex-wrap gap-8 px-8 py-8 text-sm font-semibold text-text-secondary">
-            {STATISTIK.map((s) => (
+            {statistik.map((s) => (
               <span key={s} className="tabular-nums">
                 {s}
               </span>

@@ -1,0 +1,1 @@
+"Mulai dari arsip laporan," kata Bu Laras. "Malam ini ada beberapa laporan dari Gerbang Timur. Baca semuanya, jangan cuma yang paling heboh. Kadang petunjuknya ada di laporan yang kelihatannya tidak penting."

@@ -360,6 +360,7 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
         rowCount: result.totalRows,
         meta: { sql, tablesRead: result.tablesRead, functionsUsed: result.functionsUsed },
         orderOnlyWrong: verdict.orderOnlyWrong,
+        blockedReason: verdict.blockedReason,
       });
       const hint = hintReducer(runtime.hint, { type: "RUN_WRONG", at: Date.now() }, step.hints, manifest.scoring);
       set((s) => ({

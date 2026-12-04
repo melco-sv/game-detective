@@ -16,6 +16,8 @@ export interface DiagnosisInput {
   rowCount: number; // totalRows dari RunResult
   meta: RunMeta;
   orderOnlyWrong?: boolean; // dari StepVerdict (resultEquals dengan rowOrder 'exact')
+  /** Dari StepVerdict: hasil cocok, tapi validator queryUses 'block' menolak bentuk query-nya. */
+  blockedReason?: string;
 }
 
 function formatCount(n: number): string {
@@ -23,7 +25,10 @@ function formatCount(n: number): string {
 }
 
 export function diagnoseWrongResult(input: DiagnosisInput): string {
-  const { step, fp, columnCount, rowCount, meta, orderOnlyWrong } = input;
+  const { step, fp, columnCount, rowCount, meta, orderOnlyWrong, blockedReason } = input;
+
+  // 0. Hasil sudah cocok, tapi step mewajibkan konsep tertentu (queryUses 'block').
+  if (blockedReason) return blockedReason;
 
   // 1. Jebakan yang diantisipasi (mistakes ditulis penulis konten)
   const mistake = step.feedback.mistakes.find((m) => m.fingerprint === fp.ordered);

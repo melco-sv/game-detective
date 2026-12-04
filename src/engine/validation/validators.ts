@@ -79,10 +79,16 @@ export function evaluateValidator(
 
     case "all": {
       const results = validator.of.map((v) => evaluateValidator(v, fp, meta));
+      // `blockedReason` berarti "gagal meski hasilnya cocok" (lihat StepVerdict):
+      // hanya diteruskan bila SEMUA anggota yang gagal adalah blokir. Bila
+      // hasilnya sendiri salah, diagnosis hasil (jebakan, jumlah baris, ...)
+      // lebih berguna daripada pesan "pakai konsep X".
+      const failures = results.filter((r) => !r.correct);
+      const blockedOnly = failures.length > 0 && failures.every((r) => r.blockedReason !== undefined);
       return {
-        correct: results.every((r) => r.correct),
+        correct: failures.length === 0,
         orderOnlyWrong: results.some((r) => r.orderOnlyWrong === true),
-        blockedReason: results.find((r) => r.blockedReason !== undefined)?.blockedReason,
+        blockedReason: blockedOnly ? failures[0]?.blockedReason : undefined,
         suggestions: results.flatMap((r) => r.suggestions ?? []),
       };
     }

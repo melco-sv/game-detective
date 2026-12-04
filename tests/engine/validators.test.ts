@@ -192,6 +192,26 @@ describe("evaluateValidator — all / any", () => {
     expect(evaluateValidator({ type: "all", of: [alwaysTrue, alwaysFalse] }, fp, m).correct).toBe(false);
   });
 
+  it("'all' meneruskan blockedReason hanya bila hasilnya cocok dan yang gagal cuma blokir", async () => {
+    const block: CompiledValidator = {
+      type: "queryUses",
+      require: ["like"],
+      forbid: [],
+      requireTables: [],
+      severity: "block",
+      message: "Pakai LIKE.",
+    };
+    const m = await meta("SELECT * FROM t WHERE a = 'x'");
+    const hasilCocok = evaluateValidator({ type: "all", of: [alwaysTrue, block] }, fp, m);
+    expect(hasilCocok.correct).toBe(false);
+    expect(hasilCocok.blockedReason).toBe("Pakai LIKE.");
+
+    // Hasil salah: diagnosis hasil yang dipakai, bukan pesan blokir.
+    const hasilSalah = evaluateValidator({ type: "all", of: [alwaysFalse, block] }, fp, m);
+    expect(hasilSalah.correct).toBe(false);
+    expect(hasilSalah.blockedReason).toBeUndefined();
+  });
+
   it("'any' benar bila salah satu anggota benar", async () => {
     const m = await meta("x");
     expect(evaluateValidator({ type: "any", of: [alwaysFalse, alwaysTrue] }, fp, m).correct).toBe(true);
