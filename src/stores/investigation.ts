@@ -20,8 +20,9 @@ import { createInitialHintState, hintReducer, type HintEvent, type HintState } f
 import { onWrongReport } from "@/engine/report/policy";
 import { verifySuspectsLocal } from "@/engine/validation/suspect";
 import { computeChapterScore, computeStepPoints, type ChapterScoreResult } from "@/engine/scoring/score";
-import { buildChapterProgress, hintStateFromStepProgress } from "@/engine/progress/snapshot";
-import type { ReportLogEntry } from "@/engine/progress/types";
+import { buildChapterProgress, hintStateFromStepProgress, stepScoreInputs } from "@/engine/progress/snapshot";
+import { defaultActiveStepId, isStepSelectable } from "@/engine/progress/step-navigation";
+import type { ChapterProgress, ReportLogEntry } from "@/engine/progress/types";
 import { progressRepository } from "@/infra/storage/progress-repository";
 import { listDraftsForChapter, putDraft } from "@/infra/storage/drafts";
 
@@ -41,6 +42,8 @@ export interface StepRuntime {
   hint: HintState;
   points: number;
   running: boolean;
+  /** SQL yang BENAR-BENAR dijalankan oleh run yang sedang berlangsung (ditangkap di `beginRun`). */
+  runningSql?: string;
   feedback?: RunFeedback;
   lastColumns?: ResultColumn[];
   lastRows?: Cell[][];
@@ -77,24 +80,35 @@ interface InvestigationActions {
   loadChapter: (manifest: ChapterManifest) => Promise<void>;
   setActiveStep: (stepId: string) => void;
   setSql: (stepId: string, sql: string) => void;
-  beginRun: (stepId: string) => void;
-  applyRunOutcome: (stepId: string, outcome: RunOutcome) => void;
+  /** `sql`: teks yang benar-benar dikirim ke engine (default: isi editor saat ini). */
+  beginRun: (stepId: string, sql?: string) => void;
+  /** `executedSql`: teks yang dijalankan; default yang ditangkap `beginRun`, bukan isi editor saat hasil tiba. */
+  applyRunOutcome: (stepId: string, outcome: RunOutcome, executedSql?: string) => void;
   dispatchHint: (stepId: string, event: HintEvent) => void;
   submitReport: (names: string[]) => Promise<{ correct: boolean; note?: string }>;
 }
 
 type InvestigationStore = InvestigationState & InvestigationActions;
 
-function firstIncompleteStepId(steps: CompiledStep[], completed: Set<string>): string {
-  const found = steps.find((s) => !completed.has(s.id));
-  return (found ?? steps[steps.length - 1])!.id;
+function firstIncompleteStepId(steps: CompiledStep[], completed: Set<string>): string | undefined {
+  return defaultActiveStepId(steps, completed);
 }
+
+/** Event yang bisa MEMBUKA petunjuk (dan menambah penalti). */
+const HINT_OPENING_EVENTS: ReadonlySet<HintEvent["type"]> = new Set(["REQUEST", "CONFIRM"]);
 
 /** Timer debounce draf per (chapterId, stepId) — modul-scope, sengaja tidak masuk state Zustand. */
 const draftDebounce = new Map<string, ReturnType<typeof setTimeout>>();
 const DRAFT_DEBOUNCE_MS = 500;
 
 export const useInvestigationStore = create<InvestigationStore>()((set, get) => {
+  /**
+   * Snapshot terakhir yang ditulis/dibaca untuk chapter aktif. Diteruskan ke
+   * `buildChapterProgress` sebagai `previous` supaya skor/waktu beku setelah
+   * kasus ditutup dan `score.best`/`firstSolvedAt` tidak hilang.
+   */
+  let lastSaved: ChapterProgress | undefined;
+
   /** Bangun ChapterProgress dari state TERKINI dan tulis ke Dexie (fire-and-forget, lihat catatan §9.3 di header modul). */
   function persistProgress(overrides?: { report?: ReportRuntimeState; solved?: boolean }) {
     const state = get();
@@ -110,7 +124,9 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       solved,
       startedAt: state.startedAt,
       now: Date.now(),
+      previous: lastSaved?.chapterId === state.manifest.id ? lastSaved : undefined,
     });
+    lastSaved = progress;
     void progressRepository.put(progress);
   }
 
@@ -131,6 +147,7 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
         listDraftsForChapter(manifest.id),
       ]);
       const draftByStep = new Map(drafts.map((d) => [d.stepId, d.sql]));
+      lastSaved = persisted;
 
       const steps: Record<string, StepRuntime> = {};
       const completedStepIds = new Set<string>();
@@ -179,29 +196,40 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
           }
         : { attempts: 0, wrongAttempts: 0, log: [] };
 
+      const persistedStepId = persisted?.currentStepId;
+      const activeStepId =
+        persistedStepId && isStepSelectable(manifest.steps, completedStepIds, persistedStepId)
+          ? persistedStepId
+          : firstIncompleteStepId(manifest.steps, completedStepIds);
+
+      let finalScore: ChapterScoreResult | undefined;
+      if (solved && persisted) {
+        const computed = computeChapterScore(
+          stepScoreInputs(manifest.steps, steps, completedStepIds, report.solvedAt),
+          report.wrongAttempts,
+          true,
+          manifest.scoring
+        );
+        // Skor tersimpan adalah angka resmi yang sudah dibekukan saat kasus ditutup (B2).
+        finalScore = { ...computed, score: persisted.score.current, stars: persisted.score.stars };
+      }
+
       set({
         manifest,
         steps,
         completedStepIds,
-        activeStepId: persisted?.currentStepId ?? firstIncompleteStepId(manifest.steps, completedStepIds),
+        activeStepId,
         report,
         solved,
         startedAt: persisted?.startedAt ?? now,
-        finalScore: solved
-          ? computeChapterScore(
-              manifest.steps.map((s) => ({
-                completed: completedStepIds.has(s.id),
-                hintsRevealed: steps[s.id]?.hintsRevealed ?? 0,
-              })),
-              report.wrongAttempts,
-              true,
-              manifest.scoring
-            )
-          : undefined,
+        finalScore,
       });
     },
 
     setActiveStep(stepId) {
+      const { manifest, completedStepIds } = get();
+      // Hanya step selesai atau frontier yang bisa dipilih; tidak pernah mengunci frontier.
+      if (manifest && !isStepSelectable(manifest.steps, completedStepIds, stepId)) return;
       set({ activeStepId: stepId });
       persistProgress();
     },
@@ -222,21 +250,33 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       );
     },
 
-    beginRun(stepId) {
-      set((state) => ({
-        steps: {
-          ...state.steps,
-          [stepId]: { ...state.steps[stepId]!, running: true, startedAt: state.steps[stepId]!.startedAt ?? Date.now() },
-        },
-      }));
+    beginRun(stepId, sql) {
+      set((state) => {
+        const runtime = state.steps[stepId];
+        if (!runtime) return {};
+        return {
+          steps: {
+            ...state.steps,
+            [stepId]: {
+              ...runtime,
+              running: true,
+              runningSql: sql ?? runtime.sql,
+              startedAt: runtime.startedAt ?? Date.now(),
+            },
+          },
+        };
+      });
     },
 
-    applyRunOutcome(stepId, outcome) {
+    applyRunOutcome(stepId, outcome, executedSql) {
       const state = get();
       const manifest = state.manifest;
       const step = manifest?.steps.find((s) => s.id === stepId);
-      const runtime = state.steps[stepId];
-      if (!manifest || !step || !runtime) return;
+      const current = state.steps[stepId];
+      if (!manifest || !step || !current) return;
+      // Nilai hasil terhadap query yang DIJALANKAN, bukan isi editor saat hasil tiba.
+      const sql = executedSql ?? current.runningSql ?? current.sql;
+      const runtime: StepRuntime = { ...current, runningSql: undefined };
 
       if (!outcome.ok) {
         const translated = translateSqlError(outcome.error.rawMessage, {
@@ -266,7 +306,7 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       const result = outcome.result;
       const verdict = result.fingerprints
         ? evaluateValidator(step.validator, result.fingerprints, {
-            sql: runtime.sql,
+            sql,
             tablesRead: result.tablesRead,
             functionsUsed: result.functionsUsed,
           })
@@ -274,10 +314,17 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
 
       if (verdict.correct) {
         const hint = hintReducer(runtime.hint, { type: "RUN_CORRECT" }, step.hints, manifest.scoring);
+        const alreadyCompleted = runtime.completed;
         const completedStepIds = new Set(state.completedStepIds);
         completedStepIds.add(stepId);
-        const nextActive = firstIncompleteStepId(manifest.steps, completedStepIds);
-        const earnedPoints = computeStepPoints(step.points, hint.revealed, true, manifest.scoring);
+        const nextActive = alreadyCompleted ? state.activeStepId : firstIncompleteStepId(manifest.steps, completedStepIds);
+        // Poin step dikunci saat PERTAMA selesai. Step yang baru selesai setelah
+        // kasus ditutup tidak memberi poin (B2: skor beku setelah laporan benar).
+        const earnedPoints = alreadyCompleted
+          ? runtime.points
+          : state.solved
+            ? 0
+            : computeStepPoints(step.points, hint.revealed, true, manifest.scoring);
         set((s) => ({
           completedStepIds,
           activeStepId: nextActive,
@@ -297,8 +344,8 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
               lastTotalRows: result.totalRows,
               lastTruncated: result.truncated,
               lastDurationMs: result.durationMs,
-              solvedSql: runtime.sql,
-              completedAt: Date.now(),
+              solvedSql: alreadyCompleted ? (runtime.solvedSql ?? sql) : sql,
+              completedAt: alreadyCompleted ? (runtime.completedAt ?? Date.now()) : Date.now(),
             },
           },
         }));
@@ -311,7 +358,7 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
         fp: result.fingerprints ?? { ordered: "", perColumn: {} },
         columnCount: result.columns.length,
         rowCount: result.totalRows,
-        meta: { sql: runtime.sql, tablesRead: result.tablesRead, functionsUsed: result.functionsUsed },
+        meta: { sql, tablesRead: result.tablesRead, functionsUsed: result.functionsUsed },
         orderOnlyWrong: verdict.orderOnlyWrong,
       });
       const hint = hintReducer(runtime.hint, { type: "RUN_WRONG", at: Date.now() }, step.hints, manifest.scoring);
@@ -342,6 +389,9 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       const step = manifest?.steps.find((s) => s.id === stepId);
       const runtime = state.steps[stepId];
       if (!manifest || !step || !runtime) return;
+      // Step yang sudah selesai poinnya sudah dikunci: petunjuk baru tidak
+      // boleh dibuka (dan tidak boleh menambah penalti) — B1/B2.
+      if (runtime.completed && HINT_OPENING_EVENTS.has(event.type)) return;
       const hint = hintReducer(runtime.hint, event, step.hints, manifest.scoring);
       set((s) => ({
         steps: { ...s.steps, [stepId]: { ...runtime, hint, hintsRevealed: hint.revealed } },
@@ -354,16 +404,15 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       const state = get();
       const manifest = state.manifest;
       if (!manifest) throw new Error("Manifest belum dimuat.");
+      // Kasus sudah ditutup: laporan lagi tidak boleh mengubah solvedAt/skor beku (B2).
+      if (state.solved) return { correct: true };
 
       const verdict = await verifySuspectsLocal(manifest.id, manifest.report, names);
       const now = Date.now();
       const logEntry: ReportLogEntry = { id: ulid(), names, at: now, correct: verdict.correct };
 
       if (verdict.correct) {
-        const stepInputs = manifest.steps.map((s) => ({
-          completed: state.steps[s.id]?.completed ?? false,
-          hintsRevealed: state.steps[s.id]?.hintsRevealed ?? (0 as const),
-        }));
+        const stepInputs = stepScoreInputs(manifest.steps, state.steps, state.completedStepIds, now);
         const score = computeChapterScore(stepInputs, state.report.wrongAttempts, true, manifest.scoring);
         const nextReport: ReportRuntimeState = {
           ...state.report,

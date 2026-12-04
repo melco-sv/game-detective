@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -79,37 +79,69 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
   const applyRunOutcome = useInvestigationStore((s) => s.applyRunOutcome);
   const dispatchHint = useInvestigationStore((s) => s.dispatchHint);
 
-  // Muat manifest, lalu mulai Worker & DB (docs/03-design.md §4.3: "Worker &
-  // DB mulai dimuat di sini" — untuk MVP dimulai di Ruang Investigasi, bukan
-  // Briefing, supaya Briefing tetap Server Component murni).
+  // Muat manifest + progres, lalu (efek kedua) mulai Worker & DB
+  // (docs/03-design.md §4.3: "Worker & DB mulai dimuat di sini" — untuk MVP
+  // dimulai di Ruang Investigasi, bukan Briefing, supaya Briefing tetap
+  // Server Component murni). Dua efek terpisah supaya jenis kegagalan jelas:
+  // gagal memuat berkas kasus -> layar error penuh (`loadError`); gagal
+  // memuat mesin setelah berkas kasus siap -> banner di ruangan (`engineError`).
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [engineAttempt, setEngineAttempt] = useState(0);
+
   useEffect(() => {
     let cancelled = false;
     staticContentSource
       .getManifestBySlug(slug)
       .then(async (m) => {
         if (cancelled) return;
-        setManifest(m);
         await loadChapter(m);
-        if (cancelled) return;
-        const client = new SqlEngineClient({ dbUrl: m.database.url, sha256: m.database.sha256 });
-        engineRef.current = client;
-        return client.init();
-      })
-      .then((info) => {
-        if (!cancelled && info) setEngineInfo(info);
+        if (!cancelled) setManifest(m);
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
-        const message = err instanceof Error ? err.message : String(err);
-        if (!manifest) setLoadError(message);
-        else setEngineError(message);
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : String(err));
       });
     return () => {
       cancelled = true;
-      engineRef.current?.dispose();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- hanya jalan sekali per slug
-  }, [slug]);
+  }, [slug, loadAttempt, loadChapter]);
+
+  useEffect(() => {
+    if (!manifest) return;
+    let cancelled = false;
+    const client = new SqlEngineClient({ dbUrl: manifest.database.url, sha256: manifest.database.sha256 });
+    engineRef.current = client;
+    client
+      .init()
+      .then((info) => {
+        if (!cancelled) setEngineInfo(info);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setEngineError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      cancelled = true;
+      client.dispose();
+      if (engineRef.current === client) engineRef.current = undefined;
+    };
+  }, [manifest, engineAttempt]);
+
+  function retryLoad() {
+    setLoadError(undefined);
+    setLoadAttempt((n) => n + 1);
+  }
+
+  function retryEngine() {
+    setEngineError(undefined);
+    setEngineInfo(undefined);
+    setEngineAttempt((n) => n + 1);
+  }
+
+  // Buku Saku menyorot topik BAB yang sedang dimainkan (docs/03-design.md
+  // §3.16), jadi konsep seluruh step bab dipakai — cukup dibuang duplikatnya.
+  const chapterConcepts = useMemo(
+    () => (manifest ? [...new Set(manifest.steps.flatMap((s) => s.concepts))] : []),
+    [manifest]
+  );
 
   const activeStep = manifest?.steps.find((s) => s.id === activeStepId);
   const activeRuntime = activeStepId ? steps[activeStepId] : undefined;
@@ -125,16 +157,17 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
   const noteRuntime = noteStepId ? steps[noteStepId] : undefined;
 
   // Ctrl/Cmd+K membuka Buku Saku SQL (§3.16); Ctrl/Cmd+S menyimpan hasil
-  // aktif ke catatan (§8.3), hanya bila ada hasil untuk disimpan.
+  // aktif ke catatan (§8.3), hanya bila ada hasil untuk disimpan. Ctrl+S
+  // SELALU dicegah agar dialog "Save page" browser tidak pernah muncul.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setRightTab("buku-saku");
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && activeRuntime?.lastColumns && activeRuntime.lastRows) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        setSaveNoteOpen(true);
+        if (activeRuntime?.lastColumns && activeRuntime.lastRows) setSaveNoteOpen(true);
       }
     }
     window.addEventListener("keydown", onKey);
@@ -145,7 +178,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
     if (!manifest || !activeStep || !activeRuntime || !engineRef.current) return;
     const sql = sqlOverride ?? activeRuntime.sql;
     const wasCompleted = activeRuntime.completed;
-    beginRun(activeStep.id);
+    beginRun(activeStep.id, sql);
     const fingerprint = {
       stepId: activeStep.id,
       salt: manifest.build.salt,
@@ -154,7 +187,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
     engineRef.current
       .run({ sql, purpose: "player", fingerprint })
       .then((outcome) => {
-        applyRunOutcome(activeStep.id, outcome);
+        applyRunOutcome(activeStep.id, outcome, sql);
         // Tawarkan simpan-ke-catatan hanya persis saat step INI baru saja
         // selesai lewat run ini (§8.3 "tawaran"), bukan tiap render/hidrasi
         // progres lama.
@@ -163,10 +196,14 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
         }
       })
       .catch((err: unknown) => {
-        applyRunOutcome(activeStep.id, {
-          ok: false,
-          error: { code: "ENGINE_CRASH", rawMessage: err instanceof Error ? err.message : String(err) },
-        });
+        applyRunOutcome(
+          activeStep.id,
+          {
+            ok: false,
+            error: { code: "ENGINE_CRASH", rawMessage: err instanceof Error ? err.message : String(err) },
+          },
+          sql
+        );
       });
   }, [manifest, activeStep, activeRuntime, beginRun, applyRunOutcome]);
 
@@ -202,8 +239,27 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
 
   if (loadError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-bg-base p-8 text-center text-danger">
-        <p>{loadError}</p>
+      <div
+        className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg-base p-8 text-center"
+        role="alert"
+      >
+        <p className="font-semibold text-text-primary">Berkas kasus gagal dimuat.</p>
+        <p className="max-w-xl font-mono text-xs text-danger">{loadError}</p>
+        <div className="flex gap-2">
+          <Link
+            href="/kasus"
+            className="rounded-md border border-border-strong px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-2 hover:text-text-primary"
+          >
+            &larr; Papan Kasus
+          </Link>
+          <button
+            type="button"
+            onClick={retryLoad}
+            className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+          >
+            Coba Lagi
+          </button>
+        </div>
       </div>
     );
   }
@@ -250,8 +306,18 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
       </header>
 
       {engineError ? (
-        <div className="border-b border-danger/40 bg-danger/10 px-4 py-2 text-sm text-danger" role="alert">
-          Mesin database gagal dimuat: {engineError}
+        <div
+          className="flex items-center justify-between gap-4 border-b border-danger/40 bg-danger/10 px-4 py-2 text-sm text-danger"
+          role="alert"
+        >
+          <span>Mesin database gagal dimuat: {engineError}</span>
+          <button
+            type="button"
+            onClick={retryEngine}
+            className="shrink-0 rounded border border-danger/60 px-3 py-1 text-xs font-semibold hover:bg-danger/10"
+          >
+            Coba Lagi
+          </button>
         </div>
       ) : !engineInfo ? (
         <div className="border-b border-border-subtle bg-surface-1 px-4 py-2 text-sm text-text-secondary">
@@ -338,6 +404,8 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
                 step={activeStep}
                 hintState={activeRuntime.hint}
                 salt={manifest.build.salt}
+                hintGate={manifest.scoring.hintGate}
+                stepCompleted={activeRuntime.completed}
                 onRequest={() => dispatchHint(activeStep.id, { type: "REQUEST", now: Date.now() })}
                 onConfirm={() => dispatchHint(activeStep.id, { type: "CONFIRM", now: Date.now() })}
                 onCancel={() => dispatchHint(activeStep.id, { type: "CANCEL", now: Date.now() })}
@@ -346,7 +414,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
             ) : (
               <BukuSakuPanel
                 onInsert={(sql) => setSql(activeStep.id, sql)}
-                activeConcepts={manifest.steps.flatMap((s) => s.concepts)}
+                activeConcepts={chapterConcepts}
               />
             )}
           </div>

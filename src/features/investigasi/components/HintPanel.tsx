@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { CompiledStep } from "@/engine/content/manifest";
-import type { HintState } from "@/engine/hints/machine";
+import type { HintLevel, ScoringSpec } from "@/engine/content/types";
+import { gateTimeOpensAt, isGateOpen, type HintState } from "@/engine/hints/machine";
 import { deobfuscateText } from "@/engine/content/obfuscate";
 import { StoryMarkdown } from "@/components/story-markdown";
 
@@ -13,6 +15,14 @@ export interface HintPanelProps {
   step: CompiledStep | undefined;
   hintState: HintState | undefined;
   salt: string;
+  /** Gerbang Petunjuk 3/4 (manifest.scoring.hintGate). */
+  hintGate: ScoringSpec["hintGate"];
+  /**
+   * Step aktif sudah selesai: poinnya terkunci dan store mengabaikan
+   * REQUEST/CONFIRM, jadi aksi "Buka Petunjuk" disembunyikan. Petunjuk yang
+   * sudah dibuka tetap bisa dibaca.
+   */
+  stepCompleted?: boolean;
   onRequest: () => void;
   onConfirm: () => void;
   onCancel: () => void;
@@ -21,7 +31,53 @@ export interface HintPanelProps {
 
 const LEVEL_LABELS = ["Arah", "Sheet & Kolom", "Kerangka", "Query Lengkap"];
 
-export function HintPanel({ step, hintState, salt, onRequest, onConfirm, onCancel, onInsertSql }: HintPanelProps) {
+/**
+ * Jam yang berdetak tiap detik selama `until` ada di masa depan. Mesin
+ * petunjuk murni dan tidak menerima TICK berkala, jadi gerbang waktu
+ * (2 menit sejak level sebelumnya dibuka) dihitung ulang di sini supaya
+ * tombol "Buka Petunjuk" muncul sendiri begitu gerbang terbuka.
+ */
+function useNow(until: number | undefined): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (until === undefined) return;
+    const id = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= until) clearInterval(id);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [until]);
+  return now;
+}
+
+function formatGateWait(seconds: number): string {
+  return seconds % 60 === 0 ? `${seconds / 60} menit` : `${seconds} detik`;
+}
+
+function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = (total % 60).toString().padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+export function HintPanel({
+  step,
+  hintState,
+  salt,
+  hintGate,
+  stepCompleted = false,
+  onRequest,
+  onConfirm,
+  onCancel,
+  onInsertSql,
+}: HintPanelProps) {
+  const nextLevel =
+    hintState && hintState.revealed < 4 && !stepCompleted ? ((hintState.revealed + 1) as HintLevel) : undefined;
+  const opensAt = hintState && nextLevel ? gateTimeOpensAt(hintState, nextLevel, hintGate) : undefined;
+  const now = useNow(opensAt);
+
   if (!step || !hintState) {
     return <div className="p-4 text-sm text-text-muted">Pilih step untuk melihat petunjuk.</div>;
   }
@@ -31,17 +87,24 @@ export function HintPanel({ step, hintState, salt, onRequest, onConfirm, onCance
       <div>
         <h2 className="text-xs font-bold uppercase tracking-wide text-text-secondary">Bantuan</h2>
         <p className="mt-1 text-xs text-text-muted">
-          Buka petunjuk satu per satu. Potongan dihitung dari poin step ini.
+          {stepCompleted
+            ? "Step ini sudah selesai. Petunjuk yang sudah dibuka tetap bisa dibaca."
+            : "Buka petunjuk satu per satu. Potongan dihitung dari poin step ini."}
         </p>
       </div>
 
       {step.hints.map((hint, idx) => {
         const level = hint.level;
         const revealed = hintState.revealed >= level;
-        const isNext = hintState.revealed + 1 === level;
+        const isNext = !stepCompleted && hintState.revealed + 1 === level;
         const isNextConfirming = isNext && hintState.status === "confirming";
-        const isNextLocked = isNext && hintState.status === "locked";
-        const canRequestNow = isNext && !revealed && !isNextConfirming && !isNextLocked;
+        // Gerbang dihitung langsung dari state + jam, bukan dari status
+        // "locked": status itu bisa tertinggal (TICK tidak dikirim berkala),
+        // padahal pemain harus selalu bisa meminta begitu gerbang terbuka.
+        const gateOpen = isNext && isGateOpen(hintState, level, now, hintGate);
+        const isNextLocked = isNext && !gateOpen;
+        const canRequestNow = isNext && !revealed && !isNextConfirming && gateOpen;
+        const lockRemainingMs = isNextLocked && opensAt !== undefined ? opensAt - now : undefined;
 
         const body = hint.obfuscated && revealed ? deobfuscateText(hint.body, salt) : hint.body;
         const insertSql = hint.insertSql
@@ -102,8 +165,17 @@ export function HintPanel({ step, hintState, salt, onRequest, onConfirm, onCance
                 </div>
               </div>
             ) : isNextLocked ? (
-              <p className="mt-2 text-xs text-text-muted">
-                Coba 1 query lagi, atau tunggu beberapa saat sebelum bisa membuka petunjuk ini.
+              <p className="mt-2 text-xs text-text-muted" aria-live="polite">
+                {hintState.status === "locked" ? "Belum bisa dibuka. " : ""}
+                Terbuka setelah Petunjuk {level - 1} + {hintGate.afterFailedRuns} query gagal atau{" "}
+                {formatGateWait(hintGate.orAfterSeconds)}.
+                {lockRemainingMs !== undefined ? (
+                  <>
+                    {" "}
+                    Coba {hintGate.afterFailedRuns} query lagi atau tunggu{" "}
+                    <span className="font-mono tabular-nums text-hint">{formatCountdown(lockRemainingMs)}</span>.
+                  </>
+                ) : null}
               </p>
             ) : canRequestNow ? (
               <button
@@ -114,7 +186,7 @@ export function HintPanel({ step, hintState, salt, onRequest, onConfirm, onCance
                 {hint.penaltyPct === 0 ? "Buka Petunjuk (gratis)" : "Buka Petunjuk"}
               </button>
             ) : (
-              <p className="mt-2 text-xs text-text-muted">Terkunci.</p>
+              <p className="mt-2 text-xs text-text-muted">{stepCompleted ? "Tidak dibuka." : "Terkunci."}</p>
             )}
           </div>
         );

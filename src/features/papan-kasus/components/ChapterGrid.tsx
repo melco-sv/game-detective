@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { ChapterSummary } from "@/engine/content/manifest";
-import { computeChapterCardStatus, requiredChaptersFor, type ChapterCardStatus } from "@/engine/progress/chapter-status";
+import {
+  computeChapterCardStatus,
+  ownStatusForCard,
+  requiredChaptersFor,
+  solvedChapterIdsFrom,
+  type ChapterCardStatus,
+} from "@/engine/progress/chapter-status";
 import type { ChapterProgress } from "@/engine/progress/types";
 import { db } from "@/infra/storage/db";
 
@@ -37,7 +43,7 @@ function StatusBadge({ status, progress }: CardBadge) {
   if (status === "solved" && progress) {
     return (
       <span className="mt-3 inline-flex w-fit items-center gap-1.5 rounded bg-success/10 px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-success">
-        Selesai &middot; {starsText(progress.score.stars)} &middot; Skor {progress.score.best}
+        Selesai &middot; {starsText(progress.score.bestStars ?? progress.score.stars)} &middot; Skor {progress.score.best}
       </span>
     );
   }
@@ -60,7 +66,8 @@ export interface ChapterGridProps {
 export function ChapterGrid({ chapters }: ChapterGridProps) {
   const progressList = useLiveQuery(() => db.progress.toArray(), [], [] as ChapterProgress[]);
   const progressById = new Map(progressList.map((p) => [p.chapterId, p]));
-  const solvedIds = new Set(progressList.filter((p) => p.status === "solved").map((p) => p.chapterId));
+  // "Pernah ditutup" (termasuk yang sedang dimainkan ulang) tetap membuka bab berikutnya (B4).
+  const solvedIds = solvedChapterIdsFrom(progressList);
 
   return (
     <>
@@ -71,7 +78,7 @@ export function ChapterGrid({ chapters }: ChapterGridProps) {
       <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {chapters.map((c) => {
           const progress = progressById.get(c.id);
-          const status = computeChapterCardStatus(c, chapters, progress?.status, solvedIds);
+          const status = computeChapterCardStatus(c, chapters, ownStatusForCard(progress), solvedIds);
           const locked = status === "locked";
 
           return (

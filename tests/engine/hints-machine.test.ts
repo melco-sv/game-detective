@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createInitialHintState,
+  gateTimeOpensAt,
   hintReducer,
   isGateOpen,
   shouldOffer,
@@ -48,6 +49,24 @@ describe("isGateOpen", () => {
   });
 });
 
+describe("gateTimeOpensAt", () => {
+  it("tidak ada gerbang waktu untuk Petunjuk 1/2", () => {
+    expect(gateTimeOpensAt(baseState(), 1, DEFAULT_SCORING.hintGate)).toBeUndefined();
+    expect(gateTimeOpensAt(baseState({ revealed: 1, hintOpenedAt: [T0] }), 2, DEFAULT_SCORING.hintGate)).toBeUndefined();
+  });
+
+  it("Petunjuk 3/4 terbuka orAfterSeconds setelah level sebelumnya dibuka", () => {
+    const state = baseState({ revealed: 2, hintOpenedAt: [T0, T0 + 10_000] });
+    expect(gateTimeOpensAt(state, 3, DEFAULT_SCORING.hintGate)).toBe(T0 + 10_000 + 120_000);
+    const state4 = baseState({ revealed: 3, hintOpenedAt: [T0, T0, T0 + 50_000] });
+    expect(gateTimeOpensAt(state4, 4, DEFAULT_SCORING.hintGate)).toBe(T0 + 50_000 + 120_000);
+  });
+
+  it("undefined bila level sebelumnya belum dibuka", () => {
+    expect(gateTimeOpensAt(baseState({ revealed: 1, hintOpenedAt: [T0] }), 3, DEFAULT_SCORING.hintGate)).toBeUndefined();
+  });
+});
+
 describe("hintReducer", () => {
   it("REQUEST Petunjuk 1 langsung menampilkan (gratis, tanpa konfirmasi)", () => {
     const state = hintReducer(baseState(), { type: "REQUEST", now: T0 }, HINTS, DEFAULT_SCORING);
@@ -68,6 +87,61 @@ describe("hintReducer", () => {
     state = hintReducer(state, { type: "REQUEST", now: T0 + 1000 }, HINTS, DEFAULT_SCORING);
     expect(state.status).toBe("locked");
     expect(state.revealed).toBe(2); // tidak naik
+  });
+
+  describe("status 'locked' tidak mengunci permanen (soft-lock)", () => {
+    const lockedAt3 = (): HintState =>
+      hintReducer(
+        baseState({ revealed: 2, hintOpenedAt: [T0, T0] }),
+        { type: "REQUEST", now: T0 + 1000 },
+        HINTS,
+        DEFAULT_SCORING
+      );
+
+    it("RUN_WRONG membuka gerbang (1 query gagal) dan mengembalikan 'locked' -> 'idle'", () => {
+      const state = hintReducer(lockedAt3(), { type: "RUN_WRONG", at: T0 + 5000 }, HINTS, DEFAULT_SCORING);
+      expect(state.status).toBe("idle");
+      expect(state.failedSinceLastHint).toBe(1);
+      expect(isGateOpen(state, 3, T0 + 5000, DEFAULT_SCORING.hintGate)).toBe(true);
+    });
+
+    it("setelah lepas dari 'locked', REQUEST berikutnya masuk 'confirming'", () => {
+      let state = hintReducer(lockedAt3(), { type: "RUN_WRONG", at: T0 + 5000 }, HINTS, DEFAULT_SCORING);
+      state = hintReducer(state, { type: "REQUEST", now: T0 + 6000 }, HINTS, DEFAULT_SCORING);
+      expect(state.status).toBe("confirming");
+    });
+
+    it("REQUEST langsung dari 'locked' masuk 'confirming' begitu gerbang waktu terbuka", () => {
+      const state = hintReducer(lockedAt3(), { type: "REQUEST", now: T0 + 120_000 }, HINTS, DEFAULT_SCORING);
+      expect(state.status).toBe("confirming");
+    });
+
+    it("RUN_WRONG tetap 'locked' bila gerbang masih tertutup (afterFailedRuns > 1)", () => {
+      const scoring = { ...DEFAULT_SCORING, hintGate: { afterFailedRuns: 2, orAfterSeconds: 120 } };
+      const state = hintReducer(lockedAt3(), { type: "RUN_WRONG", at: T0 + 5000 }, HINTS, scoring);
+      expect(state.status).toBe("locked");
+      expect(state.failedSinceLastHint).toBe(1);
+    });
+
+    it("TICK sebelum 120 detik tidak melepas 'locked'; TICK setelahnya melepas", () => {
+      const before = hintReducer(lockedAt3(), { type: "TICK", now: T0 + 119_000 }, HINTS, DEFAULT_SCORING);
+      expect(before.status).toBe("locked");
+      const after = hintReducer(lockedAt3(), { type: "TICK", now: T0 + 120_000 }, HINTS, DEFAULT_SCORING);
+      expect(after.status).not.toBe("locked");
+      expect(["idle", "offering"]).toContain(after.status);
+    });
+
+    it("RUN_WRONG tidak mengubah status selain 'locked'", () => {
+      for (const status of ["idle", "showing", "confirming", "offering"] as const) {
+        const state = hintReducer(
+          baseState({ status, revealed: 2, hintOpenedAt: [T0, T0] }),
+          { type: "RUN_WRONG", at: T0 },
+          HINTS,
+          DEFAULT_SCORING
+        );
+        expect(state.status).toBe(status);
+      }
+    });
   });
 
   it("CONFIRM menaikkan level dan mereset penghitung gagal/error sejak petunjuk", () => {

@@ -74,6 +74,46 @@ describe("checkQueryGuard", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.rejection.code).toBe("FORBIDDEN_KEYWORD");
   });
+
+  describe("REPLACE: fungsi teks boleh, statement REPLACE ditolak", () => {
+    it.each([
+      "SELECT REPLACE(nama,' ','') FROM penduduk",
+      "SELECT replace (nama, 'a', 'b') FROM penduduk",
+      "SELECT REPLACE\n  (nama, 'a', 'b') FROM penduduk",
+      "SELECT REPLACE/* komentar */(nama, 'a', 'b') FROM penduduk",
+      "SELECT REPLACE -- komentar baris\n(nama, 'a', 'b') FROM penduduk",
+      "SELECT UPPER(REPLACE(REPLACE(nama, '.', ''), ' ', '')) FROM penduduk",
+      "WITH x AS (SELECT REPLACE(nama, ' ', '') AS n FROM penduduk) SELECT n FROM x",
+    ])("menerima pemanggilan fungsi: %s", (sql) => {
+      expect(checkQueryGuard(sql)).toEqual({ ok: true });
+    });
+
+    it.each([
+      "REPLACE INTO penduduk (nama) VALUES ('x')",
+      "WITH x AS (SELECT 1) REPLACE INTO penduduk SELECT * FROM x",
+      "WITH x AS (SELECT 1) INSERT OR REPLACE INTO penduduk SELECT * FROM x",
+      "WITH x AS (SELECT REPLACE(nama, 'a', 'b') FROM penduduk) REPLACE INTO t SELECT * FROM x",
+      "SELECT REPLACE /* kurung tak pernah datang",
+    ])("menolak: %s", (sql) => {
+      const result = checkQueryGuard(sql);
+      expect(result.ok).toBe(false);
+    });
+
+    it("REPLACE INTO di dalam WITH dilaporkan sebagai kata terlarang REPLACE", () => {
+      const result = checkQueryGuard("WITH x AS (SELECT 1) REPLACE INTO penduduk SELECT * FROM x");
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.rejection.code).toBe("FORBIDDEN_KEYWORD");
+        expect(result.rejection.keyword).toBe("REPLACE");
+      }
+    });
+
+    it("INSERT OR REPLACE tertolak lewat kata INSERT", () => {
+      const result = checkQueryGuard("WITH x AS (SELECT 1) INSERT OR REPLACE INTO t SELECT * FROM x");
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.rejection.keyword).toBe("INSERT");
+    });
+  });
 });
 
 describe("splitStatements", () => {

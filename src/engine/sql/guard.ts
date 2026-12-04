@@ -31,6 +31,25 @@ export const FORBIDDEN_KEYWORDS = [
   "EXPLAIN",
 ] as const;
 
+/**
+ * Kata terlarang yang JUGA nama fungsi skalar SQLite yang sah dan read-only:
+ * `REPLACE(teks, cari, ganti)`. Kata ini hanya ditolak bila BUKAN pemanggilan
+ * fungsi, yaitu token berikutnya bukan `(` (mis. `REPLACE INTO ...`).
+ * `INSERT OR REPLACE` tetap tertolak lewat kata `INSERT`. Komentar di antara
+ * nama fungsi dan kurung sudah menjadi spasi oleh `maskCommentsAndStrings`.
+ */
+const KEYWORDS_ALLOWED_AS_FUNCTION: ReadonlySet<string> = new Set(["REPLACE"]);
+
+function containsForbiddenKeyword(masked: string, keyword: string): boolean {
+  const pattern = new RegExp(`\\b${keyword}\\b`, "gi");
+  if (!KEYWORDS_ALLOWED_AS_FUNCTION.has(keyword)) return pattern.test(masked);
+  for (const match of masked.matchAll(pattern)) {
+    const rest = masked.slice(match.index + match[0].length);
+    if (!/^\s*\(/.test(rest)) return true;
+  }
+  return false;
+}
+
 // §5.2: kata pertama harus SELECT, WITH, atau VALUES.
 export const ALLOWED_FIRST_KEYWORDS = ["SELECT", "WITH", "VALUES"] as const;
 
@@ -86,7 +105,7 @@ export function checkQueryGuard(
   }
 
   for (const keyword of FORBIDDEN_KEYWORDS) {
-    if (new RegExp(`\\b${keyword}\\b`, "i").test(masked)) {
+    if (containsForbiddenKeyword(masked, keyword)) {
       return reject(
         "FORBIDDEN_KEYWORD",
         `Kata "${keyword}" tidak diizinkan di sini. Detektif hanya boleh membaca data dengan SELECT.`,

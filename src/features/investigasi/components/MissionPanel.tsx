@@ -3,8 +3,11 @@
 import type { CompiledStep } from "@/engine/content/manifest";
 import type { StepRuntime } from "@/stores/investigation";
 import { StoryMarkdown } from "@/components/story-markdown";
+import { isStepSelectable } from "@/engine/progress/step-navigation";
 
 // Panel Misi (docs/03-design.md §3.5, §4.4): step berurutan; selesai/aktif/terkunci.
+// Step bisa dipilih bila sudah selesai atau merupakan step pertama yang belum
+// selesai (frontier), terlepas dari step mana yang sedang aktif.
 
 export interface MissionPanelProps {
   steps: CompiledStep[];
@@ -45,7 +48,7 @@ export function MissionPanel({ steps, runtimes, completedStepIds, activeStepId, 
         {steps.map((step, i) => {
           const completed = completedStepIds.has(step.id);
           const isActive = step.id === activeStepId;
-          const locked = !completed && !isActive;
+          const locked = !isStepSelectable(steps, completedStepIds, step.id);
           const runtime = runtimes[step.id];
 
           return (
@@ -59,7 +62,9 @@ export function MissionPanel({ steps, runtimes, completedStepIds, activeStepId, 
                     ? "border-l-4 border-primary bg-surface-2 shadow-[0_0_0_1px_var(--primary),0_0_20px_rgba(242,184,75,0.2)]"
                     : completed
                       ? "border-border-subtle bg-transparent opacity-80 hover:bg-surface-1"
-                      : "cursor-not-allowed border-border-subtle bg-transparent opacity-50"
+                      : locked
+                        ? "cursor-not-allowed border-border-subtle bg-transparent opacity-50"
+                        : "border-primary/60 bg-transparent hover:bg-surface-1"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">

@@ -27,8 +27,19 @@ export interface ChapterProgress {
     log: ReportLogEntry[]; // urut waktu; bukti untuk submit-score (v1)
     solvedAt?: number;
   };
-  score: { current: number; best: number; max: number; stars: 0 | 1 | 2 | 3 };
-  timeSpentMs: number; // dicatat & ditampilkan, TIDAK memengaruhi skor (B5)
+  /**
+   * `current`/`stars`: run yang sedang/terakhir dimainkan; dibekukan begitu
+   * laporan benar (B2). `best`/`bestStars`: maksimum dari run yang SELESAI
+   * (§9.2 "Main ulang diperbolehkan; yang disimpan best").
+   */
+  score: { current: number; best: number; max: number; stars: 0 | 1 | 2 | 3; bestStars?: 0 | 1 | 2 | 3 };
+  timeSpentMs: number; // dicatat & ditampilkan, TIDAK memengaruhi skor (B5); berhenti di solvedAt
+  /**
+   * Epoch ms laporan benar PERTAMA. Tetap ada walau bab dimainkan ulang
+   * ("Ulangi Bab") supaya bab berikutnya tetap terbuka (B4) — lihat
+   * `hasBeenSolved` di chapter-status.ts.
+   */
+  firstSolvedAt?: number;
   runs: number;
   startedAt?: number;
   completedAt?: number;

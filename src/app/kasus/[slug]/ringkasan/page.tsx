@@ -3,6 +3,8 @@
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildRingkasan, type RingkasanData } from "@/engine/progress/ringkasan";
+import { nextUnlockedChapter, solvedChapterIdsFrom } from "@/engine/progress/chapter-status";
+import { resetForReplay } from "@/engine/progress/snapshot";
 import { staticContentSource } from "@/infra/content/static-content-source";
 import { progressRepository } from "@/infra/storage/progress-repository";
 import { clearDraftsForChapter } from "@/infra/storage/drafts";
@@ -28,7 +30,7 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
         staticContentSource.getManifestBySlug(slug),
         staticContentSource.listChapters(),
       ]);
-      const progress = await progressRepository.get(manifest.id);
+      const [progress, allProgress] = await Promise.all([progressRepository.get(manifest.id), progressRepository.list()]);
       if (cancelled) return;
       if (progress?.status !== "solved") {
         setNotSolved(true);
@@ -46,7 +48,10 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
           progress
         )
       );
-      const next = chapters.find((c) => c.order === manifest.order + 1);
+      // Tautan "Bab berikutnya" hanya bila bab itu ada DAN sudah terbuka (B4).
+      const solvedIds = solvedChapterIdsFrom(allProgress);
+      solvedIds.add(manifest.id);
+      const next = nextUnlockedChapter(manifest, chapters, solvedIds);
       setNextChapterHref(next ? `/kasus/${next.slug}` : undefined);
     })().catch(() => {
       if (!cancelled) setNotSolved(true);
@@ -62,7 +67,14 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
 
   async function handleRestart() {
     if (!chapterId) return;
-    await Promise.all([progressRepository.delete(chapterId), clearDraftsForChapter(chapterId)]);
+    // Main ulang (§9.2): reset run berjalan (step, petunjuk, laporan, skor,
+    // draf) tetapi pertahankan firstSolvedAt & skor terbaik supaya bab
+    // berikutnya tetap terbuka. JANGAN hapus progres.
+    const progress = await progressRepository.get(chapterId);
+    await Promise.all([
+      progress ? progressRepository.put(resetForReplay(progress, Date.now())) : Promise.resolve(),
+      clearDraftsForChapter(chapterId),
+    ]);
     router.push(`/kasus/${slug}/investigasi`);
   }
 

@@ -61,8 +61,9 @@ export class SqlEngineClient {
     if (!this.remote) throw new Error("SqlEngineClient belum di-init().");
     const remote = this.remote;
     let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const watchdog = new Promise<RunOutcome>((resolve) => {
-      setTimeout(() => {
+      timer = setTimeout(() => {
         timedOut = true;
         resolve({
           ok: false,
@@ -70,7 +71,14 @@ export class SqlEngineClient {
         });
       }, this.limits.watchdogMs);
     });
-    const result = await Promise.race([remote.run(req), watchdog]);
+    let result: RunOutcome;
+    try {
+      result = await Promise.race([remote.run(req), watchdog]);
+    } finally {
+      // Run selesai (sukses atau gagal) sebelum watchdog: jangan biarkan
+      // timer tetap hidup sampai `watchdogMs` habis.
+      clearTimeout(timer);
+    }
     if (timedOut) await this.restart();
     return result;
   }

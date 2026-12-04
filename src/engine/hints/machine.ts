@@ -84,6 +84,33 @@ export function isGateOpen(
   );
 }
 
+/**
+ * Kapan gerbang WAKTU level `next` (3/4) terbuka (timestamp ms), untuk hitung
+ * mundur "Bisa dibuka dalam 1:24" (docs/03-design.md §3.6). `undefined` bila
+ * level ini tidak punya gerbang waktu (1/2) atau level sebelumnya belum dibuka.
+ */
+export function gateTimeOpensAt(
+  state: HintState,
+  next: HintLevel,
+  gate: ScoringSpec["hintGate"]
+): number | undefined {
+  if (next < 3) return undefined;
+  const prevOpenedAt = state.hintOpenedAt[next - 2];
+  if (prevOpenedAt === undefined || state.revealed < next - 1) return undefined;
+  return prevOpenedAt + gate.orAfterSeconds * 1000;
+}
+
+/**
+ * Status "locked" hanya sementara (§7.3 "Terkunci -> Diam"): begitu gerbang
+ * level berikutnya terbuka (query gagal atau waktu habis), kembali ke "idle"
+ * supaya tombol "Buka Petunjuk" bisa dipakai lagi tanpa reload.
+ */
+function releaseLockIfGateOpen(state: HintState, now: number, scoring: ScoringSpec): HintState {
+  if (state.status !== "locked" || state.revealed >= 4) return state;
+  const nextLevel = (state.revealed + 1) as HintLevel;
+  return isGateOpen(state, nextLevel, now, scoring.hintGate) ? { ...state, status: "idle" } : state;
+}
+
 /** Tombol Bantuan berdenyut menawarkan level berikutnya? Tidak pernah membuka sendiri (B1). */
 export function shouldOffer(
   state: HintState,
@@ -132,12 +159,16 @@ export function hintReducer(
 ): HintState {
   switch (event.type) {
     case "RUN_WRONG":
-      return {
-        ...state,
-        failedSinceLastHint: state.failedSinceLastHint + 1,
-        consecutiveErrors: 0,
-        lastActivityAt: event.at,
-      };
+      return releaseLockIfGateOpen(
+        {
+          ...state,
+          failedSinceLastHint: state.failedSinceLastHint + 1,
+          consecutiveErrors: 0,
+          lastActivityAt: event.at,
+        },
+        event.at,
+        scoring
+      );
 
     case "RUN_ERROR":
       return {
@@ -153,10 +184,11 @@ export function hintReducer(
       return { ...state, lastActivityAt: event.at };
 
     case "TICK": {
-      if (state.status === "idle" && shouldOffer(state, event.now, hints, scoring)) {
-        return { ...state, status: "offering" };
+      const released = releaseLockIfGateOpen(state, event.now, scoring);
+      if (released.status === "idle" && shouldOffer(released, event.now, hints, scoring)) {
+        return { ...released, status: "offering" };
       }
-      return state;
+      return released;
     }
 
     case "REQUEST": {
