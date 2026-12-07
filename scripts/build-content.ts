@@ -26,6 +26,7 @@ import zlib from "node:zlib";
 import { parse as parseYaml } from "yaml";
 
 import { chapterSourceSchema } from "../src/engine/content/schema.zod";
+import { assignUniquePortrait, type PortraitTraits } from "../src/engine/portrait/traits";
 import {
   DEFAULT_HINT_OFFER,
   DEFAULT_NORMALIZE_OPTIONS,
@@ -339,18 +340,59 @@ async function compileStep(
 
 // ─────────────────────────── laporan & uji keunikan (tahap 6) ───────────────────────────
 
+/**
+ * Potret ilustrasi pelaku tiap slot untuk Animasi Penangkapan. Jenis kelamin
+ * & umur dibaca dari `penduduk` (nama jawaban pertama) supaya potret selalu
+ * cocok dengan data: nama perempuan -> potret perempuan, dan sebaliknya.
+ * `usedLooks` dibagi lintas bab (dibangun urut) sehingga tidak ada dua
+ * pelaku berwajah mirip; wajah bab lama tidak berubah saat bab baru ditambah.
+ */
+function resolveSuspectPortraits(db: DatabaseSync, source: Chapter, usedLooks: PortraitTraits[]): PortraitTraits[] {
+  const settingDate = new Date(`${source.setting.date}T00:00:00Z`);
+  const portraits = source.report.suspects.map((slot) => {
+    const name = slot.answers[0] as string;
+    const rows = db
+      .prepare("SELECT DISTINCT jenis_kelamin AS g, tanggal_lahir AS lahir FROM penduduk WHERE nama = ?")
+      .all(name) as { g: unknown; lahir: unknown }[];
+    if (rows.length !== 1) {
+      fail(`[${source.id}] Pelaku '${name}' (slot '${slot.id}') harus tepat 1 baris di penduduk untuk potret, ada ${rows.length}.`);
+    }
+    const { g, lahir } = rows[0] as { g: unknown; lahir: unknown };
+    if (g !== "L" && g !== "P") fail(`[${source.id}] jenis_kelamin '${String(g)}' untuk '${name}' tidak valid.`);
+    const birth = new Date(`${String(lahir)}T00:00:00Z`);
+    if (Number.isNaN(birth.getTime())) fail(`[${source.id}] tanggal_lahir '${String(lahir)}' untuk '${name}' tidak valid.`);
+    let age = settingDate.getUTCFullYear() - birth.getUTCFullYear();
+    const beforeBirthday =
+      settingDate.getUTCMonth() < birth.getUTCMonth() ||
+      (settingDate.getUTCMonth() === birth.getUTCMonth() && settingDate.getUTCDate() < birth.getUTCDate());
+    if (beforeBirthday) age -= 1;
+    return assignUniquePortrait(name, g as "L" | "P", age, usedLooks);
+  });
+  // Slot satu grup boleh tertukar urutannya: potret dipilih per posisi,
+  // jadi jenis kelamin anggota grup wajib sama.
+  source.report.suspects.forEach((slot, i) => {
+    source.report.suspects.forEach((other, j) => {
+      if (j > i && slot.group && slot.group === other.group && portraits[i]?.gender !== portraits[j]?.gender) {
+        fail(`[${source.id}] Slot grup '${slot.group}' berisi jenis kelamin berbeda; potret tidak bisa dipilih per posisi.`);
+      }
+    });
+  });
+  return portraits;
+}
+
 async function compileReport(
   chapterId: string,
   chapterDir: string,
   salt: string,
-  report: Chapter["report"]
+  report: Chapter["report"],
+  portraits: PortraitTraits[]
 ): Promise<CompiledReport> {
   const suspects = [];
-  for (const slot of report.suspects) {
+  for (const [i, slot] of report.suspects.entries()) {
     const hashes = await Promise.all(
       slot.answers.map((a) => hashSuspectName(chapterId, normalizeName(a)))
     );
-    suspects.push({ id: slot.id, label: slot.label, group: slot.group, hashes });
+    suspects.push({ id: slot.id, label: slot.label, group: slot.group, hashes, portrait: portraits[i] });
   }
   const wrongNotes: Record<string, string> = {};
   for (const note of report.wrongSuspectNotes ?? []) {
@@ -578,7 +620,9 @@ async function runReportTests(
 
 async function buildOneChapter(
   dirName: string,
-  policy: Policy
+  policy: Policy,
+  /** Kunci wajah pelaku yang sudah dipakai bab-bab sebelumnya (lihat resolveSuspectPortraits). */
+  usedLooks: PortraitTraits[]
 ): Promise<{ manifest: ChapterManifest; dbBytesGz: Buffer; summary: ChapterSummary }> {
   const chapterDir = path.join(CONTENT_DIR, dirName);
   const yamlPath = path.join(chapterDir, "chapter.yaml");
@@ -599,6 +643,7 @@ async function buildOneChapter(
   const { db, tmpPath } = buildDatabase(chapterDir, source);
   introspectAndValidateTables(db, source);
   checkSuspectUniqueness(db, source.id, source);
+  const portraits = resolveSuspectPortraits(db, source, usedLooks);
   checkContentWarningPolicy(source.id, source, policy);
 
   const salt = await sha256Hex(`${source.id}|${source.version}`);
@@ -615,7 +660,7 @@ async function buildOneChapter(
     steps.push(await compileStep(db, chapterDir, salt, DEFAULT_SCORING, step, basePoints[i] as number));
   }
 
-  const report = await compileReport(source.id, chapterDir, salt, source.report);
+  const report = await compileReport(source.id, chapterDir, salt, source.report, portraits);
 
   // Tahap 5: jalankan tests.yaml bila ada.
   const testsPath = path.join(chapterDir, "tests.yaml");
@@ -733,9 +778,10 @@ async function main(): Promise<void> {
   }
 
   const built: { manifest: ChapterManifest; dbBytesGz: Buffer; summary: ChapterSummary }[] = [];
+  const usedLooks: PortraitTraits[] = [];
   for (const dir of dirs) {
     console.log(`content:build — membangun ${dir}...`);
-    const result = await buildOneChapter(dir, policy);
+    const result = await buildOneChapter(dir, policy, usedLooks);
     built.push(result);
     console.log(`content:build — ${result.manifest.id} OK (${result.manifest.steps.length} step)`);
   }

@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
+import type { PortraitTraits } from "@/engine/portrait/traits";
+import { SuspectPortrait } from "./SuspectPortrait";
 
 // Animasi Penangkapan (docs/03-design.md §4.7, §5.2). Storyboard 6 frame,
 // ±3,4 dtk, bisa dilewati (tombol "Lewati" setelah 0,6 dtk, atau Esc/Spasi).
-// Tanpa aset foto/ilustrasi (proyek ini belum punya aset karakter) — kartu
-// tersangka memakai gaya kertas manila + stempel yang sudah dipakai di
-// ReportModal, bukan potret.
+// Kartu tersangka bergaya kertas manila + stempel, berisi potret ilustrasi
+// SVG pelaku (bukan foto sungguhan) yang "dicetak" dengan kilat kamera.
 
 type Phase = "form" | "verifying" | "spotlight" | "card" | "cuffs" | "stamp" | "result";
 
@@ -48,12 +49,14 @@ export const DEFAULT_CAPTURE_SUBTITLE = "Data tidak pernah berbohong soal siapa 
 
 export interface CaptureSceneProps {
   suspectNames: string[];
+  /** Potret per nama (indeks sama dengan `suspectNames`); kosong -> siluet. */
+  portraits?: (PortraitTraits | undefined)[];
   /** Kalimat di bawah judul hasil, per bab (docs/03-design.md §4.7 F6). */
   subtitle?: string;
   onViewSummary: () => void;
 }
 
-export function CaptureScene({ suspectNames, subtitle, onViewSummary }: CaptureSceneProps) {
+export function CaptureScene({ suspectNames, portraits = [], subtitle, onViewSummary }: CaptureSceneProps) {
   const prefersReducedMotion = useReducedMotion();
   const [phase, setPhase] = useState<Phase>(prefersReducedMotion ? "result" : "form");
   const [canSkip, setCanSkip] = useState(prefersReducedMotion === true);
@@ -162,7 +165,51 @@ export function CaptureScene({ suspectNames, subtitle, onViewSummary }: CaptureS
             className="relative w-72 rounded bg-paper p-6 text-center text-on-paper shadow-2xl"
             style={{ borderRadius: "var(--r-paper)" }}
           >
-            <div className="mb-3 h-28 rounded border border-on-paper/20 bg-on-paper/5" aria-hidden />
+            <div className="relative mb-3 flex h-40 justify-center gap-1.5 overflow-hidden rounded border border-on-paper/20 bg-on-paper/5 p-1.5">
+              {suspectNames.map((name, i) => {
+                const traits = portraits[i];
+                return (
+                  <motion.div
+                    key={`${replayKey}-${i}`}
+                    // Satu pelaku: setinggi kotak foto. Beberapa pelaku (Bab 8): dibagi rata
+                    // selebar kartu, tinggi mengikuti rasio foto.
+                    className={`overflow-hidden rounded-sm ${suspectNames.length > 1 ? "min-w-0 flex-1 self-center" : "h-full"}`}
+                    style={{ aspectRatio: "120 / 140" }}
+                    // "Foto dicetak": mulai pucat & buram lalu tajam, seperti foto instan.
+                    initial={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0.3, filter: "grayscale(1) brightness(2.2) blur(3px)" }
+                    }
+                    animate={{ opacity: 1, filter: "grayscale(0) brightness(1) blur(0px)" }}
+                    transition={
+                      prefersReducedMotion ? { duration: 0.2 } : { duration: 1.1, delay: 0.25 + i * 0.15, ease: "easeOut" }
+                    }
+                  >
+                    {traits ? (
+                      <SuspectPortrait traits={traits} name={name} className="h-full w-full" />
+                    ) : (
+                      <svg viewBox="0 0 120 140" role="img" aria-label={`Siluet ${name}`} className="h-full w-full">
+                        <rect width="120" height="140" fill="#cdd4db" />
+                        <circle cx="60" cy="60" r="26" fill="#7d8894" />
+                        <path d="M10 140 Q14 100 60 98 Q106 100 110 140 Z" fill="#7d8894" />
+                      </svg>
+                    )}
+                  </motion.div>
+                );
+              })}
+              {/* Kilat kamera saat kartu muncul */}
+              {!prefersReducedMotion ? (
+                <motion.div
+                  key={`flash-${replayKey}`}
+                  className="pointer-events-none absolute inset-0 bg-white"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: [0, 0.95, 0] }}
+                  transition={{ duration: 0.45, delay: 0.2, times: [0, 0.15, 1] }}
+                  aria-hidden
+                />
+              ) : null}
+            </div>
             <p className="font-mono text-sm font-semibold tracking-wide">{nameTyped || " "}</p>
             <p className="mt-1 font-mono text-[10px] text-paper-muted">
               {String(new Date().getDate()).padStart(2, "0")}/DID/{new Date().getFullYear()}
@@ -188,7 +235,7 @@ export function CaptureScene({ suspectNames, subtitle, onViewSummary }: CaptureS
                 initial={prefersReducedMotion ? { opacity: 0 } : { scale: 2.4, rotate: -20, opacity: 0 }}
                 animate={{ scale: 1, rotate: -12, opacity: 1 }}
                 transition={{ duration: 0.35, ease: "backOut" }}
-                className="absolute inset-x-0 top-1/2 -translate-y-1/2 select-none"
+                className="absolute inset-x-0 top-[150px] -translate-y-1/2 select-none"
               >
                 <span className="mx-auto block w-fit rounded border-4 border-stamp-red px-4 py-1 font-display text-2xl font-extrabold uppercase tracking-widest text-stamp-red">
                   Ditangkap

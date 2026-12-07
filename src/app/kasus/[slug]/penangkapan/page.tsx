@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { staticContentSource } from "@/infra/content/static-content-source";
 import { progressRepository } from "@/infra/storage/progress-repository";
 import { CaptureScene } from "@/features/penangkapan/components/CaptureScene";
+import type { PortraitTraits } from "@/engine/portrait/traits";
 
 // Animasi Penangkapan (docs/03-design.md §4.7). Layar transisi antara
 // Formulir Laporan Polisi dan Ringkasan Kasus — hanya bisa diakses setelah
@@ -16,6 +17,7 @@ export default function PenangkapanPage({ params }: { params: Promise<{ slug: st
   const router = useRouter();
   const [suspectNames, setSuspectNames] = useState<string[]>();
   const [subtitle, setSubtitle] = useState<string>();
+  const [portraits, setPortraits] = useState<(PortraitTraits | undefined)[]>([]);
   const [notSolved, setNotSolved] = useState(false);
 
   useEffect(() => {
@@ -31,6 +33,9 @@ export default function PenangkapanPage({ params }: { params: Promise<{ slug: st
         }
         const names = progress.report.log.find((l) => l.correct)?.names ?? [];
         setSubtitle(manifest.report.arrest.subtitle);
+        // Nama di log laporan urut sesuai slot, jadi potret diambil per posisi
+        // (build menjamin slot satu grup berjenis kelamin sama).
+        setPortraits(names.map((_, i) => manifest.report.suspects[i]?.portrait));
         setSuspectNames(names);
       })
       .catch(() => {
@@ -49,5 +54,5 @@ export default function PenangkapanPage({ params }: { params: Promise<{ slug: st
     return <div className="flex min-h-screen items-center justify-center bg-bg-base text-text-secondary">Memuat…</div>;
   }
 
-  return <CaptureScene suspectNames={suspectNames} subtitle={subtitle} onViewSummary={() => router.push(`/kasus/${slug}/ringkasan`)} />;
+  return <CaptureScene suspectNames={suspectNames} portraits={portraits} subtitle={subtitle} onViewSummary={() => router.push(`/kasus/${slug}/ringkasan`)} />;
 }

@@ -4,6 +4,7 @@
  * jawaban, dan `tests.yaml` TIDAK pernah muncul di sini: hanya fingerprint
  * dan hash bergaram (§4.2, §6.5).
  */
+import type { PortraitTraits } from "../portrait/traits";
 import type {
   Chapter,
   ChapterId,
@@ -106,7 +107,17 @@ export interface CompiledHint {
 }
 
 export interface CompiledReport {
-  suspects: { id: string; label: string; group?: string; hashes: string[] }[];
+  suspects: {
+    id: string;
+    label: string;
+    group?: string;
+    hashes: string[];
+    /**
+     * Potret ilustrasi di Animasi Penangkapan: jenis kelamin & umur pelaku
+     * slot ini, dibaca dari `penduduk` saat build (bukan ditulis tangan).
+     */
+    portrait?: PortraitTraits;
+  }[];
   lookup?: { table: string; column: string };
   /** Kunci: hash nama tertuduh, atau `${slotId}|${hash}` untuk catatan khusus slot. */
   wrongNotes: Record<string, string /* petunjuk evaluatif */>;
