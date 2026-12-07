@@ -25,6 +25,18 @@ import { defaultActiveStepId, isStepSelectable } from "@/engine/progress/step-na
 import type { ChapterProgress, ReportLogEntry } from "@/engine/progress/types";
 import { progressRepository } from "@/infra/storage/progress-repository";
 import { listDraftsForChapter, putDraft } from "@/infra/storage/drafts";
+import {
+  activeTab,
+  addTab as addEditorTab,
+  closeTab as closeEditorTab,
+  restoreTabs,
+  selectTab as selectEditorTab,
+  setActiveTabSql,
+  type EditorTab,
+  type EditorTabsState,
+} from "./editor-tabs";
+
+export type { EditorTab } from "./editor-tabs";
 
 export interface RunFeedback {
   kind: "error" | "wrong" | "correct";
@@ -32,8 +44,51 @@ export interface RunFeedback {
   raw?: string;
 }
 
-export interface StepRuntime {
+/** Hasil run terakhir sebuah tab editor (tidak dipersist, §9.3). */
+export interface TabResult {
+  /** SQL dari run terakhir yang selesai (dipakai "Simpan ke Catatan", karena editor bisa berisi banyak query). */
+  lastSql?: string;
+  feedback?: RunFeedback;
+  lastColumns?: ResultColumn[];
+  lastRows?: Cell[][];
+  lastTotalRows?: number;
+  lastTruncated?: boolean;
+  lastDurationMs?: number;
+}
+
+const TAB_RESULT_KEYS = [
+  "lastSql",
+  "feedback",
+  "lastColumns",
+  "lastRows",
+  "lastTotalRows",
+  "lastTruncated",
+  "lastDurationMs",
+] as const satisfies readonly (keyof TabResult)[];
+
+function pickTabResult(source: TabResult): TabResult {
+  return Object.fromEntries(TAB_RESULT_KEYS.map((k) => [k, source[k]])) as TabResult;
+}
+
+/** Field hasil di level step = hasil tab aktif; `undefined` mengosongkan semuanya. */
+function tabResultFields(result: TabResult | undefined): TabResult {
+  return Object.fromEntries(TAB_RESULT_KEYS.map((k) => [k, result?.[k]])) as TabResult;
+}
+
+/**
+ * Field `lastSql`/`feedback`/`last*` di level step selalu mencerminkan hasil
+ * tab editor yang AKTIF; hasil semua tab disimpan di `resultsByTab`.
+ */
+export interface StepRuntime extends TabResult {
+  /** Isi tab editor yang aktif (cermin dari `tabs`, dipakai sebagai default "jalankan"). */
   sql: string;
+  /** Tab editor step ini: query_1.sql, query_2.sql, … (minimal satu). */
+  tabs: EditorTab[];
+  activeTabId: string;
+  /** Hasil run terakhir per tab (id tab → hasil). */
+  resultsByTab: Record<string, TabResult>;
+  /** Tab tempat run yang sedang berlangsung dimulai; hasilnya masuk ke tab ini. */
+  runningTabId?: string;
   runs: number;
   failedRuns: number;
   errorRuns: number;
@@ -44,12 +99,6 @@ export interface StepRuntime {
   running: boolean;
   /** SQL yang BENAR-BENAR dijalankan oleh run yang sedang berlangsung (ditangkap di `beginRun`). */
   runningSql?: string;
-  feedback?: RunFeedback;
-  lastColumns?: ResultColumn[];
-  lastRows?: Cell[][];
-  lastTotalRows?: number;
-  lastTruncated?: boolean;
-  lastDurationMs?: number;
   solvedSql?: string;
   startedAt?: number;
   completedAt?: number;
@@ -79,7 +128,11 @@ interface InvestigationState {
 interface InvestigationActions {
   loadChapter: (manifest: ChapterManifest) => Promise<void>;
   setActiveStep: (stepId: string) => void;
+  /** Ubah isi tab editor yang AKTIF di step ini. */
   setSql: (stepId: string, sql: string) => void;
+  addTab: (stepId: string) => void;
+  closeTab: (stepId: string, tabId: string) => void;
+  selectTab: (stepId: string, tabId: string) => void;
   /** `sql`: teks yang benar-benar dikirim ke engine (default: isi editor saat ini). */
   beginRun: (stepId: string, sql?: string) => void;
   /** `executedSql`: teks yang dijalankan; default yang ditangkap `beginRun`, bukan isi editor saat hasil tiba. */
@@ -108,6 +161,69 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
    * kasus ditutup dan `score.best`/`firstSolvedAt` tidak hilang.
    */
   let lastSaved: ChapterProgress | undefined;
+
+  /**
+   * Simpan draf editor (semua tab) dengan debounce. Isi dibaca dari state
+   * saat timer berbunyi, jadi ketikan cepat + ganti tab tetap tersimpan utuh.
+   */
+  function scheduleDraftSave(stepId: string) {
+    const manifest = get().manifest;
+    if (!manifest) return;
+    const key = `${manifest.id}:${stepId}`;
+    const existing = draftDebounce.get(key);
+    if (existing) clearTimeout(existing);
+    draftDebounce.set(
+      key,
+      setTimeout(() => {
+        draftDebounce.delete(key);
+        const state = get();
+        const runtime = state.steps[stepId];
+        if (state.manifest?.id !== manifest.id || !runtime) return;
+        void putDraft(manifest.id, stepId, runtime.sql, { tabs: runtime.tabs, activeTabId: runtime.activeTabId });
+      }, DRAFT_DEBOUNCE_MS)
+    );
+  }
+
+  /**
+   * Simpan runtime step hasil sebuah run. Hasilnya dicatat untuk tab tempat
+   * run dimulai; bila pemain sudah pindah tab selama run berjalan, field
+   * hasil di level step tetap menampilkan hasil tab yang sedang dibuka.
+   */
+  function commitRun(stepId: string, next: StepRuntime, extra?: Partial<InvestigationState>) {
+    const targetTabId = next.runningTabId ?? next.activeTabId;
+    const resultsByTab = { ...next.resultsByTab, [targetTabId]: pickTabResult(next) };
+    const visible = targetTabId === next.activeTabId ? {} : tabResultFields(resultsByTab[next.activeTabId]);
+    set((s) => ({
+      ...extra,
+      steps: { ...s.steps, [stepId]: { ...next, ...visible, resultsByTab, runningTabId: undefined } },
+    }));
+  }
+
+  /** Terapkan perubahan tab ke runtime step, jaga `sql` tetap = isi tab aktif, lalu jadwalkan simpan draf. */
+  function updateTabs(stepId: string, change: (tabs: EditorTabsState) => EditorTabsState) {
+    const runtime = get().steps[stepId];
+    if (!runtime) return;
+    const next = change({ tabs: runtime.tabs, activeTabId: runtime.activeTabId });
+    if (next.tabs === runtime.tabs && next.activeTabId === runtime.activeTabId) return;
+    const resultsByTab = Object.fromEntries(
+      Object.entries(runtime.resultsByTab).filter(([id]) => next.tabs.some((t) => t.id === id))
+    );
+    const results = next.activeTabId === runtime.activeTabId ? {} : tabResultFields(resultsByTab[next.activeTabId]);
+    set((state) => ({
+      steps: {
+        ...state.steps,
+        [stepId]: {
+          ...state.steps[stepId]!,
+          ...results,
+          resultsByTab,
+          tabs: next.tabs,
+          activeTabId: next.activeTabId,
+          sql: activeTab(next).sql,
+        },
+      },
+    }));
+    scheduleDraftSave(stepId);
+  }
 
   /** Bangun ChapterProgress dari state TERKINI dan tulis ke Dexie (fire-and-forget, lihat catatan §9.3 di header modul). */
   function persistProgress(overrides?: { report?: ReportRuntimeState; solved?: boolean }) {
@@ -146,18 +262,25 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
         progressRepository.get(manifest.id),
         listDraftsForChapter(manifest.id),
       ]);
-      const draftByStep = new Map(drafts.map((d) => [d.stepId, d.sql]));
+      const draftByStep = new Map(drafts.map((d) => [d.stepId, d]));
       lastSaved = persisted;
 
       const steps: Record<string, StepRuntime> = {};
       const completedStepIds = new Set<string>();
       for (const step of manifest.steps) {
         const sp = persisted?.steps[step.id];
-        const draftSql = draftByStep.get(step.id);
+        const draft = draftByStep.get(step.id);
+        const editor = restoreTabs(draft, draft?.sql ?? sp?.solvedSql ?? step.starterSql ?? "", ulid);
+        const editorFields = {
+          sql: activeTab(editor).sql,
+          tabs: editor.tabs,
+          activeTabId: editor.activeTabId,
+          resultsByTab: {},
+        };
         if (sp) {
           if (sp.status === "completed") completedStepIds.add(step.id);
           steps[step.id] = {
-            sql: draftSql ?? sp.solvedSql ?? step.starterSql ?? "",
+            ...editorFields,
             runs: sp.runs,
             failedRuns: sp.failedRuns,
             errorRuns: sp.errorRuns,
@@ -172,7 +295,7 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
           };
         } else {
           steps[step.id] = {
-            sql: draftSql ?? step.starterSql ?? "",
+            ...editorFields,
             runs: 0,
             failedRuns: 0,
             errorRuns: 0,
@@ -235,19 +358,19 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
     },
 
     setSql(stepId, sql) {
-      set((state) => ({ steps: { ...state.steps, [stepId]: { ...state.steps[stepId]!, sql } } }));
-      const manifest = get().manifest;
-      if (!manifest) return;
-      const key = `${manifest.id}:${stepId}`;
-      const existing = draftDebounce.get(key);
-      if (existing) clearTimeout(existing);
-      draftDebounce.set(
-        key,
-        setTimeout(() => {
-          draftDebounce.delete(key);
-          void putDraft(manifest.id, stepId, sql);
-        }, DRAFT_DEBOUNCE_MS)
-      );
+      updateTabs(stepId, (tabs) => setActiveTabSql(tabs, sql));
+    },
+
+    addTab(stepId) {
+      updateTabs(stepId, (tabs) => addEditorTab(tabs, ulid()));
+    },
+
+    closeTab(stepId, tabId) {
+      updateTabs(stepId, (tabs) => closeEditorTab(tabs, tabId));
+    },
+
+    selectTab(stepId, tabId) {
+      updateTabs(stepId, (tabs) => selectEditorTab(tabs, tabId));
     },
 
     beginRun(stepId, sql) {
@@ -261,6 +384,7 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
               ...runtime,
               running: true,
               runningSql: sql ?? runtime.sql,
+              runningTabId: runtime.activeTabId,
               startedAt: runtime.startedAt ?? Date.now(),
             },
           },
@@ -284,21 +408,20 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
           columns: manifest.database.tables.flatMap((t) => t.columns.map((c) => c.name)),
         });
         const hint = hintReducer(runtime.hint, { type: "RUN_ERROR", at: Date.now() }, step.hints, manifest.scoring);
-        set((s) => ({
-          steps: {
-            ...s.steps,
-            [stepId]: {
-              ...runtime,
-              running: false,
-              runs: runtime.runs + 1,
-              errorRuns: runtime.errorRuns + 1,
-              hint,
-              feedback: { kind: "error", message: translated.message, raw: translated.raw },
-              lastColumns: undefined,
-              lastRows: undefined,
-            },
-          },
-        }));
+        commitRun(stepId, {
+          ...runtime,
+          running: false,
+          lastSql: sql,
+          runs: runtime.runs + 1,
+          errorRuns: runtime.errorRuns + 1,
+          hint,
+          feedback: { kind: "error", message: translated.message, raw: translated.raw },
+          lastColumns: undefined,
+          lastRows: undefined,
+          lastTotalRows: undefined,
+          lastTruncated: undefined,
+          lastDurationMs: undefined,
+        });
         persistProgress();
         return;
       }
@@ -325,30 +448,28 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
           : state.solved
             ? 0
             : computeStepPoints(step.points, hint.revealed, true, manifest.scoring);
-        set((s) => ({
-          completedStepIds,
-          activeStepId: nextActive,
-          steps: {
-            ...s.steps,
-            [stepId]: {
-              ...runtime,
-              running: false,
-              runs: runtime.runs + 1,
-              completed: true,
-              hintsRevealed: hint.revealed,
-              points: earnedPoints,
-              hint,
-              feedback: { kind: "correct", message: step.onComplete ?? "Step selesai." },
-              lastColumns: result.columns,
-              lastRows: result.rows,
-              lastTotalRows: result.totalRows,
-              lastTruncated: result.truncated,
-              lastDurationMs: result.durationMs,
-              solvedSql: alreadyCompleted ? (runtime.solvedSql ?? sql) : sql,
-              completedAt: alreadyCompleted ? (runtime.completedAt ?? Date.now()) : Date.now(),
-            },
+        commitRun(
+          stepId,
+          {
+            ...runtime,
+            running: false,
+            lastSql: sql,
+            runs: runtime.runs + 1,
+            completed: true,
+            hintsRevealed: hint.revealed,
+            points: earnedPoints,
+            hint,
+            feedback: { kind: "correct", message: step.onComplete ?? "Step selesai." },
+            lastColumns: result.columns,
+            lastRows: result.rows,
+            lastTotalRows: result.totalRows,
+            lastTruncated: result.truncated,
+            lastDurationMs: result.durationMs,
+            solvedSql: alreadyCompleted ? (runtime.solvedSql ?? sql) : sql,
+            completedAt: alreadyCompleted ? (runtime.completedAt ?? Date.now()) : Date.now(),
           },
-        }));
+          { completedStepIds, activeStepId: nextActive }
+        );
         persistProgress();
         return;
       }
@@ -363,24 +484,20 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
         blockedReason: verdict.blockedReason,
       });
       const hint = hintReducer(runtime.hint, { type: "RUN_WRONG", at: Date.now() }, step.hints, manifest.scoring);
-      set((s) => ({
-        steps: {
-          ...s.steps,
-          [stepId]: {
-            ...runtime,
-            running: false,
-            runs: runtime.runs + 1,
-            failedRuns: runtime.failedRuns + 1,
-            hint,
-            feedback: { kind: "wrong", message },
-            lastColumns: result.columns,
-            lastRows: result.rows,
-            lastTotalRows: result.totalRows,
-            lastTruncated: result.truncated,
-            lastDurationMs: result.durationMs,
-          },
-        },
-      }));
+      commitRun(stepId, {
+        ...runtime,
+        running: false,
+        lastSql: sql,
+        runs: runtime.runs + 1,
+        failedRuns: runtime.failedRuns + 1,
+        hint,
+        feedback: { kind: "wrong", message },
+        lastColumns: result.columns,
+        lastRows: result.rows,
+        lastTotalRows: result.totalRows,
+        lastTruncated: result.truncated,
+        lastDurationMs: result.durationMs,
+      });
       persistProgress();
     },
 

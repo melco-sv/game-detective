@@ -14,7 +14,11 @@ import type { ChapterProgress } from "@/engine/progress/types";
 export interface DraftEntry {
   chapterId: ChapterId;
   stepId: StepId;
+  /** Isi tab aktif (draf lama sebelum ada tab hanya punya kolom ini). */
   sql: string;
+  /** Semua tab editor step ini (query_1.sql, query_2.sql, …); opsional, tanpa indeks. */
+  tabs?: { id: string; name: string; sql: string }[];
+  activeTabId?: string;
   updatedAt: number;
 }
 

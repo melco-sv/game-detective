@@ -10,8 +10,13 @@ export async function listDraftsForChapter(chapterId: ChapterId): Promise<DraftE
   return db.drafts.where("chapterId").equals(chapterId).toArray();
 }
 
-export async function putDraft(chapterId: ChapterId, stepId: StepId, sql: string): Promise<void> {
-  await db.drafts.put({ chapterId, stepId, sql, updatedAt: Date.now() });
+export async function putDraft(
+  chapterId: ChapterId,
+  stepId: StepId,
+  sql: string,
+  tabs?: Pick<DraftEntry, "tabs" | "activeTabId">
+): Promise<void> {
+  await db.drafts.put({ chapterId, stepId, sql, ...tabs, updatedAt: Date.now() });
 }
 
 /** "Ulangi Bab" (docs/03-design.md §4.9): buang draf lama supaya editor mulai bersih. */

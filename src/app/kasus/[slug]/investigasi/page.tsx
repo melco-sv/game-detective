@@ -13,7 +13,14 @@ import { createNote } from "@/engine/notes/factory";
 import { buildResultSnapshot } from "@/engine/notes/snapshot";
 import { notesRepository } from "@/infra/storage/notes-repository";
 import { useInvestigationStore } from "@/stores/investigation";
+import { MAX_EDITOR_TABS } from "@/stores/editor-tabs";
 import { SqlEditor } from "@/features/investigasi/components/SqlEditor";
+import {
+  appendStatement,
+  insertAtCursor,
+  replaceDoc,
+  statementFromView,
+} from "@/features/investigasi/editor-statement";
 import { ResultsPanel } from "@/features/investigasi/components/ResultsPanel";
 import { MissionPanel } from "@/features/investigasi/components/MissionPanel";
 import { SchemaPanel } from "@/features/investigasi/components/SchemaPanel";
@@ -60,6 +67,8 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
 
   const engineRef = useRef<SqlEngineClient>(undefined);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
+  // Fokus ke editor baru setelah pemain sendiri menambah/berpindah tab (bukan saat halaman dimuat).
+  const [editorFocusRequested, setEditorFocusRequested] = useState(false);
 
   const noteCount = useLiveQuery(
     () => (manifest ? notesRepository.list(manifest.id).then((n) => n.length) : 0),
@@ -75,6 +84,9 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
   const startedAt = useInvestigationStore((s) => s.startedAt);
   const setActiveStep = useInvestigationStore((s) => s.setActiveStep);
   const setSql = useInvestigationStore((s) => s.setSql);
+  const addTab = useInvestigationStore((s) => s.addTab);
+  const closeTab = useInvestigationStore((s) => s.closeTab);
+  const selectTab = useInvestigationStore((s) => s.selectTab);
   const beginRun = useInvestigationStore((s) => s.beginRun);
   const applyRunOutcome = useInvestigationStore((s) => s.applyRunOutcome);
   const dispatchHint = useInvestigationStore((s) => s.dispatchHint);
@@ -207,6 +219,39 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
       });
   }, [manifest, activeStep, activeRuntime, beginRun, applyRunOutcome]);
 
+  /** Query yang dijalankan tombol "Jalankan": seleksi, atau query di posisi kursor. */
+  function runFromEditor() {
+    const view = editorRef.current?.view;
+    handleRun(view ? statementFromView(view) : undefined);
+  }
+
+  /**
+   * Taruh SQL dari panel (petunjuk, Buku Saku, catatan) sebagai query BARU di
+   * akhir tab aktif, bukan menimpa query yang sudah ditulis pemain.
+   */
+  function addStatementToEditor(sql: string) {
+    if (!activeStep || !activeRuntime) return;
+    const view = editorRef.current?.view;
+    const { text, cursor } = appendStatement(view ? view.state.doc.toString() : activeRuntime.sql, sql);
+    if (view) replaceDoc(view, text, cursor);
+    else setSql(activeStep.id, text);
+  }
+
+  function insertNameToEditor(name: string) {
+    if (!activeStep || !activeRuntime) return;
+    const view = editorRef.current?.view;
+    if (view) insertAtCursor(view, name);
+    else setSql(activeStep.id, activeRuntime.sql + (activeRuntime.sql.endsWith(" ") || activeRuntime.sql === "" ? "" : " ") + name);
+  }
+
+  function handleCloseTab(tabId: string) {
+    if (!activeStep || !activeRuntime) return;
+    const tab = activeRuntime.tabs.find((t) => t.id === tabId);
+    if (tab && tab.sql.trim() !== "" && !window.confirm(`Tutup ${tab.name}? Isinya akan hilang.`)) return;
+    setEditorFocusRequested(true);
+    closeTab(activeStep.id, tabId);
+  }
+
   function handleSaveNote(input: { title: string; body: string; tags: string[] }) {
     if (!manifest || !noteStep || !noteRuntime) return;
     const now = Date.now();
@@ -225,7 +270,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
       stepId: noteStep.id,
       title: input.title,
       body: input.body,
-      sql: noteRuntime.sql,
+      sql: noteRuntime.lastSql ?? noteRuntime.sql,
       snapshot,
       tags: input.tags,
       source: suggestedStepId ? "suggested" : "manual",
@@ -337,13 +382,68 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
         </aside>
 
         <main className="flex flex-col gap-2 overflow-hidden p-3">
-          <div className="flex items-center justify-between">
-            <span className="rounded bg-surface-2 px-3 py-1 font-mono text-xs text-text-secondary">query_1.sql</span>
+          <div className="flex items-center justify-between gap-3">
+            <div role="tablist" aria-label="Tab editor" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+              {activeRuntime.tabs.map((tab) => {
+                const isActive = tab.id === activeRuntime.activeTabId;
+                return (
+                  <div
+                    key={tab.id}
+                    className={`flex shrink-0 items-center rounded font-mono text-xs ${
+                      isActive
+                        ? "bg-surface-2 text-text-primary ring-1 ring-primary/50"
+                        : "text-text-muted hover:bg-surface-2 hover:text-text-secondary"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => {
+                        setEditorFocusRequested(true);
+                        selectTab(activeStep.id, tab.id);
+                      }}
+                      className={`py-1 ${activeRuntime.tabs.length > 1 ? "pl-3 pr-1" : "px-3"}`}
+                    >
+                      {tab.name}
+                    </button>
+                    {activeRuntime.tabs.length > 1 ? (
+                      <button
+                        type="button"
+                        aria-label={`Tutup ${tab.name}`}
+                        title={`Tutup ${tab.name}`}
+                        onClick={() => handleCloseTab(tab.id)}
+                        className="mr-1 rounded px-1 leading-none text-text-muted hover:bg-surface-3 hover:text-text-primary"
+                      >
+                        ×
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                aria-label="Tambah tab query"
+                title={
+                  activeRuntime.tabs.length >= MAX_EDITOR_TABS
+                    ? `Maksimal ${MAX_EDITOR_TABS} tab`
+                    : "Tambah tab query baru"
+                }
+                onClick={() => {
+                  setEditorFocusRequested(true);
+                  addTab(activeStep.id);
+                }}
+                disabled={activeRuntime.tabs.length >= MAX_EDITOR_TABS}
+                className="shrink-0 rounded px-2 py-1 font-mono text-sm leading-none text-text-muted hover:bg-surface-2 hover:text-text-primary disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                +
+              </button>
+            </div>
             <button
               type="button"
-              onClick={() => handleRun()}
+              onClick={runFromEditor}
               disabled={!engineInfo || activeRuntime.running}
-              className="flex items-center gap-2 rounded-md bg-primary px-4 py-1.5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+              className="flex shrink-0 items-center gap-2 rounded-md bg-primary px-4 py-1.5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
             >
               {activeRuntime.running ? "Menjalankan…" : "Jalankan Query"}
               <kbd className="rounded bg-on-primary/10 px-1.5 py-0.5 font-mono text-[10px]">Ctrl ↵</kbd>
@@ -351,7 +451,11 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
           </div>
 
           <SqlEditor
+            // Satu instance CodeMirror per tab: riwayat undo & posisi kursor
+            // tidak tercampur saat berpindah tab.
+            key={`${activeStep.id}:${activeRuntime.activeTabId}`}
             editorRef={editorRef}
+            autoFocus={editorFocusRequested}
             value={activeRuntime.sql}
             onChange={(value) => setSql(activeStep.id, value)}
             onRun={handleRun}
@@ -359,12 +463,15 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
           />
 
           <div className="border-b border-border-subtle py-1 font-mono text-xs text-text-muted">
-            {engineInfo ? `SQLite ${engineInfo.sqliteVersion} · Mode baca saja` : "…"}
+            {engineInfo ? `SQLite ${engineInfo.sqliteVersion} · Mode baca saja · Ctrl+Enter: jalankan query di kursor` : "…"}
           </div>
 
           <div className="flex-1 overflow-hidden">
             <ResultsPanel
-              running={activeRuntime.running}
+              // Hasil yang tampil milik tab yang sedang dibuka; "menjalankan…"
+              // hanya di tab tempat run dimulai.
+              key={activeRuntime.activeTabId}
+              running={activeRuntime.running && activeRuntime.runningTabId === activeRuntime.activeTabId}
               columns={activeRuntime.lastColumns}
               rows={activeRuntime.lastRows}
               totalRows={activeRuntime.lastTotalRows}
@@ -395,9 +502,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
             {rightTab === "skema" ? (
               <SchemaPanel
                 tables={manifest.database.tables}
-                onInsertName={(name) =>
-                  setSql(activeStep.id, activeRuntime.sql + (activeRuntime.sql.endsWith(" ") || activeRuntime.sql === "" ? "" : " ") + name)
-                }
+                onInsertName={insertNameToEditor}
               />
             ) : rightTab === "bantuan" ? (
               <HintPanel
@@ -409,11 +514,11 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
                 onRequest={() => dispatchHint(activeStep.id, { type: "REQUEST", now: Date.now() })}
                 onConfirm={() => dispatchHint(activeStep.id, { type: "CONFIRM", now: Date.now() })}
                 onCancel={() => dispatchHint(activeStep.id, { type: "CANCEL", now: Date.now() })}
-                onInsertSql={(sql) => setSql(activeStep.id, sql)}
+                onInsertSql={addStatementToEditor}
               />
             ) : (
               <BukuSakuPanel
-                onInsert={(sql) => setSql(activeStep.id, sql)}
+                onInsert={addStatementToEditor}
                 activeConcepts={chapterConcepts}
               />
             )}
@@ -465,10 +570,10 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
         chapterId={manifest.id}
         chapterOrder={manifest.order}
         stepTitleById={Object.fromEntries(manifest.steps.map((s) => [s.id, s.title]))}
-        onCopyToEditor={(sql) => setSql(activeStep.id, sql)}
+        onCopyToEditor={addStatementToEditor}
         onRerun={(sql) => {
-          setSql(activeStep.id, sql);
-          handleRun(sql);
+          addStatementToEditor(sql);
+          handleRun(sql.trim());
         }}
       />
     </div>

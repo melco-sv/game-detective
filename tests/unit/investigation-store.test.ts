@@ -6,7 +6,11 @@ import type { RunOutcome } from "@/engine/sql/types";
 
 // Store Zustand diuji tanpa Dexie/IndexedDB: repositori progres & draf
 // diganti in-memory, validator diganti aturan teks sederhana ("BENAR").
-const mem = vi.hoisted(() => ({ stored: undefined as ChapterProgress | undefined, validatedSql: [] as string[] }));
+const mem = vi.hoisted(() => ({
+  stored: undefined as ChapterProgress | undefined,
+  validatedSql: [] as string[],
+  drafts: [] as unknown[],
+}));
 
 vi.mock("@/infra/storage/progress-repository", () => ({
   progressRepository: {
@@ -17,7 +21,7 @@ vi.mock("@/infra/storage/progress-repository", () => ({
   },
 }));
 vi.mock("@/infra/storage/drafts", () => ({
-  listDraftsForChapter: async () => [],
+  listDraftsForChapter: async () => mem.drafts,
   putDraft: async () => {},
 }));
 vi.mock("@/engine/validation/validators", () => ({
@@ -72,6 +76,7 @@ async function solveStep(stepId: string) {
 beforeEach(async () => {
   mem.stored = undefined;
   mem.validatedSql = [];
+  mem.drafts = [];
   await store().loadChapter(manifest);
 });
 
@@ -145,5 +150,100 @@ describe("investigationStore — skor beku (bug 2)", () => {
     await solveStep("s1");
     expect(store().steps["s1"]!.points).toBe(first.points);
     expect(store().steps["s1"]!.completedAt).toBe(first.completedAt);
+  });
+});
+
+describe("investigationStore — tab editor", () => {
+  it("setiap step mulai dengan satu tab query_1.sql", () => {
+    const rt = store().steps["s1"]!;
+    expect(rt.tabs.map((t) => t.name)).toEqual(["query_1.sql"]);
+    expect(rt.activeTabId).toBe(rt.tabs[0]!.id);
+  });
+
+  it("isi tiap tab terpisah; sql selalu = isi tab aktif", () => {
+    store().setSql("s1", "SELECT 1");
+    store().addTab("s1");
+    expect(store().steps["s1"]!.sql).toBe("");
+    store().setSql("s1", "SELECT 2");
+    const [first, second] = store().steps["s1"]!.tabs;
+    expect([first!.sql, second!.sql]).toEqual(["SELECT 1", "SELECT 2"]);
+    store().selectTab("s1", first!.id);
+    expect(store().steps["s1"]!.sql).toBe("SELECT 1");
+    store().closeTab("s1", first!.id);
+    expect(store().steps["s1"]!.sql).toBe("SELECT 2");
+    expect(store().steps["s1"]!.tabs).toHaveLength(1);
+  });
+
+  it("tab dipulihkan dari draf saat bab dimuat ulang", async () => {
+    mem.drafts = [
+      {
+        chapterId: "ch-test",
+        stepId: "s2",
+        sql: "SELECT 2",
+        tabs: [
+          { id: "a", name: "query_1.sql", sql: "SELECT 1" },
+          { id: "b", name: "query_2.sql", sql: "SELECT 2" },
+        ],
+        activeTabId: "b",
+        updatedAt: 0,
+      },
+    ];
+    await store().loadChapter(manifest);
+    const rt = store().steps["s2"]!;
+    expect(rt.tabs.map((t) => t.name)).toEqual(["query_1.sql", "query_2.sql"]);
+    expect(rt.activeTabId).toBe("b");
+    expect(rt.sql).toBe("SELECT 2");
+  });
+
+  it("hasil run tersimpan per tab dan ikut berganti saat pindah tab", () => {
+    store().setSql("s1", "SELECT 'satu'");
+    store().beginRun("s1");
+    store().applyRunOutcome("s1", okOutcome);
+    const first = store().steps["s1"]!.activeTabId;
+
+    store().addTab("s1");
+    // Tab baru belum punya hasil.
+    expect(store().steps["s1"]!.feedback).toBeUndefined();
+    expect(store().steps["s1"]!.lastSql).toBeUndefined();
+    store().setSql("s1", "SELECT 'dua'");
+    store().beginRun("s1");
+    store().applyRunOutcome("s1", okOutcome);
+    const second = store().steps["s1"]!.activeTabId;
+    expect(store().steps["s1"]!.lastSql).toBe("SELECT 'dua'");
+
+    store().selectTab("s1", first);
+    expect(store().steps["s1"]!.lastSql).toBe("SELECT 'satu'");
+    expect(store().steps["s1"]!.feedback?.kind).toBe("wrong");
+    store().selectTab("s1", second);
+    expect(store().steps["s1"]!.lastSql).toBe("SELECT 'dua'");
+  });
+
+  it("hasil run yang selesai setelah pindah tab masuk ke tab asalnya", () => {
+    store().setSql("s1", "SELECT 'satu'");
+    const first = store().steps["s1"]!.activeTabId;
+    store().beginRun("s1");
+    store().addTab("s1");
+    store().applyRunOutcome("s1", okOutcome);
+    // Tab yang sedang dibuka (baru) tetap kosong.
+    expect(store().steps["s1"]!.lastSql).toBeUndefined();
+    expect(store().steps["s1"]!.running).toBe(false);
+    store().selectTab("s1", first);
+    expect(store().steps["s1"]!.lastSql).toBe("SELECT 'satu'");
+  });
+
+  it("menutup tab ikut membuang hasilnya", () => {
+    store().beginRun("s1", "SELECT 'x'");
+    store().applyRunOutcome("s1", okOutcome);
+    const first = store().steps["s1"]!.activeTabId;
+    store().addTab("s1");
+    store().closeTab("s1", first);
+    expect(Object.keys(store().steps["s1"]!.resultsByTab)).toEqual([]);
+  });
+
+  it("lastSql mencatat query yang dijalankan, bukan seluruh isi editor", () => {
+    store().setSql("s1", "SELECT 1;\nSELECT 'salah'");
+    store().beginRun("s1", "SELECT 'salah'");
+    store().applyRunOutcome("s1", okOutcome);
+    expect(store().steps["s1"]!.lastSql).toBe("SELECT 'salah'");
   });
 });
