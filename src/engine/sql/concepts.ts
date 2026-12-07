@@ -35,7 +35,8 @@ const RE = {
   dateTime: /\b(date|time|datetime|julianday|strftime)\s*\(|\bcurrent_(date|time|timestamp)\b/i,
   with: /\bwith\b/i,
   recursiveCte: /\bwith\s+recursive\b/i,
-  window: /\bover\s*\(/i,
+  // OVER (...) atau window bernama: OVER w ... WINDOW w AS (...)
+  window: /\bover\s*\(|\bover\s+[a-z_]/i,
 } as const;
 
 /** FROM/JOIN <tabel> muncul lebih dari sekali (dengan alias berbeda) → indikasi self-join. */

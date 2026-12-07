@@ -56,6 +56,12 @@ describe("detectConcepts", () => {
     expect(c.has("window")).toBe(true);
   });
 
+  it("mendeteksi window bernama (OVER w ... WINDOW w AS (...))", () => {
+    const c = detectConcepts("SELECT id, LAG(id) OVER w FROM t WINDOW w AS (ORDER BY id)");
+    expect(c.has("window")).toBe(true);
+    expect(detectConcepts("SELECT overtime FROM t").has("window")).toBe(false);
+  });
+
   it("mendeteksi set-ops (UNION/EXCEPT/INTERSECT)", () => {
     expect(detectConcepts("SELECT a FROM t UNION SELECT a FROM u").has("set-ops")).toBe(true);
     expect(detectConcepts("SELECT a FROM t EXCEPT SELECT a FROM u").has("set-ops")).toBe(true);

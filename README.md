@@ -23,7 +23,7 @@ npm run dev
 Perintah lain:
 
 ```bash
-npm test              # Vitest — domain/engine (264 test saat ini)
+npm test              # Vitest — domain/engine (265 test saat ini)
 npm run typecheck      # tsc --noEmit
 npm run lint            # ESLint (batas lapisan engine/ ditegakkan)
 npm run content:build   # bangun content/chapters/* -> public/generated/
