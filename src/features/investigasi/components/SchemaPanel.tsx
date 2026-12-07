@@ -11,7 +11,7 @@ export interface SchemaPanelProps {
 
 export function SchemaPanel({ tables, onInsertName }: SchemaPanelProps) {
   return (
-    <div className="flex flex-col gap-2 overflow-y-auto p-4">
+    <div className="flex h-full flex-col gap-2 overflow-y-auto overscroll-contain p-4">
       <h2 className="text-xs font-bold uppercase tracking-wide text-text-secondary">Skema</h2>
       <p className="text-xs text-text-muted">{tables.length} sheet tersedia untuk bab ini.</p>
 

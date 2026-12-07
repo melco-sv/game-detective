@@ -83,7 +83,7 @@ export function HintPanel({
   }
 
   return (
-    <div className="flex flex-col gap-3 overflow-y-auto p-4">
+    <div className="flex h-full flex-col gap-3 overflow-y-auto overscroll-contain p-4">
       <div>
         <h2 className="text-xs font-bold uppercase tracking-wide text-text-secondary">Bantuan</h2>
         <p className="mt-1 text-xs text-text-muted">
