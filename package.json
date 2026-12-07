@@ -23,6 +23,7 @@
     "content:seed:ch03": "tsx scripts/seed/ch03.ts",
     "content:seed:ch04": "tsx scripts/seed/ch04.ts",
     "content:seed:ch05": "tsx scripts/seed/ch05.ts",
+    "content:seed:ch06": "tsx scripts/seed/ch06.ts",
     "worker:build": "tsx scripts/build-worker.ts",
     "prebuild": "npm run content:build && npm run worker:build",
     "predev": "npm run content:build && npm run worker:build"

@@ -1,0 +1,6 @@
+-- Dihasilkan oleh scripts/seed/ch06.ts (npm run content:seed:ch06). Jangan diedit manual.
+INSERT INTO laporan_kejadian (id, tanggal, distrik, lokasi, jenis, keterangan) VALUES
+  (1, '2026-07-20', 'Pesisir Baruna', 'Pelabuhan Baruna, Gudang C', 'Penahanan Barang', 'Petugas pemeriksa kargo menahan satu kontainer kiriman dari Pulau Lunggara karena berat isinya tidak sesuai deklarasi. Menunggu pemeriksaan lanjutan.'),
+  (2, '2026-07-21', 'Pesisir Baruna', 'Terminal Penumpang Pelabuhan Baruna', 'Gangguan Ketertiban', 'Antrean penumpang arus libur sekolah meluber sampai dermaga. Tiga keberangkatan ditunda 30 menit.'),
+  (3, '2026-07-22', 'Pesisir Baruna', 'Pelabuhan Baruna, Gudang C', 'Kematian Tidak Wajar', 'Pemeriksa kargo Hasan Wiradinata ditemukan meninggal di dalam Gudang C pukul 06.50 oleh rekan shift pagi. Perkiraan forensik: meninggal antara pukul 21.30 dan 22.00 WIB, Selasa 21 Juli. Kartu akses gudang miliknya tidak ditemukan.'),
+  (4, '2026-07-22', 'Pesisir Baruna', 'Pelabuhan Baruna', 'Catatan Penyidik', 'Kontainer yang ditahan korban sudah tidak ada di Gudang C. CCTV, kartu akses gudang, absensi, dan manifes kargo Pelabuhan Baruna memakai WIB. Jadwal kapal antarpulau mencatat waktu setempat pelabuhan ASAL; zonanya ada di tabel pelabuhan.');

@@ -1,0 +1,9 @@
+Ardian Saputro bertahan dengan jam 22.05 sampai kronologi itu diletakkan di depannya. Setelah itu ia hanya bertanya siapa yang memberi tahu soal zona waktu.
+
+Ia tahu sejak lama bahwa jadwal kapal dari Lunggara memakai jam Teluk Sirih, dan ia memakainya sebagai alibi. Senin malam, setelah Hasan menolak melepas kontainer, sebuah nomor tak dikenal menyuruhnya "menyelesaikan urusan" sebelum kontainer itu dibongkar. Selasa malam ia turun dari KM Lunggara Jaya, menunggu Hasan di Gudang C, dan pertemuan itu berakhir dengan kematian Hasan. Ardian mengambil kartu aksesnya, membuka segel, menempelkan segel baru, dan menyelipkan surat pelepasan yang sudah disiapkan. Pukul 06.15 sebuah truk sewaan membawa kontainer itu keluar.
+
+Tim lapangan menemukannya sore harinya di gudang sewaan di Kelurahan Dermaga. Di balik dua lapis karung kopi tersimpan lukisan, ukiran, dan perhiasan lama yang dilaporkan hilang dari beberapa kota. Di antaranya terlipat rapi sehelai kain yang langsung dikenali Bu Laras: Batik Tulis Sang Maestro, yang hilang dari Galeri Sekar Arum di kasus pertamamu.
+
+Gilang menelusuri PT Lintas Baruna Logistik. Alamat kantornya ruko kosong, direkturnya tidak pernah datang, dan seluruh pembayarannya lewat rekening atas nama orang-orang yang tidak pernah membuka rekening. Dua di antaranya penghuni Kos Mawar, yang salinan KTP-nya hilang dari lemari arsip Pak Harun.
+
+Nomor yang menyuruh Ardian juga prabayar tanpa nama, dan sudah mati sejak Rabu pagi. Bu Laras menempelkan foto batik itu di papan, tepat di tengah, lalu menarik benang ke kartu "Kos Mawar". "Barang curian, identitas curian, rekening atas nama orang lain," katanya. "Seseorang membangun mesin." Gilang mengangkat telepon yang berdering, mendengarkan, lalu menutupnya perlahan. Seorang mantan penagih pinjaman daring yang berjanji menyerahkan data kepada DID minggu depan baru saja ditemukan meninggal di Niagaraya.

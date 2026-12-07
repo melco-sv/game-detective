@@ -1,0 +1,116 @@
+# Uji konten Bab 6 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Nilai di bawah berasal dari scripts/seed/ch06.ts (deterministik):
+#   9971071403791118 = NIK Hasan (korban), 9971020209885915 = NIK Ardian (pelaku).
+steps:
+  kontainer-ditahan:
+    pass:
+      - "SELECT nomor_kontainer, isi_deklarasi, forwarder, COALESCE(waktu_keluar, 'Masih di pelabuhan') AS waktu_keluar FROM manifes_kargo WHERE status_periksa = 'ditahan'"
+      - "select forwarder, ifnull(waktu_keluar, 'masih di pelabuhan'), nomor_kontainer, isi_deklarasi from manifes_kargo where status_periksa = 'ditahan' order by nomor_kontainer"
+      - "SELECT nomor_kontainer, isi_deklarasi, forwarder, CASE WHEN waktu_keluar IS NULL THEN 'Masih di pelabuhan' ELSE waktu_keluar END FROM manifes_kargo WHERE status_periksa = 'ditahan'"
+    fail:
+      - "SELECT nomor_kontainer, isi_deklarasi, forwarder, waktu_keluar FROM manifes_kargo WHERE status_periksa = 'ditahan'"
+      - "SELECT nomor_kontainer, isi_deklarasi, forwarder, COALESCE(waktu_keluar, 'Masih di pelabuhan') FROM manifes_kargo WHERE status_periksa = 'ditahan' AND waktu_keluar IS NOT NULL"
+      - "SELECT nomor_kontainer, isi_deklarasi, forwarder, COALESCE(waktu_keluar, '-') FROM manifes_kargo WHERE status_periksa = 'ditahan'"
+    expectMistake:
+      - { sql: "SELECT nomor_kontainer, isi_deklarasi, forwarder, waktu_keluar FROM manifes_kargo WHERE status_periksa = 'ditahan'", mistake: 0 }
+      - { sql: "SELECT nomor_kontainer, isi_deklarasi, forwarder, COALESCE(waktu_keluar, 'Masih di pelabuhan') FROM manifes_kargo", mistake: 1 }
+
+  kartu-korban:
+    pass:
+      - "SELECT waktu, gudang, aksi, nomor_kontainer FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata') AND date(waktu) = '2026-07-21' ORDER BY waktu"
+      - "SELECT a.waktu, a.aksi FROM akses_gudang a JOIN penduduk p ON p.nik = a.nik WHERE p.nama = 'Hasan Wiradinata' AND date(a.waktu) = '2026-07-21'"
+    fail:
+      - "SELECT waktu, gudang, aksi, nomor_kontainer FROM akses_gudang WHERE nik = '9971071403791118' AND waktu LIKE '2026-07-21%'"
+      - "SELECT waktu, gudang, aksi, nomor_kontainer FROM akses_gudang WHERE nik = '9971071403791118' AND date(waktu) = '2026-07-20'"
+    expectMistake:
+      - { sql: "SELECT waktu, gudang, aksi, nomor_kontainer FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata') AND waktu = '2026-07-21'", mistake: 0 }
+      - { sql: "SELECT waktu, gudang, aksi, nomor_kontainer FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')", mistake: 1 }
+
+  dua-puluh-menit:
+    pass:
+      - "SELECT waktu, aksi, ROUND((julianday(waktu) - julianday('2026-07-21 22:00:00')) * 24 * 60) AS menit FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata') AND waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:59:59'"
+      - "SELECT ROUND((julianday(waktu) - julianday('2026-07-21 22:00:00')) * 1440) AS selisih, aksi, waktu FROM akses_gudang WHERE nik = '9971071403791118' AND date(waktu) = '2026-07-21' AND time(waktu) >= '21:00:00' ORDER BY waktu"
+      - "SELECT waktu, aksi, (julianday(waktu) - julianday('2026-07-21 22:00:00')) * 24 * 60 FROM akses_gudang WHERE nik = '9971071403791118' AND waktu > '2026-07-21 21:00:00' AND date(waktu) = '2026-07-21'"
+    fail:
+      - "SELECT waktu, aksi FROM akses_gudang WHERE nik = '9971071403791118' AND waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:59:59'"
+      - "SELECT waktu, aksi, ROUND((julianday('2026-07-21 22:00:00') - julianday(waktu)) * 24 * 60) FROM akses_gudang WHERE nik = '9971071403791118' AND waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:59:59'"
+    expectMistake:
+      - { sql: "SELECT waktu, aksi, ROUND((julianday(waktu) - julianday('2026-07-21 21:30:00')) * 24 * 60) FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata') AND waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:59:59'", mistake: 0 }
+      - { sql: "SELECT waktu, aksi, julianday(waktu) - julianday('2026-07-21 22:00:00') FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata') AND waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:59:59'", mistake: 1 }
+
+  urusan-dengan-korban:
+    pass:
+      - "SELECT p.nama, k.peran, k.urusan_dengan_korban, k.keterangan FROM keterangan_saksi k JOIN penduduk p ON p.nik = k.nik WHERE k.urusan_dengan_korban IS NOT NULL"
+      - "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_dengan_korban IS NOT NULL)"
+    fail:
+      - "SELECT p.nama FROM keterangan_saksi k JOIN penduduk p ON p.nik = k.nik"
+      - "SELECT p.nama FROM keterangan_saksi k JOIN penduduk p ON p.nik = k.nik WHERE k.urusan_dengan_korban IS NOT NULL AND p.nama <> 'Ardian Saputro'"
+    expectMistake:
+      - { sql: "SELECT p.nama, k.peran, k.urusan_dengan_korban, k.keterangan FROM keterangan_saksi k JOIN penduduk p ON p.nik = k.nik", mistake: 0 }
+      - { sql: "SELECT p.nama, k.peran, k.urusan_dengan_korban, k.keterangan FROM keterangan_saksi k JOIN penduduk p ON p.nik = k.nik WHERE k.urusan_dengan_korban IS NULL", mistake: 1 }
+
+  jadwal-tugas:
+    pass:
+      - "SELECT p.nama, s.lokasi_tugas, CASE s.kode_shift WHEN 'P' THEN 'Pagi' WHEN 'S' THEN 'Siang' WHEN 'M' THEN 'Malam' END AS shift, s.jam_masuk, COALESCE(s.jam_keluar, 'tidak absen pulang') AS jam_keluar FROM shift_petugas s JOIN penduduk p ON p.nik = s.nik WHERE s.tanggal = '2026-07-21' AND s.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_dengan_korban IS NOT NULL)"
+      - "SELECT COALESCE(s.jam_keluar, 'Tidak absen pulang'), s.jam_masuk, CASE WHEN s.kode_shift = 'P' THEN 'pagi' WHEN s.kode_shift = 'S' THEN 'siang' ELSE 'malam' END, s.lokasi_tugas, p.nama FROM keterangan_saksi k JOIN penduduk p ON p.nik = k.nik JOIN shift_petugas s ON s.nik = k.nik WHERE k.urusan_dengan_korban IS NOT NULL AND s.tanggal = '2026-07-21'"
+    fail:
+      - "SELECT p.nama, s.lokasi_tugas, s.kode_shift, s.jam_masuk, COALESCE(s.jam_keluar, 'tidak absen pulang') FROM shift_petugas s JOIN penduduk p ON p.nik = s.nik WHERE s.tanggal = '2026-07-21' AND s.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_dengan_korban IS NOT NULL)"
+      - "SELECT p.nama, s.lokasi_tugas, CASE s.kode_shift WHEN 'P' THEN 'Pagi' WHEN 'S' THEN 'Siang' WHEN 'M' THEN 'Malam' END, s.jam_masuk, COALESCE(s.jam_keluar, 'tidak absen pulang') FROM shift_petugas s JOIN penduduk p ON p.nik = s.nik WHERE s.tanggal = '2026-07-20' AND s.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_dengan_korban IS NOT NULL)"
+    expectMistake:
+      - { sql: "SELECT p.nama, s.lokasi_tugas, CASE s.kode_shift WHEN 'P' THEN 'Pagi' WHEN 'S' THEN 'Siang' WHEN 'M' THEN 'Malam' END, s.jam_masuk, s.jam_keluar FROM shift_petugas s JOIN penduduk p ON p.nik = s.nik WHERE s.tanggal = '2026-07-21' AND s.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_dengan_korban IS NOT NULL)", mistake: 0 }
+      - { sql: "SELECT p.nama, s.lokasi_tugas, CASE s.kode_shift WHEN 'P' THEN 'Pagi' WHEN 'S' THEN 'Siang' WHEN 'M' THEN 'Malam' END, s.jam_masuk, COALESCE(s.jam_keluar, 'tidak absen pulang') FROM shift_petugas s JOIN penduduk p ON p.nik = s.nik WHERE s.tanggal = '2026-07-21'", mistake: 1 }
+
+  area-sutrisno:
+    pass:
+      - "SELECT CASE WHEN lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang' WHEN lokasi_kamera LIKE 'Terminal Penumpang%' THEN 'Terminal Penumpang' ELSE 'Lainnya' END AS area, COUNT(*) AS jumlah, MIN(waktu) AS pertama, MAX(waktu) AS terakhir FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Sutrisno Adiwijaya') AND date(waktu) = '2026-07-21' GROUP BY area"
+      - "SELECT MAX(c.waktu), MIN(c.waktu), COUNT(c.id), CASE WHEN c.lokasi_kamera LIKE 'Terminal Penumpang%' THEN 'Terminal Penumpang' WHEN c.lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang' ELSE 'Lainnya' END AS area FROM cctv_pelabuhan c JOIN penduduk p ON p.nik = c.nik_terlihat WHERE p.nama = 'Sutrisno Adiwijaya' AND c.waktu LIKE '2026-07-21%' GROUP BY 4"
+    fail:
+      - "SELECT CASE WHEN lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang' ELSE 'Lainnya' END AS area, COUNT(*), MIN(waktu), MAX(waktu) FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Sutrisno Adiwijaya') AND date(waktu) = '2026-07-21' GROUP BY area"
+      - "SELECT CASE WHEN lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang' WHEN lokasi_kamera LIKE 'Terminal Penumpang%' THEN 'Terminal Penumpang' ELSE 'Lainnya' END AS area, COUNT(*) FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Sutrisno Adiwijaya') AND date(waktu) = '2026-07-21' GROUP BY area"
+    expectMistake:
+      - { sql: "SELECT lokasi_kamera, COUNT(*), MIN(waktu), MAX(waktu) FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Sutrisno Adiwijaya') AND date(waktu) = '2026-07-21' GROUP BY lokasi_kamera", mistake: 0 }
+      - { sql: "SELECT CASE WHEN lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang' WHEN lokasi_kamera LIKE 'Terminal Penumpang%' THEN 'Terminal Penumpang' ELSE 'Lainnya' END AS area, COUNT(*), MIN(waktu), MAX(waktu) FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Sutrisno Adiwijaya') GROUP BY area", mistake: 1 }
+
+  kapal-masuk:
+    pass:
+      - "SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba, CASE p.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END AS waktu_tiba_wib FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'"
+      - "SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba, CASE WHEN p.zona_waktu = 'WIB' THEN datetime(j.waktu_tiba) WHEN p.zona_waktu = 'WITA' THEN datetime(j.waktu_tiba, '-60 minutes') ELSE datetime(j.waktu_tiba, '-120 minutes') END FROM pelabuhan p JOIN jadwal_kapal j ON j.pelabuhan_asal = p.kode WHERE j.pelabuhan_tujuan = 'BRN' AND j.waktu_tiba LIKE '2026-07-21%' ORDER BY 5"
+    fail:
+      - "SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba, CASE p.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') ELSE j.waktu_tiba END FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'"
+      - "SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba, CASE p.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_tujuan WHERE j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'"
+    expectMistake:
+      - { sql: "SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba, j.waktu_tiba FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'", mistake: 0 }
+      - { sql: "SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba, CASE p.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '+1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '+2 hours') ELSE j.waktu_tiba END FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'", mistake: 1 }
+
+  kapal-ardian:
+    pass:
+      - "SELECT j.nama_kapal, j.waktu_tiba, CASE pl.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END AS waktu_tiba_wib FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal JOIN pelabuhan pl ON pl.kode = j.pelabuhan_asal WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') AND j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'"
+      - "SELECT CASE p.zona_waktu WHEN 'WIB' THEN j.waktu_tiba WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') ELSE datetime(j.waktu_tiba, '-2 hours') END, j.waktu_tiba, j.nama_kapal FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE j.id IN (SELECT id_jadwal FROM manifes_penumpang WHERE nik = '9971020209885915') AND j.pelabuhan_tujuan = 'BRN' AND j.waktu_tiba LIKE '2026-07-21%'"
+    fail:
+      - "SELECT j.nama_kapal, j.waktu_tiba, datetime(j.waktu_tiba, '-1 hours') FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal WHERE m.nik = '9971020209885915' AND j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'"
+      - "SELECT j.nama_kapal, j.waktu_tiba, CASE pl.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal JOIN pelabuhan pl ON pl.kode = j.pelabuhan_asal WHERE m.nik = '9971020209885915' AND date(j.waktu_tiba) = '2026-07-18'"
+    expectMistake:
+      - { sql: "SELECT j.nama_kapal, j.waktu_tiba, CASE pl.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal JOIN pelabuhan pl ON pl.kode = j.pelabuhan_asal WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') AND j.pelabuhan_tujuan = 'BRN'", mistake: 0 }
+      - { sql: "SELECT j.nama_kapal, j.waktu_tiba, j.waktu_tiba FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') AND j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'", mistake: 1 }
+
+  siapa-di-lorong:
+    pass:
+      - "WITH kedatangan AS (SELECT j.id, j.nama_kapal, CASE p.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END AS tiba_wib FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE j.pelabuhan_tujuan = 'BRN') SELECT DISTINCT pd.nama, k.nama_kapal, k.tiba_wib FROM kedatangan k JOIN manifes_penumpang m ON m.id_jadwal = k.id JOIN cctv_pelabuhan c ON c.nik_terlihat = m.nik JOIN penduduk pd ON pd.nik = m.nik WHERE k.tiba_wib BETWEEN '2026-07-21 00:00:00' AND '2026-07-21 22:00:00' AND c.lokasi_kamera = 'Lorong Gudang C' AND c.waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00'"
+      - "WITH kedatangan AS (SELECT j.id, CASE p.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END AS tiba_wib FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE j.pelabuhan_tujuan = 'BRN'), penumpang AS (SELECT m.nik FROM manifes_penumpang m JOIN kedatangan k ON k.id = m.id_jadwal WHERE date(k.tiba_wib) = '2026-07-21' AND k.tiba_wib <= '2026-07-21 22:00:00') SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM penumpang) AND nik IN (SELECT nik_terlihat FROM cctv_pelabuhan WHERE lokasi_kamera = 'Lorong Gudang C' AND waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00')"
+    fail:
+      - "SELECT DISTINCT p.nama FROM cctv_pelabuhan c JOIN penduduk p ON p.nik = c.nik_terlihat WHERE c.lokasi_kamera = 'Lorong Gudang C' AND c.waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00'"
+      - "SELECT nama FROM penduduk WHERE nama = 'Ardian Saputro'"
+    expectMistake:
+      - { sql: "WITH kedatangan AS (SELECT j.id, j.nama_kapal, j.waktu_tiba AS tiba_wib FROM jadwal_kapal j WHERE j.pelabuhan_tujuan = 'BRN') SELECT DISTINCT pd.nama, k.nama_kapal, k.tiba_wib FROM kedatangan k JOIN manifes_penumpang m ON m.id_jadwal = k.id JOIN cctv_pelabuhan c ON c.nik_terlihat = m.nik JOIN penduduk pd ON pd.nik = m.nik WHERE k.tiba_wib BETWEEN '2026-07-21 00:00:00' AND '2026-07-21 22:00:00' AND c.lokasi_kamera = 'Lorong Gudang C' AND c.waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00'", mistake: 0 }
+      - { sql: "SELECT DISTINCT p.nama FROM cctv_pelabuhan c JOIN penduduk p ON p.nik = c.nik_terlihat WHERE c.lokasi_kamera = 'Lorong Gudang C' AND c.waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00'", mistake: 1 }
+
+  kronologi:
+    pass:
+      - "WITH kronologi AS (SELECT CASE p.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END AS waktu, 'Kapal ' || j.nama_kapal || ' sandar' AS kejadian FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') AND j.pelabuhan_tujuan = 'BRN' UNION ALL SELECT waktu, 'CCTV ' || lokasi_kamera FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') UNION ALL SELECT waktu, 'Kartu Hasan: ' || aksi || ' ' || gudang FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')) SELECT waktu, kejadian FROM kronologi WHERE waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:00:00' ORDER BY waktu"
+      - "WITH ardian AS (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro'), kronologi AS (SELECT waktu, lokasi_kamera AS kejadian FROM cctv_pelabuhan WHERE nik_terlihat IN (SELECT nik FROM ardian) UNION ALL SELECT waktu, aksi FROM akses_gudang WHERE nik = '9971071403791118' UNION ALL SELECT datetime(j.waktu_tiba, CASE p.zona_waktu WHEN 'WITA' THEN '-1 hours' WHEN 'WIT' THEN '-2 hours' ELSE '+0 hours' END), j.nama_kapal FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_asal JOIN manifes_penumpang m ON m.id_jadwal = j.id WHERE m.nik IN (SELECT nik FROM ardian)) SELECT kejadian, waktu FROM kronologi WHERE waktu >= '2026-07-21 21:00:00' AND waktu <= '2026-07-21 23:00:00'"
+    fail:
+      - "WITH kronologi AS (SELECT waktu, lokasi_kamera AS kejadian FROM cctv_pelabuhan WHERE nik_terlihat = '9971020209885915' UNION ALL SELECT waktu, aksi FROM akses_gudang WHERE nik = '9971071403791118') SELECT waktu, kejadian FROM kronologi WHERE waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:00:00'"
+      - "WITH kronologi AS (SELECT waktu, lokasi_kamera AS kejadian FROM cctv_pelabuhan WHERE nik_terlihat = '9971020209885915' UNION ALL SELECT waktu, aksi FROM akses_gudang WHERE nik = '9971071403791118') SELECT waktu, kejadian FROM kronologi WHERE waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00'"
+    expectMistake:
+      - { sql: "WITH kronologi AS (SELECT j.waktu_tiba AS waktu, 'Kapal sandar' AS kejadian FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') AND j.pelabuhan_tujuan = 'BRN' UNION ALL SELECT waktu, lokasi_kamera FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') UNION ALL SELECT waktu, aksi FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')) SELECT waktu, kejadian FROM kronologi WHERE waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:00:00' ORDER BY waktu", mistake: 0 }
+      - { sql: "WITH kronologi AS (SELECT CASE p.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END AS waktu, 'Kapal sandar' AS kejadian FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') AND j.pelabuhan_tujuan = 'BRN' UNION ALL SELECT waktu, lokasi_kamera FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')) SELECT waktu, kejadian FROM kronologi WHERE waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:00:00' ORDER BY waktu", mistake: 1 }

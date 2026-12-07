@@ -1,0 +1,983 @@
+formatVersion: 1
+id: ch06-selisih-satu-jam-di-pelabuhan
+slug: selisih-satu-jam-di-pelabuhan
+order: 6
+version: 1.0.0
+locale: id-ID
+title: "Selisih Satu Jam di Pelabuhan"
+tagline: "Jam di laut dan jam di darat tidak selalu sama."
+synopsis: >
+  Di puncak arus libur sekolah antarpulau, Hasan Wiradinata, petugas pemeriksa kargo Pelabuhan
+  Baruna, ditemukan meninggal di gudang kontainer, sehari setelah ia menahan satu kontainer
+  "kopi spesial". Paginya kontainer itu sudah keluar pelabuhan. Semua tersangka punya alibi,
+  dan alibi paling kuat datang dari kapal yang katanya belum sandar. Tugasmu menyusun ulang
+  waktu malam itu, sampai ke zona waktunya.
+difficulty: mahir
+estimatedMinutes: 55
+concepts: [case, "null", date-time, cte]
+engine: sqlite
+violence: offscreen
+contentWarning: { label: "Tema Dewasa", note: "Mengandung pembunuhan dan penyelundupan." }
+# unlock: default (terbuka setelah Bab 5 selesai)
+setting: { city: Wiralaga, district: "Pesisir Baruna", date: "2026-07-22", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; menulis petunjuk di panel Bantuan" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch06.ts (npm run content:seed:ch06). Jangan diedit manual.
+  seed:
+    - seed/01_laporan_kejadian.sql
+    - seed/02_penduduk.sql
+    - seed/03_keterangan_saksi.sql
+    - seed/04_pelabuhan.sql
+    - seed/05_jadwal_kapal.sql
+    - seed/06_manifes_penumpang.sql
+    - seed/07_manifes_kargo.sql
+    - seed/08_shift_petugas.sql
+    - seed/09_akses_gudang.sql
+    - seed/10_cctv_pelabuhan.sql
+  tables:
+    - name: laporan_kejadian
+      label: "Laporan Kejadian"
+      icon: dokumen
+      description: "Laporan yang masuk ke DID dari Distrik Pesisir Baruna, 20-22 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor laporan" }
+        - { name: tanggal, type: TEXT, description: "Tanggal laporan (YYYY-MM-DD)", example: "2026-07-22" }
+        - { name: distrik, type: TEXT, description: "Distrik di Wiralaga", example: "Pesisir Baruna" }
+        - { name: lokasi, type: TEXT, description: "Lokasi kejadian" }
+        - { name: jenis, type: TEXT, description: "Jenis laporan" }
+        - { name: keterangan, type: TEXT, description: "Uraian singkat" }
+    - name: keterangan_saksi
+      label: "Keterangan Saksi"
+      icon: dokumen
+      description: "Keterangan petugas pelabuhan dan pihak terkait yang diambil penyidik pada 22 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor keterangan" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK saksi" }
+        - { name: peran, type: TEXT, description: "Jabatan atau hubungan saksi dengan pelabuhan" }
+        - { name: urusan_dengan_korban, type: TEXT, description: "Urusan saksi dengan Hasan menjelang kematiannya. NULL bila tidak ada." }
+        - { name: keterangan, type: TEXT, description: "Pengakuan saksi tentang keberadaannya" }
+    - name: pelabuhan
+      label: "Pelabuhan"
+      icon: peta
+      description: "Pelabuhan antarpulau yang terhubung dengan Baruna, beserta zona waktunya. WITA = WIB + 1 jam, WIT = WIB + 2 jam."
+      columns:
+        - { name: kode, type: TEXT, key: PK, description: "Kode pelabuhan", example: "BRN" }
+        - { name: nama, type: TEXT, description: "Nama pelabuhan", example: "Pelabuhan Baruna" }
+        - { name: pulau, type: TEXT, description: "Pulau tempat pelabuhan berada" }
+        - { name: zona_waktu, type: TEXT, description: "'WIB', 'WITA', atau 'WIT'" }
+    - name: jadwal_kapal
+      label: "Jadwal Kapal"
+      icon: kendaraan
+      description: "Pelayaran antarpulau 1-22 Juli 2026. PERHATIAN: waktu_berangkat DAN waktu_tiba dicatat dalam waktu setempat pelabuhan ASAL, bukan WIB."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor pelayaran" }
+        - { name: nama_kapal, type: TEXT, description: "Nama kapal", example: "KM Lunggara Jaya" }
+        - { name: jenis, type: TEXT, description: "'Penumpang', 'Roro', atau 'Kargo'" }
+        - { name: pelabuhan_asal, type: TEXT, key: FK, references: pelabuhan.kode, description: "Kode pelabuhan asal" }
+        - { name: pelabuhan_tujuan, type: TEXT, key: FK, references: pelabuhan.kode, description: "Kode pelabuhan tujuan" }
+        - { name: waktu_berangkat, type: TEXT, description: "YYYY-MM-DD HH:MM:SS, waktu setempat pelabuhan asal" }
+        - { name: waktu_tiba, type: TEXT, description: "YYYY-MM-DD HH:MM:SS, waktu setempat pelabuhan ASAL (bukan pelabuhan tujuan)" }
+    - name: manifes_penumpang
+      label: "Manifes Penumpang"
+      icon: orang
+      description: "Daftar penumpang setiap pelayaran."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor baris manifes" }
+        - { name: id_jadwal, type: INTEGER, key: FK, references: jadwal_kapal.id, description: "Pelayaran yang ditumpangi" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK penumpang" }
+        - { name: kelas, type: TEXT, description: "'Ekonomi', 'Bisnis', atau 'VIP'" }
+    - name: manifes_kargo
+      label: "Manifes Kargo"
+      icon: dokumen
+      description: "Kontainer yang dibongkar di Pelabuhan Baruna dan hasil pemeriksaannya. Semua waktu WIB."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor baris manifes" }
+        - { name: id_jadwal, type: INTEGER, key: FK, references: jadwal_kapal.id, description: "Pelayaran yang membawa kontainer" }
+        - { name: nomor_kontainer, type: TEXT, description: "Nomor kontainer", example: "SKWU 714934-5" }
+        - { name: pengirim, type: TEXT, description: "Perusahaan pengirim" }
+        - { name: forwarder, type: TEXT, description: "Perusahaan forwarder yang mengurus kontainer" }
+        - { name: isi_deklarasi, type: TEXT, description: "Isi menurut dokumen" }
+        - { name: berat_kg, type: INTEGER, description: "Berat menurut dokumen (kg)" }
+        - { name: status_periksa, type: TEXT, description: "'lolos', 'ditahan', atau 'menunggu'" }
+        - { name: nik_pemeriksa, type: TEXT, key: FK, references: penduduk.nik, description: "NIK petugas pemeriksa. NULL bila belum diperiksa." }
+        - { name: waktu_periksa, type: TEXT, description: "YYYY-MM-DD HH:MM:SS (WIB). NULL bila belum diperiksa." }
+        - { name: waktu_keluar, type: TEXT, description: "Kontainer keluar gerbang pelabuhan (WIB). NULL bila masih di pelabuhan." }
+    - name: shift_petugas
+      label: "Absensi Petugas"
+      icon: buku
+      description: "Absensi petugas Pelabuhan Baruna. Kode shift: P = 07.00-15.00, S = 15.00-23.00, M = 23.00-07.00."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor absensi" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK petugas" }
+        - { name: jabatan, type: TEXT, description: "Jabatan" }
+        - { name: lokasi_tugas, type: TEXT, description: "Lokasi tugas pada shift itu", example: "Terminal Penumpang" }
+        - { name: tanggal, type: TEXT, description: "Tanggal mulai shift (YYYY-MM-DD)" }
+        - { name: kode_shift, type: TEXT, description: "'P', 'S', atau 'M'" }
+        - { name: jam_masuk, type: TEXT, description: "Absen masuk, YYYY-MM-DD HH:MM:SS (WIB)" }
+        - { name: jam_keluar, type: TEXT, description: "Absen pulang (WIB). NULL bila petugas lupa absen pulang." }
+    - name: akses_gudang
+      label: "Akses Gudang"
+      icon: buku
+      description: "Setiap tap kartu akses di pintu gudang. Kartu juga dipakai untuk membuka segel kontainer. Semua waktu WIB."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor rekaman" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS (WIB)", example: "2026-07-21 07:06:12" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemilik kartu (belum tentu orang yang memakainya)" }
+        - { name: gudang, type: TEXT, description: "'Gudang A', 'Gudang B', atau 'Gudang C'" }
+        - { name: aksi, type: TEXT, description: "'masuk', 'keluar', atau 'buka segel'" }
+        - { name: nomor_kontainer, type: TEXT, description: "Kontainer yang segelnya dibuka. NULL untuk 'masuk' dan 'keluar'." }
+    - name: cctv_pelabuhan
+      label: "CCTV Pelabuhan"
+      icon: kamera
+      description: "Rekaman CCTV Pelabuhan Baruna yang sudah ditandai petugas. Semua waktu WIB."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor rekaman" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS (WIB)" }
+        - { name: lokasi_kamera, type: TEXT, description: "Lokasi kamera", example: "Lorong Gudang C" }
+        - { name: nik_terlihat, type: TEXT, key: FK, references: penduduk.nik, description: "NIK orang yang dikenali. NULL bila wajah tidak dikenali." }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat sesuai KTP" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+        - { name: no_kk, type: TEXT, description: "Nomor Kartu Keluarga" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP terdaftar. NULL bila tidak punya nomor terdaftar." }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · COALESCE ─────────────
+  - id: kontainer-ditahan
+    title: "Kontainer yang seharusnya tidak pergi"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Tampilkan nomor_kontainer, isi_deklarasi, forwarder, dan waktu_keluar semua kontainer yang
+      status_periksa-nya 'ditahan'. Bila waktu_keluar NULL, tampilkan teks 'Masih di pelabuhan'
+      dengan COALESCE.
+    concepts: ["null", where]
+    relatedTables: [manifes_kargo]
+    starterSql: "SELECT * FROM manifes_kargo LIMIT 10;"
+    validator:
+      type: resultEquals
+      solution: |
+        SELECT nomor_kontainer, isi_deklarasi, forwarder,
+               COALESCE(waktu_keluar, 'Masih di pelabuhan') AS waktu_keluar
+        FROM manifes_kargo
+        WHERE status_periksa = 'ditahan';
+      options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT nomor_kontainer, isi_deklarasi, forwarder, waktu_keluar FROM manifes_kargo WHERE status_periksa = 'ditahan'"
+          message: "Barisnya sudah benar, tapi kolom waktu_keluar masih berisi NULL. Ganti dengan `COALESCE(waktu_keluar, 'Masih di pelabuhan')`: COALESCE mengambil nilai pertama yang tidak NULL."
+        - sql: "SELECT nomor_kontainer, isi_deklarasi, forwarder, COALESCE(waktu_keluar, 'Masih di pelabuhan') FROM manifes_kargo"
+          message: "Itu seluruh dua puluh ribu kontainer. Saring dulu yang `status_periksa = 'ditahan'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kontainer yang ditahan seharusnya masih ada di pelabuhan, jadi waktu_keluar-nya NULL. NULL tampil sebagai sel kosong. Ganti dengan teks yang jelas supaya yang tidak kosong langsung kelihatan."
+      - level: 2
+        kind: tables
+        body: "`COALESCE(a, b)` menghasilkan `a` bila tidak NULL, dan `b` bila `a` NULL. Di sini: `COALESCE(waktu_keluar, 'Masih di pelabuhan')`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT nomor_kontainer, isi_deklarasi, forwarder,
+                 ____(waktu_keluar, 'Masih di pelabuhan') AS waktu_keluar
+          FROM manifes_kargo
+          WHERE status_periksa = ____;
+      - level: 4
+        kind: solution
+        body: |
+          - `WHERE status_periksa = 'ditahan'` -> hanya kontainer yang ditahan.
+          - `COALESCE(waktu_keluar, 'Masih di pelabuhan')` -> NULL diganti teks, nilai lain tetap.
+        insertSql: |
+          SELECT nomor_kontainer, isi_deklarasi, forwarder,
+                 COALESCE(waktu_keluar, 'Masih di pelabuhan') AS waktu_keluar
+          FROM manifes_kargo
+          WHERE status_periksa = 'ditahan';
+    onComplete: "Sepuluh kontainer ditahan, sembilan masih di pelabuhan. Satu sudah keluar: LBLU 418207-3, 'kopi bubuk spesial' yang diurus PT Lintas Baruna Logistik. Ia keluar gerbang Rabu pukul 06.15, 35 menit sebelum jasad Hasan ditemukan, padahal statusnya masih 'ditahan'."
+    suggestNote: { title: "LBLU 418207-3 (kopi, PT Lintas Baruna Logistik): ditahan tapi keluar 22/7 06.15", tags: [bukti] }
+
+  # ───────────── 2 · fungsi tanggal ─────────────
+  - id: kartu-korban
+    title: "Kartu yang bekerja lembur"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Tampilkan waktu, gudang, aksi, dan nomor_kontainer dari semua tap kartu akses milik
+      Hasan Wiradinata pada tanggal 21 Juli 2026. Saring tanggalnya dengan date(waktu), lalu
+      urutkan menurut waktu.
+    concepts: [date-time, subquery, order-by]
+    relatedTables: [akses_gudang, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: waktu
+          compare: set
+          solution: |
+            SELECT waktu, gudang, aksi, nomor_kontainer
+            FROM akses_gudang
+            WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')
+              AND date(waktu) = '2026-07-21'
+            ORDER BY waktu;
+        - type: queryUses
+          require: [date-time]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih fungsi tanggal. Saring dengan `date(waktu) = '2026-07-21'`, bukan LIKE atau BETWEEN."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT waktu, gudang, aksi, nomor_kontainer FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata') AND waktu = '2026-07-21'"
+          message: "Hasilnya kosong. Kolom waktu berisi tanggal DAN jam, jadi tidak pernah sama persis dengan '2026-07-21'. Ambil bagian tanggalnya dulu: `date(waktu) = '2026-07-21'`."
+        - sql: "SELECT waktu, gudang, aksi, nomor_kontainer FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')"
+          message: "Itu semua tap kartu Hasan sepanjang Juli. Batasi ke 21 Juli dengan `date(waktu) = '2026-07-21'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kartu akses mencatat tanggal dan jam dalam satu kolom. SQLite punya fungsi untuk mengambil bagian tanggalnya saja."
+      - level: 2
+        kind: tables
+        body: "`date('2026-07-21 07:06:12')` menghasilkan `'2026-07-21'`. NIK Hasan bisa diambil dengan subquery dari `penduduk`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT waktu, gudang, aksi, nomor_kontainer
+          FROM akses_gudang
+          WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')
+            AND ____(waktu) = '2026-07-21'
+          ORDER BY waktu;
+      - level: 4
+        kind: solution
+        body: |
+          - `date(waktu)` -> membuang jamnya, menyisakan 'YYYY-MM-DD'.
+          - Subquery mengambil NIK Hasan dari `penduduk`.
+          - `ORDER BY waktu` -> urutan kejadian.
+        insertSql: |
+          SELECT waktu, gudang, aksi, nomor_kontainer
+          FROM akses_gudang
+          WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')
+            AND date(waktu) = '2026-07-21'
+          ORDER BY waktu;
+    onComplete: "Sampai 15.02 Hasan bekerja seperti biasa: masuk Gudang C, membuka segel kontainer demi kontainer, lalu keluar. Malamnya kartu yang sama dipakai lagi: masuk Gudang C pukul 21.22, membuka segel LBLU 418207-3 pukul 22.20, keluar 22.24. Kontainer yang ia tahan sendiri."
+    suggestNote: { title: "Kartu Hasan 21/7: masuk 21.22, buka segel LBLU 418207-3 22.20, keluar 22.24", tags: [bukti] }
+
+  # ───────────── 3 · aritmetika durasi ─────────────
+  - id: dua-puluh-menit
+    title: "Dua puluh menit terlambat"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Forensik memperkirakan Hasan meninggal antara 21.30 dan 22.00. Untuk setiap tap kartu Hasan
+      pada 21 Juli mulai pukul 21.00, tampilkan waktu, aksi, dan selisihnya dalam menit dari
+      '2026-07-21 22:00:00', dibulatkan dengan ROUND. Selisih dua waktu dalam hari didapat dari
+      julianday(a) - julianday(b).
+    concepts: [date-time, subquery]
+    relatedTables: [akses_gudang, penduduk]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT waktu, aksi,
+                   ROUND((julianday(waktu) - julianday('2026-07-21 22:00:00')) * 24 * 60) AS menit
+            FROM akses_gudang
+            WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')
+              AND waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:59:59';
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore, decimals: 0 }
+        - type: queryUses
+          require: [date-time]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih aritmetika waktu dengan `julianday()`."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT waktu, aksi, ROUND((julianday(waktu) - julianday('2026-07-21 21:30:00')) * 24 * 60) FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata') AND waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:59:59'"
+          message: "Itu selisih dari AWAL perkiraan (21.30). Yang ditanya selisih dari batas AKHIR-nya: '2026-07-21 22:00:00'."
+        - sql: "SELECT waktu, aksi, julianday(waktu) - julianday('2026-07-21 22:00:00') FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata') AND waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:59:59'"
+          message: "Angkanya terlalu kecil karena julianday menghitung dalam HARI. Kalikan dengan 24 * 60 supaya menjadi menit, lalu bulatkan dengan ROUND."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Teks waktu tidak bisa dikurangi langsung. Ubah dulu jadi angka: `julianday()` mengubah waktu menjadi jumlah hari (pecahan) sejak titik awal tertentu."
+      - level: 2
+        kind: tables
+        body: "`julianday(a) - julianday(b)` = selisih dalam hari. Satu hari = 24 * 60 menit. `ROUND(x)` membulatkan ke bilangan bulat terdekat."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT waktu, aksi,
+                 ROUND((julianday(waktu) - julianday('2026-07-21 22:00:00')) * ____ * ____) AS menit
+          FROM akses_gudang
+          WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')
+            AND waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:59:59';
+      - level: 4
+        kind: solution
+        body: |
+          - `julianday(waktu) - julianday('... 22:00:00')` -> selisih dalam hari; negatif berarti sebelum 22.00.
+          - `* 24 * 60` -> hari menjadi menit.
+          - `ROUND(...)` -> dibulatkan; tanpa ROUND, hasil bisa berupa 19,999999.
+        insertSql: |
+          SELECT waktu, aksi,
+                 ROUND((julianday(waktu) - julianday('2026-07-21 22:00:00')) * 24 * 60) AS menit
+          FROM akses_gudang
+          WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')
+            AND waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:59:59';
+    onComplete: "Hasan masuk 38 menit sebelum batas itu, masih hidup. Segel kontainer dibuka 20 menit SETELAH batas akhir perkiraan kematian, dan kartunya keluar gudang 24 menit setelahnya. Kartu itu tidak ditemukan di tubuh Hasan. Orang lain yang memakainya."
+    suggestNote: { title: "Kartu Hasan dipakai 20 menit setelah ia meninggal: orang lain", tags: [bukti] }
+
+  # ───────────── 4 · saksi ─────────────
+  - id: urusan-dengan-korban
+    title: "Empat orang, empat alibi"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Tampilkan nama, peran, urusan_dengan_korban, dan keterangan dari saksi yang punya urusan
+      dengan Hasan (kolom urusan_dengan_korban terisi).
+    concepts: [join, "null"]
+    relatedTables: [keterangan_saksi, penduduk]
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        SELECT p.nama, k.peran, k.urusan_dengan_korban, k.keterangan
+        FROM keterangan_saksi AS k
+        JOIN penduduk AS p ON p.nik = k.nik
+        WHERE k.urusan_dengan_korban IS NOT NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT p.nama, k.peran, k.urusan_dengan_korban, k.keterangan FROM keterangan_saksi k JOIN penduduk p ON p.nik = k.nik"
+          message: "Itu semua saksi. Saring yang `urusan_dengan_korban IS NOT NULL`."
+        - sql: "SELECT p.nama, k.peran, k.urusan_dengan_korban, k.keterangan FROM keterangan_saksi k JOIN penduduk p ON p.nik = k.nik WHERE k.urusan_dengan_korban IS NULL"
+          message: "Terbalik: itu saksi yang TIDAK punya urusan dengan Hasan. Pakai `IS NOT NULL`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kebanyakan saksi hanya petugas yang bertugas hari itu. Yang menarik adalah yang punya urusan langsung dengan Hasan."
+      - level: 2
+        kind: tables
+        body: "JOIN `keterangan_saksi` ke `penduduk` lewat `nik` untuk mendapat nama. Saring dengan `urusan_dengan_korban IS NOT NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama, k.peran, k.urusan_dengan_korban, k.keterangan
+          FROM keterangan_saksi AS k
+          JOIN penduduk AS p ON p.nik = k.____
+          WHERE k.urusan_dengan_korban ____;
+      - level: 4
+        kind: solution
+        body: |
+          - JOIN ke `penduduk` untuk nama saksi.
+          - `IS NOT NULL` -> hanya saksi yang punya urusan dengan Hasan.
+        insertSql: |
+          SELECT p.nama, k.peran, k.urusan_dengan_korban, k.keterangan
+          FROM keterangan_saksi AS k
+          JOIN penduduk AS p ON p.nik = k.nik
+          WHERE k.urusan_dengan_korban IS NOT NULL;
+    onComplete: "Empat nama. Ardian Saputro, agen forwarder kontainer kopi itu, mengaku masih di KM Lunggara Jaya yang 'sandar 22.05'. Sutrisno Adiwijaya bertengkar dengan Hasan sore itu dan mengaku bertugas di Terminal Penumpang. Melinda Kosasih, pengirim kopi, di Niagaraya. Yosef Manuhutu, atasan Hasan, di rumah."
+    suggestNote: { title: "4 tersangka: Ardian (di kapal?), Sutrisno, Melinda, Yosef", tags: [tersangka] }
+
+  # ───────────── 5 · CASE + COALESCE ─────────────
+  - id: jadwal-tugas
+    title: "Absen yang tidak lengkap"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Untuk saksi yang punya urusan dengan Hasan, tampilkan jadwal tugas mereka pada tanggal
+      '2026-07-21': nama, lokasi_tugas, nama shift dengan CASE (P -> 'Pagi', S -> 'Siang',
+      M -> 'Malam'), jam_masuk, dan jam_keluar. Bila jam_keluar NULL, tampilkan
+      'tidak absen pulang'.
+    concepts: [case, "null", subquery]
+    relatedTables: [shift_petugas, penduduk, keterangan_saksi]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT p.nama, s.lokasi_tugas,
+                   CASE s.kode_shift
+                     WHEN 'P' THEN 'Pagi'
+                     WHEN 'S' THEN 'Siang'
+                     WHEN 'M' THEN 'Malam'
+                   END AS shift,
+                   s.jam_masuk,
+                   COALESCE(s.jam_keluar, 'tidak absen pulang') AS jam_keluar
+            FROM shift_petugas AS s
+            JOIN penduduk AS p ON p.nik = s.nik
+            WHERE s.tanggal = '2026-07-21'
+              AND s.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_dengan_korban IS NOT NULL);
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [case]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih CASE: terjemahkan kode_shift dengan `CASE s.kode_shift WHEN 'P' THEN 'Pagi' ... END`."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT p.nama, s.lokasi_tugas, CASE s.kode_shift WHEN 'P' THEN 'Pagi' WHEN 'S' THEN 'Siang' WHEN 'M' THEN 'Malam' END, s.jam_masuk, s.jam_keluar FROM shift_petugas s JOIN penduduk p ON p.nik = s.nik WHERE s.tanggal = '2026-07-21' AND s.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_dengan_korban IS NOT NULL)"
+          message: "Hampir. Satu jam_keluar masih kosong. Ganti dengan `COALESCE(s.jam_keluar, 'tidak absen pulang')`."
+        - sql: "SELECT p.nama, s.lokasi_tugas, CASE s.kode_shift WHEN 'P' THEN 'Pagi' WHEN 'S' THEN 'Siang' WHEN 'M' THEN 'Malam' END, s.jam_masuk, COALESCE(s.jam_keluar, 'tidak absen pulang') FROM shift_petugas s JOIN penduduk p ON p.nik = s.nik WHERE s.tanggal = '2026-07-21'"
+          message: "Itu semua petugas yang bertugas 21 Juli. Batasi ke saksi yang punya urusan dengan Hasan: `s.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_dengan_korban IS NOT NULL)`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kode 'P', 'S', 'M' sulit dibaca. CASE bisa menerjemahkan setiap kode menjadi teks, dan COALESCE mengisi absen pulang yang kosong."
+      - level: 2
+        kind: tables
+        body: "`CASE kolom WHEN 'P' THEN 'Pagi' WHEN 'S' THEN 'Siang' WHEN 'M' THEN 'Malam' END`. Untuk menyaring saksi, pakai subquery dari `keterangan_saksi` seperti di langkah 4."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama, s.lokasi_tugas,
+                 CASE s.kode_shift
+                   WHEN 'P' THEN 'Pagi'
+                   WHEN 'S' THEN ____
+                   WHEN 'M' THEN ____
+                 END AS shift,
+                 s.jam_masuk,
+                 ____(s.jam_keluar, 'tidak absen pulang') AS jam_keluar
+          FROM shift_petugas AS s
+          JOIN penduduk AS p ON p.nik = s.nik
+          WHERE s.tanggal = '2026-07-21'
+            AND s.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_dengan_korban IS NOT NULL);
+      - level: 4
+        kind: solution
+        body: |
+          - `CASE ... WHEN ... THEN ... END` -> setiap kode shift diterjemahkan.
+          - `COALESCE(jam_keluar, 'tidak absen pulang')` -> NULL diganti teks.
+          - Subquery IN -> hanya saksi yang punya urusan dengan Hasan. Ardian dan Melinda bukan petugas, jadi tidak muncul.
+        insertSql: |
+          SELECT p.nama, s.lokasi_tugas,
+                 CASE s.kode_shift
+                   WHEN 'P' THEN 'Pagi'
+                   WHEN 'S' THEN 'Siang'
+                   WHEN 'M' THEN 'Malam'
+                 END AS shift,
+                 s.jam_masuk,
+                 COALESCE(s.jam_keluar, 'tidak absen pulang') AS jam_keluar
+          FROM shift_petugas AS s
+          JOIN penduduk AS p ON p.nik = s.nik
+          WHERE s.tanggal = '2026-07-21'
+            AND s.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_dengan_korban IS NOT NULL);
+    onComplete: "Yosef shift pagi dan absen pulang pukul 15.21. Sutrisno shift siang di Terminal Penumpang sejak 14.52, tanpa absen pulang. Shift siang baru selesai pukul 23.00, jadi ia masih di pelabuhan saat Hasan meninggal. Pertanyaannya: di bagian mana?"
+    suggestNote: { title: "Sutrisno: shift Siang di Terminal Penumpang, tidak absen pulang", tags: [tersangka] }
+
+  # ───────────── 6 · CASE + GROUP BY ─────────────
+  - id: area-sutrisno
+    title: "Di ujung lain pelabuhan"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Kelompokkan rekaman CCTV Sutrisno Adiwijaya pada tanggal 21 Juli ke dalam area dengan CASE:
+      lokasi_kamera yang diawali 'Lorong Gudang' -> 'Area Gudang', yang diawali 'Terminal Penumpang'
+      -> 'Terminal Penumpang', selain itu 'Lainnya'. Tampilkan area, jumlah rekaman, waktu pertama
+      (MIN), dan waktu terakhir (MAX) per area.
+    concepts: [case, group-by, aggregate, date-time]
+    relatedTables: [cctv_pelabuhan, penduduk]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT CASE
+                     WHEN lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang'
+                     WHEN lokasi_kamera LIKE 'Terminal Penumpang%' THEN 'Terminal Penumpang'
+                     ELSE 'Lainnya'
+                   END AS area,
+                   COUNT(*) AS jumlah,
+                   MIN(waktu) AS pertama,
+                   MAX(waktu) AS terakhir
+            FROM cctv_pelabuhan
+            WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Sutrisno Adiwijaya')
+              AND date(waktu) = '2026-07-21'
+            GROUP BY area;
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [case, group-by]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih CASE di dalam GROUP BY: buat kolom area dengan CASE, lalu kelompokkan dengan `GROUP BY area`."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT lokasi_kamera, COUNT(*), MIN(waktu), MAX(waktu) FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Sutrisno Adiwijaya') AND date(waktu) = '2026-07-21' GROUP BY lokasi_kamera"
+          message: "Itu per kamera, bukan per area. Satukan kamera-kamera yang sejenis dengan CASE (mis. `WHEN lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang'`), lalu GROUP BY hasil CASE itu."
+        - sql: "SELECT CASE WHEN lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang' WHEN lokasi_kamera LIKE 'Terminal Penumpang%' THEN 'Terminal Penumpang' ELSE 'Lainnya' END AS area, COUNT(*), MIN(waktu), MAX(waktu) FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Sutrisno Adiwijaya') GROUP BY area"
+          message: "Itu rekaman Sutrisno sepanjang Juli. Batasi ke 21 Juli dengan `date(waktu) = '2026-07-21'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pelabuhan punya banyak kamera. Yang penting bukan kamera mana, tapi area mana: gudang atau terminal penumpang. CASE bisa memberi label area untuk setiap rekaman, lalu GROUP BY merangkumnya."
+      - level: 2
+        kind: tables
+        body: "`CASE WHEN lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang' WHEN ... ELSE 'Lainnya' END AS area`. Di SQLite, `GROUP BY area` boleh memakai alias dari SELECT."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT CASE
+                   WHEN lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang'
+                   WHEN lokasi_kamera LIKE ____ THEN 'Terminal Penumpang'
+                   ELSE 'Lainnya'
+                 END AS area,
+                 COUNT(*) AS jumlah, MIN(waktu) AS pertama, MAX(waktu) AS terakhir
+          FROM cctv_pelabuhan
+          WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Sutrisno Adiwijaya')
+            AND date(waktu) = '2026-07-21'
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: |
+          - CASE memberi label area untuk setiap rekaman.
+          - `GROUP BY area` -> satu baris per area.
+          - MIN dan MAX waktu -> kapan ia pertama dan terakhir terlihat di area itu.
+        insertSql: |
+          SELECT CASE
+                   WHEN lokasi_kamera LIKE 'Lorong Gudang%' THEN 'Area Gudang'
+                   WHEN lokasi_kamera LIKE 'Terminal Penumpang%' THEN 'Terminal Penumpang'
+                   ELSE 'Lainnya'
+                 END AS area,
+                 COUNT(*) AS jumlah,
+                 MIN(waktu) AS pertama,
+                 MAX(waktu) AS terakhir
+          FROM cctv_pelabuhan
+          WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Sutrisno Adiwijaya')
+            AND date(waktu) = '2026-07-21'
+          GROUP BY area;
+    onComplete: "Sutrisno hanya berada di Area Gudang pukul 15.31-15.44, saat adu mulut itu. Sejak 16.10 sampai 22.55 kamera Terminal Penumpang merekamnya sembilan kali, termasuk 21.47 dan 22.18. Terminal Penumpang ada di ujung lain pelabuhan. Ia pemarah, tapi ia tidak berada di Gudang C."
+    suggestNote: { title: "Sutrisno 16.10-22.55 di Terminal Penumpang (9 rekaman)", tags: [bukti] }
+
+  # ───────────── 7 · CASE konversi zona waktu ─────────────
+  - id: kapal-masuk
+    title: "Jam siapa yang dipakai"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Tampilkan nama_kapal, pelabuhan_asal, zona_waktu, waktu_tiba, dan waktu_tiba_wib untuk semua
+      pelayaran ke 'BRN' yang waktu_tiba-nya (seperti tercatat) bertanggal 21 Juli 2026.
+      Hitung waktu_tiba_wib dengan CASE pada zona_waktu pelabuhan asal: WITA dikurangi 1 jam
+      (datetime(waktu_tiba, '-1 hours')), WIT dikurangi 2 jam, WIB tetap.
+    concepts: [case, date-time, join]
+    relatedTables: [jadwal_kapal, pelabuhan]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba,
+                   CASE p.zona_waktu
+                     WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                     WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                     ELSE j.waktu_tiba
+                   END AS waktu_tiba_wib
+            FROM jadwal_kapal AS j
+            JOIN pelabuhan AS p ON p.kode = j.pelabuhan_asal
+            WHERE j.pelabuhan_tujuan = 'BRN'
+              AND date(j.waktu_tiba) = '2026-07-21';
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [case, date-time]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih konversi zona waktu dengan CASE dan `datetime(waktu, '-1 hours')`."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba, j.waktu_tiba FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'"
+          message: "Kolom terakhir masih waktu setempat pelabuhan asal. Konversikan dengan CASE: `WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END`."
+        - sql: "SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba, CASE p.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '+1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '+2 hours') ELSE j.waktu_tiba END FROM jadwal_kapal j JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'"
+          message: "Arahnya terbalik. WITA satu jam LEBIH CEPAT dari WIB: pukul 22.05 WITA sama dengan 21.05 WIB. Untuk ke WIB, KURANGI: '-1 hours' dan '-2 hours'."
+    hints:
+      - level: 1
+        kind: direction
+        body: "SQLite tidak mengenal zona waktu. Tapi tabel `pelabuhan` mencatat zona setiap pelabuhan, dan selisihnya tetap: WITA = WIB + 1 jam, WIT = WIB + 2 jam. CASE bisa memilih koreksi yang tepat untuk setiap baris."
+      - level: 2
+        kind: tables
+        body: "JOIN `jadwal_kapal` ke `pelabuhan` lewat `pelabuhan_asal = kode`. `datetime('2026-07-21 22:05:00', '-1 hours')` menghasilkan `'2026-07-21 21:05:00'`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba,
+                 CASE p.zona_waktu
+                   WHEN 'WITA' THEN datetime(j.waktu_tiba, ____)
+                   WHEN 'WIT' THEN datetime(j.waktu_tiba, ____)
+                   ELSE j.waktu_tiba
+                 END AS waktu_tiba_wib
+          FROM jadwal_kapal AS j
+          JOIN pelabuhan AS p ON p.kode = j.pelabuhan_asal
+          WHERE j.pelabuhan_tujuan = 'BRN'
+            AND date(j.waktu_tiba) = '2026-07-21';
+      - level: 4
+        kind: solution
+        body: |
+          - JOIN ke `pelabuhan` asal untuk mengetahui zona waktunya.
+          - CASE memilih koreksi: WITA -1 jam, WIT -2 jam, WIB tanpa koreksi.
+          - `datetime(waktu, '-1 hours')` menggeser waktu, termasuk tanggalnya bila melewati tengah malam.
+        insertSql: |
+          SELECT j.nama_kapal, j.pelabuhan_asal, p.zona_waktu, j.waktu_tiba,
+                 CASE p.zona_waktu
+                   WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                   WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                   ELSE j.waktu_tiba
+                 END AS waktu_tiba_wib
+          FROM jadwal_kapal AS j
+          JOIN pelabuhan AS p ON p.kode = j.pelabuhan_asal
+          WHERE j.pelabuhan_tujuan = 'BRN'
+            AND date(j.waktu_tiba) = '2026-07-21';
+    onComplete: "Empat puluh empat kedatangan, dan lebih dari separuhnya berasal dari pulau yang jamnya lebih cepat. Beberapa kedatangan dini hari bahkan pindah ke tanggal 20 setelah dikonversi. Salah satunya KM Lunggara Jaya dari Teluk Sirih, Pulau Lunggara: tercatat sandar 22.05 WITA, artinya 21.05 WIB."
+    suggestNote: { title: "Jadwal kapal = waktu pelabuhan asal. WITA -1 jam, WIT -2 jam", tags: [bukti] }
+
+  # ───────────── 8 · CASE + JOIN manifes ─────────────
+  - id: kapal-ardian
+    title: "Alibi dari laut"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Kapal apa yang ditumpangi Ardian Saputro ke Baruna dan tiba (seperti tercatat) pada
+      21 Juli 2026? Gabungkan manifes_penumpang, jadwal_kapal, dan pelabuhan. Tampilkan
+      nama_kapal, waktu_tiba, dan waktu_tiba_wib (CASE seperti langkah 7).
+    concepts: [case, date-time, join]
+    relatedTables: [manifes_penumpang, jadwal_kapal, pelabuhan, penduduk]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT j.nama_kapal, j.waktu_tiba,
+                   CASE pl.zona_waktu
+                     WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                     WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                     ELSE j.waktu_tiba
+                   END AS waktu_tiba_wib
+            FROM manifes_penumpang AS m
+            JOIN jadwal_kapal AS j ON j.id = m.id_jadwal
+            JOIN pelabuhan AS pl ON pl.kode = j.pelabuhan_asal
+            WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')
+              AND j.pelabuhan_tujuan = 'BRN'
+              AND date(j.waktu_tiba) = '2026-07-21';
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [case]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih CASE: hitung waktu_tiba_wib dengan CASE pada zona_waktu, jangan menulis jamnya sendiri."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT j.nama_kapal, j.waktu_tiba, CASE pl.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal JOIN pelabuhan pl ON pl.kode = j.pelabuhan_asal WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') AND j.pelabuhan_tujuan = 'BRN'"
+          message: "Itu semua kepulangan Ardian ke Baruna bulan ini. Batasi ke kedatangan 21 Juli: `date(j.waktu_tiba) = '2026-07-21'`."
+        - sql: "SELECT j.nama_kapal, j.waktu_tiba, j.waktu_tiba FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') AND j.pelabuhan_tujuan = 'BRN' AND date(j.waktu_tiba) = '2026-07-21'"
+          message: "Kolom ketiga masih waktu Teluk Sirih, persis seperti yang diandalkan Ardian. JOIN ke `pelabuhan` dan konversikan dengan CASE."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Manifes penumpang menyebut pelayaran (id_jadwal), jadwal menyebut pelabuhan asal, dan pelabuhan menyebut zona waktunya. Sambungkan ketiganya."
+      - level: 2
+        kind: tables
+        body: "`manifes_penumpang.id_jadwal = jadwal_kapal.id`, `jadwal_kapal.pelabuhan_asal = pelabuhan.kode`. Pakai CASE yang sama dengan langkah 7."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT j.nama_kapal, j.waktu_tiba,
+                 CASE pl.zona_waktu
+                   WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                   WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                   ELSE j.waktu_tiba
+                 END AS waktu_tiba_wib
+          FROM manifes_penumpang AS m
+          JOIN jadwal_kapal AS j ON j.id = m.____
+          JOIN pelabuhan AS pl ON pl.kode = j.____
+          WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')
+            AND j.pelabuhan_tujuan = 'BRN'
+            AND date(j.waktu_tiba) = '2026-07-21';
+      - level: 4
+        kind: solution
+        body: |
+          - Dua JOIN: manifes -> jadwal -> pelabuhan asal.
+          - CASE yang sama dengan langkah 7 untuk waktu WIB.
+          - Saring Ardian, tujuan Baruna, tanggal 21 Juli.
+        insertSql: |
+          SELECT j.nama_kapal, j.waktu_tiba,
+                 CASE pl.zona_waktu
+                   WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                   WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                   ELSE j.waktu_tiba
+                 END AS waktu_tiba_wib
+          FROM manifes_penumpang AS m
+          JOIN jadwal_kapal AS j ON j.id = m.id_jadwal
+          JOIN pelabuhan AS pl ON pl.kode = j.pelabuhan_asal
+          WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')
+            AND j.pelabuhan_tujuan = 'BRN'
+            AND date(j.waktu_tiba) = '2026-07-21';
+    onComplete: "KM Lunggara Jaya. Tercatat sandar 22.05, tetapi itu jam Teluk Sirih. Dalam WIB, jam yang dipakai CCTV dan kartu gudang, kapal itu sandar pukul 21.05, hampir setengah jam sebelum perkiraan waktu kematian. 'Masih di laut' adalah alibi yang dipinjam dari zona waktu."
+    suggestNote: { title: "Ardian: KM Lunggara Jaya sandar 21.05 WIB, bukan 22.05", tags: [tersangka, bukti] }
+
+  # ───────────── 9 · CTE ─────────────
+  - id: siapa-di-lorong
+    title: "Penumpang yang tersesat ke gudang"
+    story: { file: story/langkah-9.md }
+    objective: >
+      Buat CTE bernama kedatangan berisi id, nama_kapal, dan tiba_wib (CASE dari langkah 7) untuk
+      semua pelayaran ke 'BRN'. Lalu cari penumpang kapal yang tiba_wib-nya antara
+      '2026-07-21 00:00:00' dan '2026-07-21 22:00:00' DAN terekam kamera 'Lorong Gudang C' antara
+      '2026-07-21 21:30:00' dan '2026-07-21 22:30:00'. Tampilkan nama, nama_kapal, dan tiba_wib.
+    concepts: [cte, case, join]
+    relatedTables: [jadwal_kapal, pelabuhan, manifes_penumpang, cctv_pelabuhan, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            WITH kedatangan AS (
+              SELECT j.id, j.nama_kapal,
+                     CASE p.zona_waktu
+                       WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                       WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                       ELSE j.waktu_tiba
+                     END AS tiba_wib
+              FROM jadwal_kapal AS j
+              JOIN pelabuhan AS p ON p.kode = j.pelabuhan_asal
+              WHERE j.pelabuhan_tujuan = 'BRN'
+            )
+            SELECT DISTINCT pd.nama, k.nama_kapal, k.tiba_wib
+            FROM kedatangan AS k
+            JOIN manifes_penumpang AS m ON m.id_jadwal = k.id
+            JOIN cctv_pelabuhan AS c ON c.nik_terlihat = m.nik
+            JOIN penduduk AS pd ON pd.nik = m.nik
+            WHERE k.tiba_wib BETWEEN '2026-07-21 00:00:00' AND '2026-07-21 22:00:00'
+              AND c.lokasi_kamera = 'Lorong Gudang C'
+              AND c.waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00';
+        - type: queryUses
+          require: [cte]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih CTE: tulis dulu `WITH kedatangan AS (...)`, lalu pakai kedatangan seperti tabel biasa."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH kedatangan AS (SELECT j.id, j.nama_kapal, j.waktu_tiba AS tiba_wib FROM jadwal_kapal j WHERE j.pelabuhan_tujuan = 'BRN') SELECT DISTINCT pd.nama, k.nama_kapal, k.tiba_wib FROM kedatangan k JOIN manifes_penumpang m ON m.id_jadwal = k.id JOIN cctv_pelabuhan c ON c.nik_terlihat = m.nik JOIN penduduk pd ON pd.nik = m.nik WHERE k.tiba_wib BETWEEN '2026-07-21 00:00:00' AND '2026-07-21 22:00:00' AND c.lokasi_kamera = 'Lorong Gudang C' AND c.waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00'"
+          message: "Hasilnya kosong, persis seperti yang diharapkan pelaku: tanpa konversi, kapalnya baru sandar 22.05. Isi tiba_wib di dalam CTE dengan CASE zona waktu dari langkah 7."
+        - sql: "SELECT DISTINCT p.nama FROM cctv_pelabuhan c JOIN penduduk p ON p.nik = c.nik_terlihat WHERE c.lokasi_kamera = 'Lorong Gudang C' AND c.waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00'"
+          message: "Itu semua yang terekam di lorong, termasuk satpam yang sedang patroli. Yang dicari penumpang kapal yang sudah sandar sebelum 22.00 WIB: sambungkan ke CTE kedatangan dan manifes_penumpang."
+    hints:
+      - level: 1
+        kind: direction
+        body: "CASE konversi zona waktu panjang dan akan dipakai berkali-kali. CTE (`WITH nama AS (...)`) memberinya nama, lalu query utama bisa memakainya seperti tabel."
+      - level: 2
+        kind: tables
+        body: "Isi CTE: query langkah 7 tanpa syarat tanggal, dengan kolom `id`, `nama_kapal`, dan `tiba_wib`. Query utama: JOIN `kedatangan` ke `manifes_penumpang` (id_jadwal), ke `cctv_pelabuhan` (nik_terlihat = nik), dan ke `penduduk`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH kedatangan AS (
+            SELECT j.id, j.nama_kapal,
+                   CASE p.zona_waktu
+                     WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                     WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                     ELSE j.waktu_tiba
+                   END AS tiba_wib
+            FROM jadwal_kapal AS j
+            JOIN pelabuhan AS p ON p.kode = j.pelabuhan_asal
+            WHERE j.pelabuhan_tujuan = 'BRN'
+          )
+          SELECT DISTINCT pd.nama, k.nama_kapal, k.tiba_wib
+          FROM ____ AS k
+          JOIN manifes_penumpang AS m ON m.id_jadwal = k.id
+          JOIN cctv_pelabuhan AS c ON c.nik_terlihat = m.____
+          JOIN penduduk AS pd ON pd.nik = m.nik
+          WHERE k.tiba_wib BETWEEN '2026-07-21 00:00:00' AND '2026-07-21 22:00:00'
+            AND c.lokasi_kamera = 'Lorong Gudang C'
+            AND c.waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00';
+      - level: 4
+        kind: solution
+        body: |
+          - CTE `kedatangan`: setiap pelayaran ke Baruna dengan waktu tiba yang sudah WIB.
+          - Query utama memakai `kedatangan` seperti tabel: penumpangnya, lalu rekaman CCTV mereka.
+          - `DISTINCT` -> satu baris per orang walau terekam lebih dari sekali.
+        insertSql: |
+          WITH kedatangan AS (
+            SELECT j.id, j.nama_kapal,
+                   CASE p.zona_waktu
+                     WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                     WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                     ELSE j.waktu_tiba
+                   END AS tiba_wib
+            FROM jadwal_kapal AS j
+            JOIN pelabuhan AS p ON p.kode = j.pelabuhan_asal
+            WHERE j.pelabuhan_tujuan = 'BRN'
+          )
+          SELECT DISTINCT pd.nama, k.nama_kapal, k.tiba_wib
+          FROM kedatangan AS k
+          JOIN manifes_penumpang AS m ON m.id_jadwal = k.id
+          JOIN cctv_pelabuhan AS c ON c.nik_terlihat = m.nik
+          JOIN penduduk AS pd ON pd.nik = m.nik
+          WHERE k.tiba_wib BETWEEN '2026-07-21 00:00:00' AND '2026-07-21 22:00:00'
+            AND c.lokasi_kamera = 'Lorong Gudang C'
+            AND c.waktu BETWEEN '2026-07-21 21:30:00' AND '2026-07-21 22:30:00';
+    onComplete: "Satu nama: Ardian Saputro, penumpang KM Lunggara Jaya yang sandar 21.05 WIB. Kamera Lorong Gudang C merekamnya pukul 21.36 dan 22.17, sementara ia bersumpah masih di laut."
+    suggestNote: { title: "Ardian di Lorong Gudang C 21.36 & 22.17", tags: [tersangka, bukti] }
+
+  # ───────────── 10 · CTE kronologi ─────────────
+  - id: kronologi
+    title: "Satu jam yang hilang"
+    story: { file: story/langkah-10.md }
+    objective: >
+      Susun kronologi malam itu dalam CTE bernama kronologi dengan kolom waktu dan kejadian,
+      dari tiga sumber yang digabung UNION ALL: (1) waktu sandar kapal yang ditumpangi Ardian
+      Saputro ke 'BRN', sudah dikonversi ke WIB; (2) semua rekaman CCTV Ardian; (3) semua tap
+      kartu akses Hasan Wiradinata. Tampilkan waktu dan kejadian dari kronologi antara
+      '2026-07-21 21:00:00' dan '2026-07-21 23:00:00', urut waktu.
+    concepts: [cte, set-ops, case, date-time]
+    relatedTables: [manifes_penumpang, jadwal_kapal, pelabuhan, cctv_pelabuhan, akses_gudang, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: waktu
+          compare: set
+          solution: |
+            WITH kronologi AS (
+              SELECT CASE p.zona_waktu
+                       WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                       WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                       ELSE j.waktu_tiba
+                     END AS waktu,
+                     'Kapal ' || j.nama_kapal || ' sandar' AS kejadian
+              FROM manifes_penumpang AS m
+              JOIN jadwal_kapal AS j ON j.id = m.id_jadwal
+              JOIN pelabuhan AS p ON p.kode = j.pelabuhan_asal
+              WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')
+                AND j.pelabuhan_tujuan = 'BRN'
+              UNION ALL
+              SELECT waktu, 'CCTV ' || lokasi_kamera
+              FROM cctv_pelabuhan
+              WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')
+              UNION ALL
+              SELECT waktu, 'Kartu Hasan: ' || aksi || ' ' || gudang
+              FROM akses_gudang
+              WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')
+            )
+            SELECT waktu, kejadian
+            FROM kronologi
+            WHERE waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:00:00'
+            ORDER BY waktu;
+        - type: queryUses
+          require: [cte]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih CTE: kumpulkan ketiga sumber di dalam `WITH kronologi AS (...)`, lalu saring dan urutkan di query utama."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH kronologi AS (SELECT j.waktu_tiba AS waktu, 'Kapal sandar' AS kejadian FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') AND j.pelabuhan_tujuan = 'BRN' UNION ALL SELECT waktu, lokasi_kamera FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') UNION ALL SELECT waktu, aksi FROM akses_gudang WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')) SELECT waktu, kejadian FROM kronologi WHERE waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:00:00' ORDER BY waktu"
+          message: "Kapal itu muncul pukul 22.05, padahal Ardian sudah terekam kamera pukul 21.11. Waktu sandar masih jam Teluk Sirih. Konversikan ke WIB dengan CASE zona waktu."
+        - sql: "WITH kronologi AS (SELECT CASE p.zona_waktu WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours') WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours') ELSE j.waktu_tiba END AS waktu, 'Kapal sandar' AS kejadian FROM manifes_penumpang m JOIN jadwal_kapal j ON j.id = m.id_jadwal JOIN pelabuhan p ON p.kode = j.pelabuhan_asal WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro') AND j.pelabuhan_tujuan = 'BRN' UNION ALL SELECT waktu, lokasi_kamera FROM cctv_pelabuhan WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')) SELECT waktu, kejadian FROM kronologi WHERE waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:00:00' ORDER BY waktu"
+          message: "Baru dua sumber. Tambahkan tap kartu akses Hasan dengan UNION ALL ketiga, supaya terlihat apa yang terjadi di Gudang C di antara rekaman-rekaman Ardian."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kronologi adalah tumpukan kejadian dari berbagai sumber, diurutkan menurut waktu. Kuncinya: semua waktu harus memakai jam yang sama, yaitu WIB."
+      - level: 2
+        kind: tables
+        body: "Di dalam CTE, tumpuk tiga SELECT dengan UNION ALL. Masing-masing menghasilkan dua kolom: `waktu` dan `kejadian` (teks bebas, mis. `'CCTV ' || lokasi_kamera`). Bagian kapal memakai CASE dari langkah 8."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian kedua dan ketiga:"
+        insertSql: |
+          WITH kronologi AS (
+            SELECT CASE p.zona_waktu
+                     WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                     WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                     ELSE j.waktu_tiba
+                   END AS waktu,
+                   'Kapal ' || j.nama_kapal || ' sandar' AS kejadian
+            FROM manifes_penumpang AS m
+            JOIN jadwal_kapal AS j ON j.id = m.id_jadwal
+            JOIN pelabuhan AS p ON p.kode = j.pelabuhan_asal
+            WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')
+              AND j.pelabuhan_tujuan = 'BRN'
+            UNION ALL
+            SELECT waktu, 'CCTV ' || lokasi_kamera
+            FROM ____
+            WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')
+            UNION ALL
+            SELECT waktu, 'Kartu Hasan: ' || aksi || ' ' || gudang
+            FROM ____
+            WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')
+          )
+          SELECT waktu, kejadian
+          FROM kronologi
+          WHERE waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:00:00'
+          ORDER BY waktu;
+      - level: 4
+        kind: solution
+        body: |
+          - CTE `kronologi` menumpuk tiga sumber dengan UNION ALL; nama kolom diambil dari SELECT pertama.
+          - Waktu sandar dikonversi ke WIB, sama seperti CCTV dan kartu akses.
+          - Query utama cukup menyaring rentang waktu dan mengurutkan.
+        insertSql: |
+          WITH kronologi AS (
+            SELECT CASE p.zona_waktu
+                     WHEN 'WITA' THEN datetime(j.waktu_tiba, '-1 hours')
+                     WHEN 'WIT' THEN datetime(j.waktu_tiba, '-2 hours')
+                     ELSE j.waktu_tiba
+                   END AS waktu,
+                   'Kapal ' || j.nama_kapal || ' sandar' AS kejadian
+            FROM manifes_penumpang AS m
+            JOIN jadwal_kapal AS j ON j.id = m.id_jadwal
+            JOIN pelabuhan AS p ON p.kode = j.pelabuhan_asal
+            WHERE m.nik = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')
+              AND j.pelabuhan_tujuan = 'BRN'
+            UNION ALL
+            SELECT waktu, 'CCTV ' || lokasi_kamera
+            FROM cctv_pelabuhan
+            WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Ardian Saputro')
+            UNION ALL
+            SELECT waktu, 'Kartu Hasan: ' || aksi || ' ' || gudang
+            FROM akses_gudang
+            WHERE nik = (SELECT nik FROM penduduk WHERE nama = 'Hasan Wiradinata')
+          )
+          SELECT waktu, kejadian
+          FROM kronologi
+          WHERE waktu BETWEEN '2026-07-21 21:00:00' AND '2026-07-21 23:00:00'
+          ORDER BY waktu;
+    onComplete: "21.05 kapal sandar. 21.11 Ardian di pintu kedatangan. 21.22 Hasan masuk Gudang C. 21.36 Ardian di Lorong Gudang C. 22.17 ia terekam lagi di lorong, tiga menit sebelum kartu Hasan membuka segel kontainer kopi, dan 22.41 ia keluar gerbang utama. Satu jam yang 'hilang di laut' itu ia habiskan di gudang."
+    suggestNote: { title: "Kronologi: Ardian di Gudang C saat kartu Hasan dipakai", tags: [tersangka, bukti] }
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Ardian Saputro"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Sutrisno Adiwijaya", note: "Sutrisno memang bertengkar dengan Hasan sore itu, tapi sejak 16.10 sampai 22.55 kamera Terminal Penumpang merekamnya sembilan kali. Lupa absen pulang bukan bukti." }
+    - { name: "Melinda Kosasih", note: "Melinda memprotes penahanan kontainer pada 20 Juli siang, tapi tidak satu pun kamera, manifes, atau kartu akses menempatkannya di pelabuhan pada 21 Juli." }
+    - { name: "Yosef Manuhutu", note: "Yosef absen pulang pukul 15.21 dan keluar gerbang utama pukul 15.26. Ia tidak terekam lagi di pelabuhan malam itu." }
+    - { name: "Rizky Harahap", note: "Rizky satpam yang sedang patroli Area Gudang; ia memang bertugas di sana dan bukan penumpang kapal mana pun malam itu." }
+    - { name: "Hasan Wiradinata", note: "Hasan adalah korban." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: kontainer yang keluar meski ditahan, kartu Hasan yang dipakai setelah ia meninggal, dan kapal yang ternyata sandar satu jam lebih awal."
+  arrest:
+    scene: penangkapan-pelabuhan-malam
+    subtitle: "Jam di laut dan jam di darat tidak selalu sama. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }
