@@ -23,7 +23,7 @@ npm run dev
 Perintah lain:
 
 ```bash
-npm test              # Vitest — domain/engine (265 test saat ini)
+npm test              # Vitest — domain/engine (269 test saat ini)
 npm run typecheck      # tsc --noEmit
 npm run lint            # ESLint (batas lapisan engine/ ditegakkan)
 npm run content:build   # bangun content/chapters/* -> public/generated/
@@ -35,6 +35,7 @@ npm run content:seed:ch05  # bangkitkan ulang seed SQL Bab 5 (deterministik, scr
 npm run content:seed:ch06  # bangkitkan ulang seed SQL Bab 6 (deterministik, scripts/seed/ch06.ts)
 npm run content:seed:ch07  # bangkitkan ulang seed SQL Bab 7 (deterministik, scripts/seed/ch07.ts)
 npm run content:seed:ch08  # bangkitkan ulang seed SQL Bab 8 (deterministik, scripts/seed/ch08.ts)
+npm run content:seed:ch09  # bangkitkan ulang seed SQL Bab 9 (deterministik, scripts/seed/ch09.ts)
 npm run build            # next build (output: 'export')
 ```
 
@@ -54,7 +55,8 @@ Mengikuti roadmap MVP di [docs/02-arsitektur.md §13.1](docs/02-arsitektur.md#13
 - **`content/chapters/06-selisih-satu-jam-di-pelabuhan/`**: Bab 6 lengkap (10 step: COALESCE, fungsi tanggal, aritmetika durasi `julianday`, CASE untuk label dan konversi zona waktu WIB/WITA/WIT, CTE), ±91.000 baris data dari generator ber-seed `scripts/seed/ch06.ts`, berlabel "Tema Dewasa", lolos semua `tests.yaml`.
 - **`content/chapters/07-rekening-bayangan-pinjol-gelap/`**: Bab 7 lengkap (10 step: window function ROW_NUMBER/RANK/DENSE_RANK, PARTITION BY, LAG/LEAD, SUM/COUNT OVER, running total, frame ROWS BETWEEN), ±142.000 baris data dari generator ber-seed `scripts/seed/ch07.ts`, berlabel "Tema Dewasa", lolos semua `tests.yaml`.
 - **`content/chapters/08-sang-dalang/`**: Bab 8 lengkap (12 step: rangkuman teknik Bab 1-7, self-join log telepon, set-ops lintas tabel, recursive CTE rantai estafet pesan dengan jebakan siklus), ±100.000 baris data dari generator ber-seed `scripts/seed/ch08.ts`, laporan 3 nama (dalang + dua perantara yang boleh tertukar), berlabel "Tema Dewasa", lolos semua `tests.yaml`.
-- Beranda (`/`, statistik bab & tantangan dihitung dari katalog hasil build) dan Papan Kasus minimal (`/kasus`, membaca katalog hasil build) — `next build` menghasilkan situs statis yang benar-benar memuat data Bab 1-3 dari pipeline konten.
+- **`content/chapters/09-lelang-terakhir-di-sekar-arum/`**: Bab 9 lengkap, penutup arc (10 step: LEFT JOIN anti-join, EXCEPT/INTERSECT, jendela waktu, recursive CTE pelacakan aliran dana berlapis dengan penjaga siklus `instr`, NOT EXISTS, self-join kartu keluarga), ±40.000 baris data dari generator ber-seed `scripts/seed/ch09.ts`, berlabel "Tema Dewasa", lolos semua `tests.yaml`.
+- Beranda (`/`, statistik bab & tantangan dihitung dari katalog hasil build) dan Papan Kasus minimal (`/kasus`, membaca katalog hasil build) — `next build` menghasilkan situs statis yang benar-benar memuat data Bab 1-9 dari pipeline konten.
 
 **Deviasi yang disengaja dari dokumen** (dicatat di komentar kode):
 - `scripts/build-content.ts` memakai `node:sqlite` (bawaan Node) untuk membangun DB saat build, bukan `@sqlite.org/sqlite-wasm` seperti runtime browser (ADR-02 aslinya minta mesin yang sama persis). Keduanya SQLite standar; risikonya ada di perilaku sangat spesifik-implementasi.

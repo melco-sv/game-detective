@@ -27,8 +27,8 @@ const FITUR = [
     body: "Query yang kamu tulis adalah SQL standar, bukan bahasa buatan.",
   },
   {
-    title: "Satu Kota, Delapan Kasus",
-    body: "Wiralaga, kota pesisir fiktif dengan festival kuliner, posko banjir, kos-kosan, dan pinjol gelap.",
+    title: "Satu Kota, Sembilan Kasus",
+    body: "Wiralaga, kota pesisir fiktif dengan festival kuliner, posko banjir, kos-kosan, pinjol gelap, dan ruang lelang.",
   },
   {
     title: "Bantuan Bertingkat",

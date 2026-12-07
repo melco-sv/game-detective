@@ -1,0 +1,839 @@
+formatVersion: 1
+id: ch09-lelang-terakhir-di-sekar-arum
+slug: lelang-terakhir-di-sekar-arum
+order: 9
+version: 1.0.0
+locale: id-ID
+title: "Lelang Terakhir di Sekar Arum"
+tagline: "Uang kotor tidak hilang. Ia hanya berganti nama, berkali-kali."
+synopsis: >
+  Anjani Rukmasari sudah ditahan, tapi Rp 14 miliar hasil kejahatan jaringannya tidak ada di
+  rekening siapa pun. Yang ada hanya catatan tujuh lelang di Galeri Sekar Arum, tepuk tangan para
+  kolektor, dan tujuh lukisan lunas yang tidak pernah diambil pembelinya. Lukisan karya pelukis
+  yang tidak dikenal siapa pun. Ikuti uangnya dari palu lelang sampai ke tangan orang yang
+  mencucinya.
+difficulty: mahir
+estimatedMinutes: 60
+concepts: [left-join, set-ops, recursive-cte, self-join, exists, string-fn]
+engine: sqlite
+violence: offscreen
+contentWarning: { label: "Tema Dewasa", note: "Lanjutan kasus pembunuhan berantai; berfokus pada pencucian uang." }
+# unlock: default (terbuka setelah Bab 8 selesai)
+setting: { city: Wiralaga, district: "Sekar Melati", date: "2026-07-29", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; menulis petunjuk di panel Bantuan" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch09.ts (npm run content:seed:ch09). Jangan diedit manual.
+  seed:
+    - seed/01_laporan_kejadian.sql
+    - seed/02_penduduk.sql
+    - seed/03_pegawai_galeri.sql
+    - seed/04_perusahaan.sql
+    - seed/05_rekening.sql
+    - seed/06_sesi_lelang.sql
+    - seed/07_karya.sql
+    - seed/08_lot.sql
+    - seed/09_peserta_lelang.sql
+    - seed/10_penawaran.sql
+    - seed/11_penjualan.sql
+    - seed/12_pengambilan_karya.sql
+    - seed/13_transfer.sql
+  tables:
+    - name: laporan_kejadian
+      label: "Laporan Kejadian"
+      icon: dokumen
+      description: "Catatan penyidik dan hasil penggeledahan, 28-29 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor laporan" }
+        - { name: tanggal, type: TEXT, description: "Tanggal laporan (YYYY-MM-DD)" }
+        - { name: distrik, type: TEXT, description: "Distrik" }
+        - { name: lokasi, type: TEXT, description: "Lokasi" }
+        - { name: jenis, type: TEXT, description: "Jenis laporan" }
+        - { name: keterangan, type: TEXT, description: "Uraian singkat" }
+    - name: sesi_lelang
+      label: "Sesi Lelang"
+      icon: buku
+      description: "Tujuh lelang yang diselenggarakan Galeri Sekar Arum, Januari-Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor sesi" }
+        - { name: nama, type: TEXT, description: "Nama acara lelang" }
+        - { name: tanggal, type: TEXT, description: "Tanggal lelang (YYYY-MM-DD)" }
+        - { name: lokasi, type: TEXT, description: "Tempat lelang" }
+        - { name: nik_juru_lelang, type: TEXT, key: FK, references: penduduk.nik, description: "Juru lelang yang memimpin sesi" }
+    - name: karya
+      label: "Katalog Karya"
+      icon: buku
+      description: "Karya yang dilelang, beserta taksiran harga dari penaksir galeri."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor karya" }
+        - { name: judul, type: TEXT, description: "Judul karya" }
+        - { name: seniman, type: TEXT, description: "Nama pelukis seperti tertulis di katalog", example: "Lestari Kinanti" }
+        - { name: tahun_dibuat, type: INTEGER, description: "Tahun pembuatan" }
+        - { name: media, type: TEXT, description: "Media/teknik" }
+        - { name: taksiran_bawah, type: INTEGER, description: "Taksiran harga terendah (rupiah)" }
+        - { name: taksiran_atas, type: INTEGER, description: "Taksiran harga tertinggi (rupiah)" }
+        - { name: nik_penaksir, type: TEXT, key: FK, references: penduduk.nik, description: "Penaksir yang menentukan taksiran" }
+    - name: lot
+      label: "Lot Lelang"
+      icon: buku
+      description: "Setiap karya yang ditawarkan di sebuah sesi lelang."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor lot (unik di seluruh data)" }
+        - { name: sesi_id, type: INTEGER, key: FK, references: sesi_lelang.id, description: "Sesi lelang" }
+        - { name: nomor_lot, type: INTEGER, description: "Nomor urut lot di sesi itu" }
+        - { name: karya_id, type: INTEGER, key: FK, references: karya.id, description: "Karya yang dilelang" }
+        - { name: harga_pembukaan, type: INTEGER, description: "Harga pembukaan (rupiah)" }
+    - name: peserta_lelang
+      label: "Peserta Lelang"
+      icon: orang
+      description: "Pendaftaran peserta per sesi. Satu orang bisa ikut beberapa sesi dengan nomor peserta berbeda."
+      columns:
+        - { name: nomor_peserta, type: TEXT, key: PK, description: "Nomor peserta", example: "S7-012" }
+        - { name: sesi_id, type: INTEGER, key: FK, references: sesi_lelang.id, description: "Sesi lelang" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK peserta" }
+        - { name: tanggal_daftar, type: TEXT, description: "Tanggal pendaftaran (YYYY-MM-DD)" }
+        - { name: rekening_pembayaran, type: TEXT, key: FK, references: rekening.nomor_rekening, description: "Rekening yang didaftarkan untuk membayar" }
+    - name: penawaran
+      label: "Penawaran"
+      icon: dokumen
+      description: "Setiap tawaran yang diajukan peserta selama lelang."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor tawaran" }
+        - { name: lot_id, type: INTEGER, key: FK, references: lot.id, description: "Lot yang ditawar" }
+        - { name: nomor_peserta, type: TEXT, key: FK, references: peserta_lelang.nomor_peserta, description: "Peserta yang menawar" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: nominal, type: INTEGER, description: "Besar tawaran (rupiah)" }
+    - name: penjualan
+      label: "Penjualan"
+      icon: bank
+      description: "Lot yang laku. Lot yang tidak laku tidak punya baris di sini."
+      columns:
+        - { name: lot_id, type: INTEGER, key: PK, description: "Lot yang laku" }
+        - { name: nomor_peserta, type: TEXT, key: FK, references: peserta_lelang.nomor_peserta, description: "Pemenang lelang" }
+        - { name: harga_palu, type: INTEGER, description: "Harga akhir saat palu diketuk (rupiah)" }
+        - { name: waktu_bayar, type: TEXT, description: "Waktu pelunasan (YYYY-MM-DD HH:MM:SS)" }
+        - { name: rekening_pembayar, type: TEXT, key: FK, references: rekening.nomor_rekening, description: "Rekening yang dipakai membayar" }
+    - name: pengambilan_karya
+      label: "Pengambilan Karya"
+      icon: dokumen
+      description: "Serah terima karya ke pembeli. Karya yang belum diambil tidak punya baris di sini."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor serah terima" }
+        - { name: lot_id, type: INTEGER, key: FK, references: lot.id, description: "Lot yang diambil" }
+        - { name: waktu_ambil, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: diambil_oleh, type: TEXT, description: "Nama pengambil" }
+    - name: rekening
+      label: "Rekening Bank"
+      icon: bank
+      description: "Rekening di empat bank Wiralaga. Nama di rekening tidak selalu sama dengan pemilik KTP-nya."
+      columns:
+        - { name: nomor_rekening, type: TEXT, key: PK, description: "Nomor rekening" }
+        - { name: bank, type: TEXT, description: "Nama bank" }
+        - { name: nik_pemilik, type: TEXT, key: FK, references: penduduk.nik, description: "KTP yang dipakai membuka rekening. NULL untuk perusahaan." }
+        - { name: perusahaan_id, type: TEXT, key: FK, references: perusahaan.id, description: "Perusahaan pemilik. NULL untuk perorangan." }
+        - { name: nama_pemilik, type: TEXT, description: "Nama yang tertera di rekening" }
+        - { name: tanggal_buka, type: TEXT, description: "Tanggal pembukaan (YYYY-MM-DD)" }
+    - name: transfer
+      label: "Transfer Antarrekening"
+      icon: bank
+      description: "Mutasi antarrekening empat bank, Januari-Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor mutasi" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: rekening_asal, type: TEXT, key: FK, references: rekening.nomor_rekening, description: "Rekening pengirim" }
+        - { name: rekening_tujuan, type: TEXT, key: FK, references: rekening.nomor_rekening, description: "Rekening penerima" }
+        - { name: nominal, type: INTEGER, description: "Jumlah (rupiah)" }
+        - { name: berita, type: TEXT, description: "Keterangan yang ditulis pengirim" }
+    - name: pegawai_galeri
+      label: "Pegawai Galeri"
+      icon: orang
+      description: "Pegawai Galeri Sekar Arum."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "NIK pegawai" }
+        - { name: jabatan, type: TEXT, description: "Jabatan" }
+        - { name: tanggal_masuk, type: TEXT, description: "Tanggal mulai bekerja (YYYY-MM-DD)" }
+    - name: perusahaan
+      label: "Perusahaan"
+      icon: buku
+      description: "Perusahaan pemilik rekening badan usaha."
+      columns:
+        - { name: id, type: TEXT, key: PK, description: "ID perusahaan" }
+        - { name: nama, type: TEXT, description: "Nama perusahaan" }
+        - { name: jenis, type: TEXT, description: "'PT' atau 'CV'" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif). Anggota satu keluarga berbagi no_kk."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat sesuai KTP" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+        - { name: no_kk, type: TEXT, description: "Nomor Kartu Keluarga" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP. NULL bila tidak punya." }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · JOIN + GROUP BY ─────────────
+  - id: rekap-sesi
+    title: "Tujuh malam lelang"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Untuk setiap sesi lelang, tampilkan nama sesi, tanggal, jumlah lot yang terjual (lot_terjual),
+      dan total harga_palu (total_penjualan). Hanya lot yang ada di tabel penjualan yang dihitung.
+    concepts: [join, aggregate, group-by]
+    relatedTables: [sesi_lelang, lot, penjualan]
+    starterSql: "SELECT * FROM sesi_lelang;"
+    validator:
+      type: resultEquals
+      solution: |
+        SELECT s.nama, s.tanggal, COUNT(j.lot_id) AS lot_terjual, SUM(j.harga_palu) AS total_penjualan
+        FROM sesi_lelang AS s
+        JOIN lot AS l ON l.sesi_id = s.id
+        JOIN penjualan AS j ON j.lot_id = l.id
+        GROUP BY s.id, s.nama, s.tanggal;
+      options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT s.nama, s.tanggal, COUNT(*) AS lot_terjual, SUM(j.harga_palu) AS total_penjualan FROM sesi_lelang AS s JOIN lot AS l ON l.sesi_id = s.id LEFT JOIN penjualan AS j ON j.lot_id = l.id GROUP BY s.id, s.nama, s.tanggal"
+          message: "`COUNT(*)` dengan LEFT JOIN ikut menghitung lot yang TIDAK laku. Yang diminta hanya lot terjual: pakai JOIN biasa ke `penjualan`, atau `COUNT(j.lot_id)`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Sambungkan sesi ke lot-lotnya, lalu ke penjualan. Hitung dan jumlahkan per sesi."
+      - level: 2
+        kind: tables
+        body: "`sesi_lelang.id` → `lot.sesi_id`, lalu `lot.id` → `penjualan.lot_id`. `GROUP BY` sesi, lalu `COUNT(...)` dan `SUM(harga_palu)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT s.nama, s.tanggal, COUNT(j.lot_id) AS lot_terjual, SUM(____) AS total_penjualan
+          FROM sesi_lelang AS s
+          JOIN lot AS l ON l.sesi_id = ____
+          JOIN penjualan AS j ON j.lot_id = ____
+          GROUP BY s.id, s.nama, s.tanggal
+          ORDER BY s.tanggal;
+      - level: 4
+        kind: solution
+        body: "Dua JOIN, lalu agregat per sesi."
+        insertSql: |
+          SELECT s.nama, s.tanggal, COUNT(j.lot_id) AS lot_terjual, SUM(j.harga_palu) AS total_penjualan
+          FROM sesi_lelang AS s
+          JOIN lot AS l ON l.sesi_id = s.id
+          JOIN penjualan AS j ON j.lot_id = l.id
+          GROUP BY s.id, s.nama, s.tanggal
+          ORDER BY s.tanggal;
+    onComplete: "Sekitar Rp 10 miliar per sesi, dan Lelang Amal 4 Juli yang paling besar: Rp 12,7 miliar. Dari jumlah totalnya, tidak ada yang tampak janggal. Kalau ada uang kotor di sini, ia bersembunyi di dalam satu lot, bukan di total sesinya."
+    suggestNote: { title: "Tujuh sesi, ±Rp 10 M per sesi; Lelang Amal 4 Juli terbesar (Rp 12,7 M)", tags: [konteks] }
+
+  # ───────────── 2 · aritmetika + JOIN ─────────────
+  - id: harga-tak-wajar
+    title: "Harga di luar akal"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Bandingkan harga_palu tiap lot yang terjual dengan taksiran_atas karyanya. Tampilkan lot_id,
+      seniman, taksiran_atas, harga_palu, dan rasio (harga_palu dibagi taksiran_atas), hanya untuk
+      lot dengan rasio 5 atau lebih.
+    concepts: [join, where]
+    relatedTables: [penjualan, lot, karya]
+    validator:
+      type: keyColumn
+      column: lot_id
+      compare: set
+      solution: |
+        SELECT j.lot_id, k.seniman, k.taksiran_atas, j.harga_palu,
+               ROUND(j.harga_palu * 1.0 / k.taksiran_atas, 1) AS rasio
+        FROM penjualan AS j
+        JOIN lot AS l ON l.id = j.lot_id
+        JOIN karya AS k ON k.id = l.karya_id
+        WHERE j.harga_palu * 1.0 / k.taksiran_atas >= 5;
+    hints:
+      - level: 1
+        kind: direction
+        body: "Taksiran adalah perkiraan harga pasar dari penaksir galeri. Lukisan bisa laku sedikit di atas taksiran, tapi lima kali lipat?"
+      - level: 2
+        kind: tables
+        body: "`penjualan.lot_id` → `lot.id`, lalu `lot.karya_id` → `karya.id`. Kalikan dengan `1.0` sebelum membagi supaya SQLite tidak memakai pembagian bilangan bulat: `j.harga_palu * 1.0 / k.taksiran_atas`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT j.lot_id, k.seniman, k.taksiran_atas, j.harga_palu,
+                 ROUND(j.harga_palu * 1.0 / k.taksiran_atas, 1) AS rasio
+          FROM penjualan AS j
+          JOIN lot AS l ON l.id = ____
+          JOIN karya AS k ON k.id = ____
+          WHERE ____ >= 5
+          ORDER BY rasio DESC;
+      - level: 4
+        kind: solution
+        body: "Hitung rasio di SELECT, saring dengan rumus yang sama di WHERE."
+        insertSql: |
+          SELECT j.lot_id, k.seniman, k.taksiran_atas, j.harga_palu,
+                 ROUND(j.harga_palu * 1.0 / k.taksiran_atas, 1) AS rasio
+          FROM penjualan AS j
+          JOIN lot AS l ON l.id = j.lot_id
+          JOIN karya AS k ON k.id = l.karya_id
+          WHERE j.harga_palu * 1.0 / k.taksiran_atas >= 5
+          ORDER BY rasio DESC;
+    onComplete: "Delapan lot. Tujuh di antaranya karya R. Sasmitaloka, satu di setiap sesi, terjual 15 sampai 50 kali taksiran. Satu lagi karya Lestari Kinanti, pelukis mapan, terjual 6,2 kali taksiran di Lelang Kolektor bulan Mei."
+    suggestNote: { title: "8 lot dengan rasio ≥5: tujuh karya R. Sasmitaloka (satu per sesi) + satu Lestari Kinanti", tags: [bukti] }
+
+  # ───────────── 3 · LEFT JOIN ... IS NULL ─────────────
+  - id: lukisan-tak-dijemput
+    title: "Lunas, tapi tak pernah dijemput"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Dari lot dengan rasio 5 atau lebih, mana yang karyanya TIDAK PERNAH diambil pembeli? Pakai
+      LEFT JOIN ke pengambilan_karya dan cari yang tidak punya pasangan. Kolom: lot_id, seniman,
+      harga_palu.
+    concepts: [left-join, "null", join]
+    relatedTables: [penjualan, lot, karya, pengambilan_karya]
+    validator:
+      type: keyColumn
+      column: lot_id
+      compare: set
+      solution: |
+        SELECT j.lot_id, k.seniman, j.harga_palu
+        FROM penjualan AS j
+        JOIN lot AS l ON l.id = j.lot_id
+        JOIN karya AS k ON k.id = l.karya_id
+        LEFT JOIN pengambilan_karya AS a ON a.lot_id = j.lot_id
+        WHERE j.harga_palu * 1.0 / k.taksiran_atas >= 5
+          AND a.id IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT j.lot_id, k.seniman, j.harga_palu FROM penjualan AS j JOIN lot AS l ON l.id = j.lot_id JOIN karya AS k ON k.id = l.karya_id LEFT JOIN pengambilan_karya AS a ON a.lot_id = j.lot_id WHERE a.id IS NULL"
+          message: "Itu SEMUA lot yang belum diambil, termasuk beberapa karya Lelang Amal yang baru tiga minggu lalu terjual dan memang masih menunggu dijemput. Gabungkan dengan syarat rasio dari langkah 2."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kolektor yang membayar mahal biasanya segera menjemput lukisannya. Cari lot mahal yang tidak punya catatan serah terima."
+      - level: 2
+        kind: tables
+        body: "`LEFT JOIN pengambilan_karya a ON a.lot_id = j.lot_id` mempertahankan semua penjualan. Bila tidak ada serah terima, semua kolom `a` bernilai NULL: saring `a.id IS NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT j.lot_id, k.seniman, j.harga_palu
+          FROM penjualan AS j
+          JOIN lot AS l ON l.id = j.lot_id
+          JOIN karya AS k ON k.id = l.karya_id
+          ____ JOIN pengambilan_karya AS a ON a.lot_id = j.lot_id
+          WHERE j.harga_palu * 1.0 / k.taksiran_atas >= 5
+            AND ____;
+      - level: 4
+        kind: solution
+        body: "LEFT JOIN lalu `IS NULL`: pola klasik untuk mencari yang TIDAK punya pasangan."
+        insertSql: |
+          SELECT j.lot_id, k.seniman, j.harga_palu
+          FROM penjualan AS j
+          JOIN lot AS l ON l.id = j.lot_id
+          JOIN karya AS k ON k.id = l.karya_id
+          LEFT JOIN pengambilan_karya AS a ON a.lot_id = j.lot_id
+          WHERE j.harga_palu * 1.0 / k.taksiran_atas >= 5
+            AND a.id IS NULL;
+    onComplete: "Tujuh lot, semuanya R. Sasmitaloka, total Rp 10,85 miliar. Lukisan Lestari Kinanti dijemput sendiri oleh Hendra Kusumawijaya seminggu setelah lelang: ia kolektor yang memang suka membayar mahal. Yang dibeli dalam tujuh lot itu bukan lukisannya, tapi kuitansinya."
+    suggestNote: { title: "Tujuh lot Sasmitaloka (Rp 10,85 M) tak pernah diambil; lot Hendra diambil (pengecoh)", tags: [bukti, pengecoh] }
+
+  # ───────────── 4 · LIKE + JOIN ─────────────
+  - id: pelukis-hantu
+    title: "Pelukis yang tidak pernah ada"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Galeri membayar honor seniman setelah setiap penjualan. Cari transfer yang beritanya menyebut
+      'Sasmitaloka', rekening penerimanya, dan nama orang yang KTP-nya dipakai membuka rekening itu.
+      Kolom: nomor_rekening, nama_pemilik, nama (dari penduduk), tanggal_lahir.
+    concepts: [like, join, distinct]
+    relatedTables: [transfer, rekening, penduduk]
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        SELECT DISTINCT r.nomor_rekening, r.nama_pemilik, p.nama, p.tanggal_lahir
+        FROM transfer AS t
+        JOIN rekening AS r ON r.nomor_rekening = t.rekening_tujuan
+        JOIN penduduk AS p ON p.nik = r.nik_pemilik
+        WHERE t.berita LIKE '%Sasmitaloka%';
+    hints:
+      - level: 1
+        kind: direction
+        body: "Tidak ada warga bernama Sasmitaloka. Tapi seseorang menerima honornya. Ikuti transfernya, lalu lihat KTP siapa yang dipakai membuka rekening penerima."
+      - level: 2
+        kind: tables
+        body: "`transfer.berita LIKE '%Sasmitaloka%'`, lalu `transfer.rekening_tujuan` → `rekening.nomor_rekening`, dan `rekening.nik_pemilik` → `penduduk.nik`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT DISTINCT r.nomor_rekening, r.nama_pemilik, p.nama, p.tanggal_lahir
+          FROM transfer AS t
+          JOIN rekening AS r ON r.nomor_rekening = ____
+          JOIN penduduk AS p ON p.nik = ____
+          WHERE t.berita LIKE ____;
+      - level: 4
+        kind: solution
+        body: "Nama di rekening dan nama di KTP bisa berbeda. Bank mencatat keduanya."
+        insertSql: |
+          SELECT DISTINCT r.nomor_rekening, r.nama_pemilik, p.nama, p.tanggal_lahir
+          FROM transfer AS t
+          JOIN rekening AS r ON r.nomor_rekening = t.rekening_tujuan
+          JOIN penduduk AS p ON p.nik = r.nik_pemilik
+          WHERE t.berita LIKE '%Sasmitaloka%';
+    onComplete: "Rekening 5249889780, atas nama 'R. Sasmitaloka', dibuka Desember lalu dengan KTP Sumirah Hadiprojo, 81 tahun, pensiunan di Benteng. Tim lapangan menemuinya. Ia tidak punya rekening di bank mana pun, dan KTP-nya hilang tahun lalu saat ia dirawat di rumah sakit."
+    suggestNote: { title: "Honor Sasmitaloka masuk rekening 5249889780, dibuka dengan KTP Sumirah Hadiprojo (81 th, KTP hilang)", tags: [bukti] }
+
+  # ───────────── 5 · EXCEPT ─────────────
+  - id: penawar-titipan
+    title: "Penawar yang hanya datang sekali"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Cari NIK orang yang pernah menawar karya R. Sasmitaloka, EXCEPT orang yang pernah menawar karya
+      pelukis lain. Kolom: nik.
+    concepts: [set-ops, join]
+    relatedTables: [penawaran, peserta_lelang, lot, karya, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nik
+          compare: set
+          solution: |
+            SELECT pl.nik
+            FROM penawaran AS pw
+            JOIN peserta_lelang AS pl ON pl.nomor_peserta = pw.nomor_peserta
+            JOIN lot AS l ON l.id = pw.lot_id
+            JOIN karya AS k ON k.id = l.karya_id
+            WHERE k.seniman = 'R. Sasmitaloka'
+            EXCEPT
+            SELECT pl.nik
+            FROM penawaran AS pw
+            JOIN peserta_lelang AS pl ON pl.nomor_peserta = pw.nomor_peserta
+            JOIN lot AS l ON l.id = pw.lot_id
+            JOIN karya AS k ON k.id = l.karya_id
+            WHERE k.seniman <> 'R. Sasmitaloka';
+        - type: queryUses
+          require: [set-ops]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih `EXCEPT`: daftar pertama dikurangi daftar kedua."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT pl.nik FROM penjualan AS j JOIN peserta_lelang AS pl ON pl.nomor_peserta = j.nomor_peserta JOIN lot AS l ON l.id = j.lot_id JOIN karya AS k ON k.id = l.karya_id WHERE k.seniman = 'R. Sasmitaloka'"
+          message: "Itu hanya para PEMENANG. Setiap lot Sasmitaloka punya dua penawar yang saling menaikkan harga, dan keduanya tidak pernah menawar karya lain. Pakai tabel `penawaran`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kolektor sungguhan menawar banyak karya dan datang ke beberapa sesi. Penawar titipan hanya muncul untuk satu tugas. Kurangi daftar penawar Sasmitaloka dengan daftar penawar karya lain."
+      - level: 2
+        kind: tables
+        body: "`penawaran.nomor_peserta` → `peserta_lelang.nomor_peserta` (ambil `nik`), `penawaran.lot_id` → `lot.id` → `karya.id`. Tulis dua SELECT nik yang sama persis, bedanya hanya `k.seniman = ...` dan `k.seniman <> ...`, lalu sambungkan dengan `EXCEPT`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT pl.nik
+          FROM penawaran AS pw
+          JOIN peserta_lelang AS pl ON pl.nomor_peserta = pw.nomor_peserta
+          JOIN lot AS l ON l.id = pw.lot_id
+          JOIN karya AS k ON k.id = l.karya_id
+          WHERE k.seniman = 'R. Sasmitaloka'
+          ____
+          SELECT pl.nik
+          FROM penawaran AS pw
+          JOIN peserta_lelang AS pl ON pl.nomor_peserta = pw.nomor_peserta
+          JOIN lot AS l ON l.id = pw.lot_id
+          JOIN karya AS k ON k.id = l.karya_id
+          WHERE k.seniman ____ 'R. Sasmitaloka';
+      - level: 4
+        kind: solution
+        body: "`EXCEPT` mengembalikan baris di SELECT pertama yang tidak ada di SELECT kedua."
+        insertSql: |
+          SELECT pl.nik
+          FROM penawaran AS pw
+          JOIN peserta_lelang AS pl ON pl.nomor_peserta = pw.nomor_peserta
+          JOIN lot AS l ON l.id = pw.lot_id
+          JOIN karya AS k ON k.id = l.karya_id
+          WHERE k.seniman = 'R. Sasmitaloka'
+          EXCEPT
+          SELECT pl.nik
+          FROM penawaran AS pw
+          JOIN peserta_lelang AS pl ON pl.nomor_peserta = pw.nomor_peserta
+          JOIN lot AS l ON l.id = pw.lot_id
+          JOIN karya AS k ON k.id = l.karya_id
+          WHERE k.seniman <> 'R. Sasmitaloka';
+    onComplete: "Empat belas orang, dua per sesi. Mereka mendaftar satu sampai tiga hari sebelum lelang, saling menaikkan harga untuk satu lukisan, lalu tidak pernah muncul lagi. Joki. Beberapa sudah ditemui tim lapangan: mereka dibayar Rp 2 juta untuk 'datang dan angkat papan'."
+    suggestNote: { title: "14 penawar titipan (joki): hanya menawar karya Sasmitaloka", tags: [bukti] }
+
+  # ───────────── 6 · JOIN + rentang waktu ─────────────
+  - id: sumber-dana-joki
+    title: "Dari mana uang joki"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Untuk ketujuh penjualan karya R. Sasmitaloka, cari transfer yang MASUK ke rekening_pembayar
+      dalam 3 hari sebelum waktu_bayar. Tampilkan nama pemilik rekening pengirimnya (pengirim),
+      berapa kali, dan totalnya.
+    concepts: [join, date-time, aggregate, group-by]
+    relatedTables: [penjualan, lot, karya, transfer, rekening]
+    validator:
+      type: keyColumn
+      column: pengirim
+      compare: set
+      solution: |
+        SELECT r.nama_pemilik AS pengirim, COUNT(*) AS kali, SUM(t.nominal) AS total
+        FROM penjualan AS j
+        JOIN lot AS l ON l.id = j.lot_id
+        JOIN karya AS k ON k.id = l.karya_id
+        JOIN transfer AS t
+          ON t.rekening_tujuan = j.rekening_pembayar
+         AND t.waktu < j.waktu_bayar
+         AND t.waktu >= datetime(j.waktu_bayar, '-3 days')
+        JOIN rekening AS r ON r.nomor_rekening = t.rekening_asal
+        WHERE k.seniman = 'R. Sasmitaloka'
+        GROUP BY r.nama_pemilik;
+    hints:
+      - level: 1
+        kind: direction
+        body: "Joki dibayar Rp 2 juta, tapi membayar lukisan miliaran. Uangnya pasti masuk ke rekening mereka tak lama sebelum pelunasan."
+      - level: 2
+        kind: tables
+        body: "JOIN `transfer t` dengan `t.rekening_tujuan = j.rekening_pembayar`, `t.waktu < j.waktu_bayar`, dan `t.waktu >= datetime(j.waktu_bayar, '-3 days')`. Lalu `t.rekening_asal` → `rekening.nomor_rekening` untuk nama pengirim."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT r.nama_pemilik AS pengirim, COUNT(*) AS kali, SUM(t.nominal) AS total
+          FROM penjualan AS j
+          JOIN lot AS l ON l.id = j.lot_id
+          JOIN karya AS k ON k.id = l.karya_id
+          JOIN transfer AS t
+            ON t.rekening_tujuan = ____
+           AND t.waktu < j.waktu_bayar
+           AND t.waktu >= datetime(j.waktu_bayar, '____')
+          JOIN rekening AS r ON r.nomor_rekening = ____
+          WHERE k.seniman = 'R. Sasmitaloka'
+          GROUP BY r.nama_pemilik;
+      - level: 4
+        kind: solution
+        body: "JOIN dengan syarat rentang waktu, lalu kelompokkan per pengirim."
+        insertSql: |
+          SELECT r.nama_pemilik AS pengirim, COUNT(*) AS kali, SUM(t.nominal) AS total
+          FROM penjualan AS j
+          JOIN lot AS l ON l.id = j.lot_id
+          JOIN karya AS k ON k.id = l.karya_id
+          JOIN transfer AS t
+            ON t.rekening_tujuan = j.rekening_pembayar
+           AND t.waktu < j.waktu_bayar
+           AND t.waktu >= datetime(j.waktu_bayar, '-3 days')
+          JOIN rekening AS r ON r.nomor_rekening = t.rekening_asal
+          WHERE k.seniman = 'R. Sasmitaloka'
+          GROUP BY r.nama_pemilik;
+    onComplete: "Empat nama yang sudah kamu kenal dari Bab 8: PT Cahaya Arunika Sentosa, CV Tirta Arunika, PT Lintas Baruna Logistik, PT Sekejap Dana Niaga. Uang dana banjir, kargo curian, dan pinjol gelap masuk ke rekening joki dengan berita 'pinjaman pemegang saham', lalu keluar lagi sebagai pembayaran lukisan. Di pembukuan galeri, uang itu kini bernama 'hasil lelang'."
+    suggestNote: { title: "Joki didanai empat cangkang Bab 8, 1-2 hari sebelum membayar", tags: [bukti] }
+
+  # ───────────── 7 · RECURSIVE CTE + jalur ─────────────
+  - id: jejak-berlapis
+    title: "Uang yang berganti nama"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Mulai dari rekening 5249889780. Dengan WITH RECURSIVE, ikuti setiap transfer bernilai
+      100.000.000 atau lebih ke rekening berikutnya, dan seterusnya. Simpan jalurnya sebagai teks
+      (jalur || ' > ' || rekening berikutnya) dan jangan kunjungi rekening yang sudah ada di jalur
+      (instr(jalur, rekening) = 0). Tampilkan setiap rekening yang dicapai (selain titik awal)
+      beserta jalur dan lompatannya. Kolom: rekening, jalur, lompatan.
+    concepts: [recursive-cte, string-fn, cte, distinct]
+    relatedTables: [transfer, rekening]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: rekening
+          compare: set
+          solution: |
+            WITH RECURSIVE
+            aliran AS (
+              SELECT DISTINCT rekening_asal, rekening_tujuan
+              FROM transfer
+              WHERE nominal >= 100000000
+            ),
+            jejak(rekening, jalur, lompatan) AS (
+              SELECT '5249889780', '5249889780', 0
+              UNION ALL
+              SELECT a.rekening_tujuan, j.jalur || ' > ' || a.rekening_tujuan, j.lompatan + 1
+              FROM jejak AS j
+              JOIN aliran AS a ON a.rekening_asal = j.rekening
+              WHERE instr(j.jalur, a.rekening_tujuan) = 0
+            )
+            SELECT rekening, jalur, lompatan
+            FROM jejak
+            WHERE lompatan > 0;
+        - type: queryUses
+          require: [recursive-cte]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih `WITH RECURSIVE` dengan jalur sebagai pengaman putaran."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH RECURSIVE aliran AS (SELECT DISTINCT rekening_asal, rekening_tujuan FROM transfer WHERE nominal >= 100000000), jejak(rekening, jalur, lompatan) AS (SELECT '5249889780', '5249889780', 0 UNION ALL SELECT a.rekening_tujuan, j.jalur || ' > ' || a.rekening_tujuan, j.lompatan + 1 FROM jejak AS j JOIN aliran AS a ON a.rekening_asal = j.rekening WHERE instr(j.jalur, a.rekening_tujuan) = 0) SELECT rekening, jalur, lompatan FROM jejak"
+          message: "Baris lompatan 0 adalah titik awal, rekening 'R. Sasmitaloka' itu sendiri. Yang dicari ke mana uangnya PERGI: `WHERE lompatan > 0`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pencuci uang memindahkan dana lewat beberapa rekening supaya jejaknya kabur. Ikuti transfer besar dari satu rekening ke rekening berikutnya, berapa pun lapisannya. Hati-hati: ada uang yang diputar balik ke rekening sebelumnya. Tanpa pengaman, rekursinya akan berputar terus."
+      - level: 2
+        kind: tables
+        body: "CTE pertama `aliran`: pasangan `DISTINCT rekening_asal, rekening_tujuan` dari transfer ≥ 100 juta. CTE rekursif `jejak(rekening, jalur, lompatan)`: awal `('5249889780', '5249889780', 0)`, lalu JOIN `aliran` pada `a.rekening_asal = j.rekening`. `||` menyambung teks, `instr(teks, cari)` bernilai 0 bila `cari` tidak ada di `teks`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH RECURSIVE
+          aliran AS (
+            SELECT DISTINCT rekening_asal, rekening_tujuan
+            FROM transfer
+            WHERE nominal >= 100000000
+          ),
+          jejak(rekening, jalur, lompatan) AS (
+            SELECT '5249889780', '5249889780', 0
+            UNION ALL
+            SELECT a.rekening_tujuan, j.jalur || ' > ' || ____, j.lompatan + 1
+            FROM jejak AS j
+            JOIN aliran AS a ON a.rekening_asal = ____
+            WHERE instr(j.jalur, ____) = 0
+          )
+          SELECT rekening, jalur, lompatan
+          FROM jejak
+          WHERE lompatan > 0;
+      - level: 4
+        kind: solution
+        body: |
+          - `aliran` meringkas transfer besar jadi pasangan rekening.
+          - `jejak` melangkah dari rekening ke rekening, menyimpan jalurnya.
+          - `instr(...) = 0` menolak rekening yang sudah pernah dilewati, jadi putaran balik tidak membuat rekursi berputar selamanya.
+        insertSql: |
+          WITH RECURSIVE
+          aliran AS (
+            SELECT DISTINCT rekening_asal, rekening_tujuan
+            FROM transfer
+            WHERE nominal >= 100000000
+          ),
+          jejak(rekening, jalur, lompatan) AS (
+            SELECT '5249889780', '5249889780', 0
+            UNION ALL
+            SELECT a.rekening_tujuan, j.jalur || ' > ' || a.rekening_tujuan, j.lompatan + 1
+            FROM jejak AS j
+            JOIN aliran AS a ON a.rekening_asal = j.rekening
+            WHERE instr(j.jalur, a.rekening_tujuan) = 0
+          )
+          SELECT rekening, jalur, lompatan
+          FROM jejak
+          WHERE lompatan > 0;
+    onComplete: "Empat lapis: 8422434532, 8414458030, 1197518439, lalu 5208225556. Beritanya berganti di setiap lapis, dari 'jasa konsultasi', 'investasi proyek', 'pelunasan kontrak', sampai 'titipan keluarga'. Dua kali rekening ketiga memutar Rp 150 juta dan Rp 175 juta kembali ke lapis pertama, supaya mutasinya tampak seperti bisnis sungguhan."
+    suggestNote: { title: "Jejak berlapis: 5249889780 → 8422434532 → 8414458030 → 1197518439 → 5208225556", tags: [bukti] }
+
+  # ───────────── 8 · NOT EXISTS ─────────────
+  - id: tempat-uang-berhenti
+    title: "Tempat uang berhenti"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Di antara empat rekening yang dicapai di langkah 7, rekening mana yang TIDAK PERNAH mengirim
+      transfer bernilai 100.000.000 atau lebih? Pakai NOT EXISTS. Tampilkan nama orang yang KTP-nya
+      dipakai membuka rekening itu. Kolom: nomor_rekening dan nama.
+    concepts: [exists, correlated-subquery, join, in]
+    relatedTables: [rekening, transfer, penduduk]
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        SELECT r.nomor_rekening, p.nama
+        FROM rekening AS r
+        JOIN penduduk AS p ON p.nik = r.nik_pemilik
+        WHERE r.nomor_rekening IN ('8422434532', '8414458030', '1197518439', '5208225556')
+          AND NOT EXISTS (
+            SELECT 1 FROM transfer AS t
+            WHERE t.rekening_asal = r.nomor_rekening
+              AND t.nominal >= 100000000
+          );
+    hints:
+      - level: 1
+        kind: direction
+        body: "Rekening lapisan selalu meneruskan uang. Rekening tujuan akhir hanya menyimpan, atau mengeluarkannya sedikit-sedikit untuk belanja."
+      - level: 2
+        kind: tables
+        body: "`NOT EXISTS (SELECT 1 FROM transfer t WHERE t.rekening_asal = r.nomor_rekening AND t.nominal >= 100000000)` benar bila rekening `r` tidak pernah mengirim transfer besar. Subquery ini merujuk `r` dari query luar (subquery berkorelasi)."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT r.nomor_rekening, p.nama
+          FROM rekening AS r
+          JOIN penduduk AS p ON p.nik = r.nik_pemilik
+          WHERE r.nomor_rekening IN ('8422434532', '8414458030', '1197518439', '5208225556')
+            AND ____ (
+              SELECT 1 FROM transfer AS t
+              WHERE t.rekening_asal = ____
+                AND t.nominal >= 100000000
+            );
+      - level: 4
+        kind: solution
+        body: "NOT EXISTS memeriksa ketiadaan baris yang cocok, satu kali untuk setiap rekening."
+        insertSql: |
+          SELECT r.nomor_rekening, p.nama
+          FROM rekening AS r
+          JOIN penduduk AS p ON p.nik = r.nik_pemilik
+          WHERE r.nomor_rekening IN ('8422434532', '8414458030', '1197518439', '5208225556')
+            AND NOT EXISTS (
+              SELECT 1 FROM transfer AS t
+              WHERE t.rekening_asal = r.nomor_rekening
+                AND t.nominal >= 100000000
+            );
+    onComplete: "Rekening 5208225556, atas nama Melania Rahakbauw, 78 tahun, pensiunan di Taman Sari. Saldonya hampir Rp 8 miliar. Melania tidak memakai ponsel dan tidak bisa membaca huruf kecil di layar. Ia bilang putrinya yang mengurus semua urusan bank."
+    suggestNote: { title: "Uang berhenti di rekening 5208225556 atas nama Melania Rahakbauw (78 th)", tags: [bukti] }
+
+  # ───────────── 9 · SELF-JOIN no_kk ─────────────
+  - id: satu-kartu-keluarga
+    title: "Satu kartu keluarga"
+    story: { file: story/langkah-9.md }
+    objective: >
+      Siapa saja yang satu Kartu Keluarga dengan Melania Rahakbauw? Self-join penduduk pada no_kk,
+      tanpa Melania sendiri. Kolom: nama dan pekerjaan.
+    concepts: [self-join]
+    relatedTables: [penduduk, pegawai_galeri]
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        SELECT k.nama, k.pekerjaan
+        FROM penduduk AS m
+        JOIN penduduk AS k ON k.no_kk = m.no_kk AND k.nik <> m.nik
+        WHERE m.nama = 'Melania Rahakbauw';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT k.nama, k.pekerjaan FROM penduduk AS m JOIN penduduk AS k ON k.no_kk = m.no_kk WHERE m.nama = 'Melania Rahakbauw'"
+          message: "Melania ikut muncul karena ia pasti satu KK dengan dirinya sendiri. Tambahkan `k.nik <> m.nik`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Orang yang dipercaya Melania mengurus rekeningnya kemungkinan besar keluarganya sendiri. Anggota satu keluarga berbagi nomor KK."
+      - level: 2
+        kind: tables
+        body: "`penduduk m` (Melania) JOIN `penduduk k` dengan `k.no_kk = m.no_kk AND k.nik <> m.nik`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT k.nama, k.pekerjaan
+          FROM penduduk AS m
+          JOIN penduduk AS k ON k.no_kk = ____ AND k.nik <> ____
+          WHERE m.nama = 'Melania Rahakbauw';
+      - level: 4
+        kind: solution
+        body: "Self-join pada nomor KK, tanpa orang itu sendiri."
+        insertSql: |
+          SELECT k.nama, k.pekerjaan
+          FROM penduduk AS m
+          JOIN penduduk AS k ON k.no_kk = m.no_kk AND k.nik <> m.nik
+          WHERE m.nama = 'Melania Rahakbauw';
+    onComplete: "Dua anak. Kristoforus Wattimena, nakhoda kapal tanker, dan Benedikta Wattimena, kurator seni. Nama Benedikta ada di daftar pegawai Galeri Sekar Arum: kurator senior dan penaksir, sudah dua belas tahun bekerja di sana."
+    suggestNote: { title: "Satu KK dengan Melania: Kristoforus Wattimena (nakhoda) dan Benedikta Wattimena (kurator galeri)", tags: [bukti] }
+
+  # ───────────── 10 · INTERSECT ─────────────
+  - id: tangan-penaksir
+    title: "Tangan yang menulis taksiran"
+    story: { file: story/langkah-10.md }
+    objective: >
+      Taksiran murah adalah kunci skema ini. Ambil nama anggota keluarga Melania (seperti langkah 9)
+      INTERSECT nama penaksir karya R. Sasmitaloka. Kolom: nama.
+    concepts: [set-ops, self-join, join]
+    relatedTables: [penduduk, karya, pegawai_galeri]
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        SELECT k.nama
+        FROM penduduk AS m
+        JOIN penduduk AS k ON k.no_kk = m.no_kk AND k.nik <> m.nik
+        WHERE m.nama = 'Melania Rahakbauw'
+        INTERSECT
+        SELECT p.nama
+        FROM karya AS ky
+        JOIN penduduk AS p ON p.nik = ky.nik_penaksir
+        WHERE ky.seniman = 'R. Sasmitaloka';
+    hints:
+      - level: 1
+        kind: direction
+        body: "Dua daftar: keluarga pemilik rekening akhir, dan orang yang menaksir lukisan-lukisan Sasmitaloka. Siapa yang ada di keduanya?"
+      - level: 2
+        kind: tables
+        body: "Daftar pertama dari langkah 9 (ambil `k.nama` saja). Daftar kedua: `karya.nik_penaksir` → `penduduk.nik`, dengan `karya.seniman = 'R. Sasmitaloka'`. Sambungkan dengan `INTERSECT`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT k.nama
+          FROM penduduk AS m
+          JOIN penduduk AS k ON k.no_kk = m.no_kk AND k.nik <> m.nik
+          WHERE m.nama = 'Melania Rahakbauw'
+          ____
+          SELECT p.nama
+          FROM karya AS ky
+          JOIN penduduk AS p ON p.nik = ____
+          WHERE ky.seniman = 'R. Sasmitaloka';
+      - level: 4
+        kind: solution
+        body: "INTERSECT mengambil nama yang muncul di kedua daftar."
+        insertSql: |
+          SELECT k.nama
+          FROM penduduk AS m
+          JOIN penduduk AS k ON k.no_kk = m.no_kk AND k.nik <> m.nik
+          WHERE m.nama = 'Melania Rahakbauw'
+          INTERSECT
+          SELECT p.nama
+          FROM karya AS ky
+          JOIN penduduk AS p ON p.nik = ky.nik_penaksir
+          WHERE ky.seniman = 'R. Sasmitaloka';
+    onComplete: "Satu nama. Benedikta Wattimena menaksir ketujuh lukisan Sasmitaloka, tidak pernah lebih dari Rp 60 juta, supaya harga palu miliaran tampak seperti 'kejutan di ruang lelang'. Uangnya kembali ke rekening ibunya. Kristoforus berlayar sejak Maret dan tidak pernah menaksir satu karya pun."
+    suggestNote: { title: "Benedikta Wattimena: penaksir ketujuh lukisan Sasmitaloka + keluarga pemilik rekening akhir", tags: [bukti] }
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Benedikta Wattimena"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Kristoforus Wattimena", note: "Kristoforus memang satu KK dengan pemilik rekening akhir, tapi ia tidak pernah menaksir satu karya pun di galeri. Ia berlayar sejak Maret." }
+    - { name: "Melania Rahakbauw", note: "Rekening akhir memang atas nama Melania, tapi ia 78 tahun, tidak memakai ponsel, dan menyerahkan urusan bank kepada putrinya." }
+    - { name: "Sumirah Hadiprojo", note: "KTP Sumirah hilang tahun lalu. Rekening 'R. Sasmitaloka' dibuka orang lain dengan KTP itu." }
+    - { name: "Hendra Kusumawijaya", note: "Hendra membayar mahal untuk lukisan Lestari Kinanti, tapi dengan uangnya sendiri, dan ia menjemput lukisannya. Itu selera, bukan pencucian." }
+    - { name: "Teddy Kurniadi", note: "Teddy mengetuk palu di semua sesi, tapi ia tidak menentukan taksiran dan tidak terhubung dengan rekening mana pun di jejak uang." }
+    - { name: "Galuh Pertiwi", note: "Galuh penaksir galeri, tapi tidak pernah menaksir karya R. Sasmitaloka." }
+    - { name: "Arman Siswoyo", note: "Arman penaksir galeri, tapi tidak pernah menaksir karya R. Sasmitaloka." }
+    - { name: "Anjani Rukmasari", note: "Anjani sudah ditahan sebagai dalang. Yang kamu cari adalah orang yang menjalankan pencucian uangnya." }
+    - { name: "Satria Pranadipa", note: "Satria sudah ditahan. Ia tidak tahu-menahu soal lelang dan tidak ada di jejak uang." }
+    - { name: "Rizal Hadinata", note: "Rizal sudah ditahan. Ia tidak tahu-menahu soal lelang dan tidak ada di jejak uang." }
+    - { name: "Wagino Prasetyo", note: "Wagino sopir galeri. Namanya tidak ada di katalog, penawaran, maupun jejak uang." }
+  defaultWrongNote: "Orang ini tidak terhubung dengan taksiran lukisan Sasmitaloka maupun dengan rekening tempat uangnya berhenti."
+  arrest:
+    scene: penangkapan-galeri-sore
+    subtitle: "Uangnya sudah berganti nama empat kali. Datanya tetap ingat. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

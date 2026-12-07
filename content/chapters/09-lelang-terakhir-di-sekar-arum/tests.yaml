@@ -1,0 +1,92 @@
+# Uji konten Bab 9 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Nilai di bawah berasal dari scripts/seed/ch09.ts (deterministik):
+#   5249889780 = rekening 'R. Sasmitaloka', 5208225556 = rekening akhir (Melania Rahakbauw).
+steps:
+  rekap-sesi:
+    pass:
+      - "SELECT s.nama, s.tanggal, COUNT(j.lot_id) AS lot_terjual, SUM(j.harga_palu) AS total_penjualan FROM sesi_lelang AS s JOIN lot AS l ON l.sesi_id = s.id JOIN penjualan AS j ON j.lot_id = l.id GROUP BY s.id, s.nama, s.tanggal ORDER BY s.tanggal"
+      - "SELECT SUM(j.harga_palu), COUNT(*), s.tanggal, s.nama FROM penjualan j JOIN lot l ON l.id = j.lot_id JOIN sesi_lelang s ON s.id = l.sesi_id GROUP BY s.id"
+    fail:
+      - "SELECT s.nama, s.tanggal, SUM(j.harga_palu) FROM sesi_lelang s JOIN lot l ON l.sesi_id = s.id JOIN penjualan j ON j.lot_id = l.id GROUP BY s.id"
+    expectMistake:
+      - { sql: "SELECT s.nama, s.tanggal, COUNT(*) AS lot_terjual, SUM(j.harga_palu) AS total_penjualan FROM sesi_lelang AS s JOIN lot AS l ON l.sesi_id = s.id LEFT JOIN penjualan AS j ON j.lot_id = l.id GROUP BY s.id, s.nama, s.tanggal", mistake: 0 }
+
+  harga-tak-wajar:
+    pass:
+      - "SELECT j.lot_id, k.seniman, k.taksiran_atas, j.harga_palu, ROUND(j.harga_palu * 1.0 / k.taksiran_atas, 1) AS rasio FROM penjualan AS j JOIN lot AS l ON l.id = j.lot_id JOIN karya AS k ON k.id = l.karya_id WHERE j.harga_palu * 1.0 / k.taksiran_atas >= 5"
+      - "SELECT lot_id, harga_palu FROM penjualan WHERE harga_palu >= 5 * (SELECT k.taksiran_atas FROM lot l JOIN karya k ON k.id = l.karya_id WHERE l.id = penjualan.lot_id)"
+    fail:
+      - "SELECT j.lot_id FROM penjualan j ORDER BY j.harga_palu DESC LIMIT 8"
+
+  lukisan-tak-dijemput:
+    pass:
+      - "SELECT j.lot_id, k.seniman, j.harga_palu FROM penjualan AS j JOIN lot AS l ON l.id = j.lot_id JOIN karya AS k ON k.id = l.karya_id LEFT JOIN pengambilan_karya AS a ON a.lot_id = j.lot_id WHERE j.harga_palu * 1.0 / k.taksiran_atas >= 5 AND a.id IS NULL"
+      - "SELECT j.lot_id FROM penjualan j JOIN lot l ON l.id = j.lot_id JOIN karya k ON k.id = l.karya_id WHERE j.harga_palu >= 5 * k.taksiran_atas AND j.lot_id NOT IN (SELECT lot_id FROM pengambilan_karya)"
+    fail:
+      - "SELECT j.lot_id FROM penjualan j JOIN lot l ON l.id = j.lot_id JOIN karya k ON k.id = l.karya_id JOIN pengambilan_karya a ON a.lot_id = j.lot_id WHERE j.harga_palu >= 5 * k.taksiran_atas"
+    expectMistake:
+      - { sql: "SELECT j.lot_id, k.seniman, j.harga_palu FROM penjualan AS j JOIN lot AS l ON l.id = j.lot_id JOIN karya AS k ON k.id = l.karya_id LEFT JOIN pengambilan_karya AS a ON a.lot_id = j.lot_id WHERE a.id IS NULL", mistake: 0 }
+
+  pelukis-hantu:
+    pass:
+      - "SELECT DISTINCT r.nomor_rekening, r.nama_pemilik, p.nama, p.tanggal_lahir FROM transfer AS t JOIN rekening AS r ON r.nomor_rekening = t.rekening_tujuan JOIN penduduk AS p ON p.nik = r.nik_pemilik WHERE t.berita LIKE '%Sasmitaloka%'"
+      - "SELECT nama FROM penduduk WHERE nik = (SELECT nik_pemilik FROM rekening WHERE nama_pemilik = 'R. Sasmitaloka')"
+    fail:
+      - "SELECT nama_pemilik AS nama FROM rekening WHERE nama_pemilik LIKE '%Sasmitaloka%'"
+
+  penawar-titipan:
+    pass:
+      - "SELECT pl.nik FROM penawaran AS pw JOIN peserta_lelang AS pl ON pl.nomor_peserta = pw.nomor_peserta JOIN lot AS l ON l.id = pw.lot_id JOIN karya AS k ON k.id = l.karya_id WHERE k.seniman = 'R. Sasmitaloka' EXCEPT SELECT pl.nik FROM penawaran AS pw JOIN peserta_lelang AS pl ON pl.nomor_peserta = pw.nomor_peserta JOIN lot AS l ON l.id = pw.lot_id JOIN karya AS k ON k.id = l.karya_id WHERE k.seniman <> 'R. Sasmitaloka'"
+      - "WITH t AS (SELECT pl.nik, k.seniman FROM penawaran pw JOIN peserta_lelang pl USING (nomor_peserta) JOIN lot l ON l.id = pw.lot_id JOIN karya k ON k.id = l.karya_id) SELECT nik FROM t WHERE seniman = 'R. Sasmitaloka' EXCEPT SELECT nik FROM t WHERE seniman != 'R. Sasmitaloka'"
+    fail:
+      - "SELECT pl.nik FROM penawaran AS pw JOIN peserta_lelang AS pl ON pl.nomor_peserta = pw.nomor_peserta JOIN lot AS l ON l.id = pw.lot_id JOIN karya AS k ON k.id = l.karya_id WHERE k.seniman <> 'R. Sasmitaloka' EXCEPT SELECT pl.nik FROM penawaran AS pw JOIN peserta_lelang AS pl ON pl.nomor_peserta = pw.nomor_peserta JOIN lot AS l ON l.id = pw.lot_id JOIN karya AS k ON k.id = l.karya_id WHERE k.seniman = 'R. Sasmitaloka'"
+    expectMistake:
+      - { sql: "SELECT pl.nik FROM penjualan AS j JOIN peserta_lelang AS pl ON pl.nomor_peserta = j.nomor_peserta JOIN lot AS l ON l.id = j.lot_id JOIN karya AS k ON k.id = l.karya_id WHERE k.seniman = 'R. Sasmitaloka'", mistake: 0 }
+
+  sumber-dana-joki:
+    pass:
+      - "SELECT r.nama_pemilik AS pengirim, COUNT(*) AS kali, SUM(t.nominal) AS total FROM penjualan AS j JOIN lot AS l ON l.id = j.lot_id JOIN karya AS k ON k.id = l.karya_id JOIN transfer AS t ON t.rekening_tujuan = j.rekening_pembayar AND t.waktu < j.waktu_bayar AND t.waktu >= datetime(j.waktu_bayar, '-3 days') JOIN rekening AS r ON r.nomor_rekening = t.rekening_asal WHERE k.seniman = 'R. Sasmitaloka' GROUP BY r.nama_pemilik"
+      - "SELECT DISTINCT pr.nama AS pengirim FROM penjualan j JOIN lot l ON l.id = j.lot_id JOIN karya k ON k.id = l.karya_id AND k.seniman = 'R. Sasmitaloka' JOIN transfer t ON t.rekening_tujuan = j.rekening_pembayar AND julianday(j.waktu_bayar) - julianday(t.waktu) BETWEEN 0 AND 3 JOIN rekening r ON r.nomor_rekening = t.rekening_asal JOIN perusahaan pr ON pr.id = r.perusahaan_id"
+    fail:
+      - "SELECT nama AS pengirim FROM perusahaan WHERE jenis = 'PT'"
+
+  jejak-berlapis:
+    pass:
+      - "WITH RECURSIVE aliran AS (SELECT DISTINCT rekening_asal, rekening_tujuan FROM transfer WHERE nominal >= 100000000), jejak(rekening, jalur, lompatan) AS (SELECT '5249889780', '5249889780', 0 UNION ALL SELECT a.rekening_tujuan, j.jalur || ' > ' || a.rekening_tujuan, j.lompatan + 1 FROM jejak AS j JOIN aliran AS a ON a.rekening_asal = j.rekening WHERE instr(j.jalur, a.rekening_tujuan) = 0) SELECT rekening, jalur, lompatan FROM jejak WHERE lompatan > 0"
+      - "WITH RECURSIVE j(rekening) AS (SELECT '5249889780' UNION SELECT t.rekening_tujuan FROM j JOIN transfer t ON t.rekening_asal = j.rekening AND t.nominal >= 100000000) SELECT rekening FROM j WHERE rekening <> '5249889780'"
+    fail:
+      - "SELECT rekening_tujuan AS rekening FROM transfer WHERE rekening_asal = '5249889780' AND nominal >= 100000000"
+    expectMistake:
+      - { sql: "WITH RECURSIVE aliran AS (SELECT DISTINCT rekening_asal, rekening_tujuan FROM transfer WHERE nominal >= 100000000), jejak(rekening, jalur, lompatan) AS (SELECT '5249889780', '5249889780', 0 UNION ALL SELECT a.rekening_tujuan, j.jalur || ' > ' || a.rekening_tujuan, j.lompatan + 1 FROM jejak AS j JOIN aliran AS a ON a.rekening_asal = j.rekening WHERE instr(j.jalur, a.rekening_tujuan) = 0) SELECT rekening, jalur, lompatan FROM jejak", mistake: 0 }
+
+  tempat-uang-berhenti:
+    pass:
+      - "SELECT r.nomor_rekening, p.nama FROM rekening AS r JOIN penduduk AS p ON p.nik = r.nik_pemilik WHERE r.nomor_rekening IN ('8422434532', '8414458030', '1197518439', '5208225556') AND NOT EXISTS (SELECT 1 FROM transfer AS t WHERE t.rekening_asal = r.nomor_rekening AND t.nominal >= 100000000)"
+      - "SELECT p.nama FROM rekening r JOIN penduduk p ON p.nik = r.nik_pemilik WHERE r.nomor_rekening IN ('8422434532', '8414458030', '1197518439', '5208225556') AND r.nomor_rekening NOT IN (SELECT rekening_asal FROM transfer WHERE nominal >= 100000000)"
+    fail:
+      - "SELECT p.nama FROM rekening r JOIN penduduk p ON p.nik = r.nik_pemilik WHERE r.nomor_rekening IN ('8422434532', '8414458030', '1197518439', '5208225556')"
+
+  satu-kartu-keluarga:
+    pass:
+      - "SELECT k.nama, k.pekerjaan FROM penduduk AS m JOIN penduduk AS k ON k.no_kk = m.no_kk AND k.nik <> m.nik WHERE m.nama = 'Melania Rahakbauw'"
+      - "SELECT nama FROM penduduk WHERE no_kk = (SELECT no_kk FROM penduduk WHERE nama = 'Melania Rahakbauw') AND nama <> 'Melania Rahakbauw'"
+    fail:
+      - "SELECT nama FROM penduduk WHERE nama LIKE '%Wattimena%' AND pekerjaan = 'Kurator seni'"
+    expectMistake:
+      - { sql: "SELECT k.nama, k.pekerjaan FROM penduduk AS m JOIN penduduk AS k ON k.no_kk = m.no_kk WHERE m.nama = 'Melania Rahakbauw'", mistake: 0 }
+
+  tangan-penaksir:
+    pass:
+      - "SELECT k.nama FROM penduduk AS m JOIN penduduk AS k ON k.no_kk = m.no_kk AND k.nik <> m.nik WHERE m.nama = 'Melania Rahakbauw' INTERSECT SELECT p.nama FROM karya AS ky JOIN penduduk AS p ON p.nik = ky.nik_penaksir WHERE ky.seniman = 'R. Sasmitaloka'"
+      - "SELECT DISTINCT p.nama FROM karya ky JOIN penduduk p ON p.nik = ky.nik_penaksir WHERE ky.seniman = 'R. Sasmitaloka' AND p.no_kk = (SELECT no_kk FROM penduduk WHERE nama = 'Melania Rahakbauw')"
+    fail:
+      - "SELECT DISTINCT p.nama FROM karya ky JOIN penduduk p ON p.nik = ky.nik_penaksir"
+
+report:
+  pass:
+    - "Benedikta Wattimena"
+    - "benedikta  wattimena"
+  fail:
+    - "Kristoforus Wattimena"
+    - "Melania Rahakbauw"
+    - "Sumirah Hadiprojo"

@@ -1,0 +1,5 @@
+-- Dihasilkan oleh scripts/seed/ch09.ts (npm run content:seed:ch09). Jangan diedit manual.
+INSERT INTO laporan_kejadian (id, tanggal, distrik, lokasi, jenis, keterangan) VALUES
+  (1, '2026-07-28', 'Sekar Melati', 'Galeri Sekar Arum', 'Catatan Penyidik', 'Anjani Rukmasari menolak memberi keterangan soal keuangan galeri. Rekening pribadinya, Satria Pranadipa, dan Rizal Hadinata hampir kosong. Rekening CV Galeri Sekar Arum menerima Rp 10,85 miliar dari tujuh lelang sepanjang Januari-Juli 2026.'),
+  (2, '2026-07-28', 'Sekar Melati', 'Gudang Galeri Sekar Arum', 'Penggeledahan', 'Tujuh lukisan yang sudah dibayar lunas masih tersimpan di gudang, belum pernah diambil pembelinya. Semuanya bertanda tangan R. Sasmitaloka. Pegawai gudang tidak pernah bertemu pelukisnya.'),
+  (3, '2026-07-29', 'Wiralaga Tengah', 'Divisi Investigasi Data', 'Catatan Penyidik', 'Data sitaan: arsip lelang galeri (sesi, karya, lot, peserta, penawaran, penjualan, pengambilan karya), daftar pegawai galeri, rekening dan mutasi empat bank (Januari-Juli 2026), serta daftar perusahaan.');
