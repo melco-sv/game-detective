@@ -62,6 +62,14 @@ describe("detectConcepts", () => {
     expect(detectConcepts("SELECT overtime FROM t").has("window")).toBe(false);
   });
 
+  it("mendeteksi fungsi dan operator JSON", () => {
+    expect(detectConcepts("SELECT json_extract(payload, '$.aksi') FROM log").has("json")).toBe(true);
+    expect(detectConcepts("SELECT j.value FROM kunci AS k, json_each(k.izin) AS j").has("json")).toBe(true);
+    expect(detectConcepts("SELECT payload ->> '$.aksi' FROM log").has("json")).toBe(true);
+    // Teks di dalam string dan nama kolom yang kebetulan memuat "json" tidak dihitung.
+    expect(detectConcepts("SELECT payload_json FROM log WHERE x = 'json_extract('").has("json")).toBe(false);
+  });
+
   it("mendeteksi set-ops (UNION/EXCEPT/INTERSECT)", () => {
     expect(detectConcepts("SELECT a FROM t UNION SELECT a FROM u").has("set-ops")).toBe(true);
     expect(detectConcepts("SELECT a FROM t EXCEPT SELECT a FROM u").has("set-ops")).toBe(true);

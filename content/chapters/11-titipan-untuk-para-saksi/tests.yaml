@@ -1,0 +1,109 @@
+# Uji konten Bab 11 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Nilai di bawah berasal dari scripts/seed/ch11.ts (deterministik):
+#   perkara 88 = id 46, perkara 131 = id 52, 089651207733 = nomor akun TP-40712,
+#   081323904418 = ponsel Wisnu Adinegoro, BTS-101 = BTS Cendana.
+steps:
+  saksi-perkara:
+    pass:
+      - "SELECT p.nama, p.nomor_hp, s.jenis FROM saksi_perkara AS s JOIN perkara AS k ON k.id = s.perkara_id JOIN penduduk AS p ON p.nik = s.nik WHERE k.nomor = '88/Pid.Sus/2026/PN Wrl'"
+      - "SELECT nama, nomor_hp FROM penduduk WHERE nik IN (SELECT nik FROM saksi_perkara WHERE perkara_id = (SELECT id FROM perkara WHERE nik_terdakwa = (SELECT nik FROM penduduk WHERE nama = 'Anjani Rukmasari')))"
+    fail:
+      - "SELECT p.nama FROM saksi_perkara s JOIN penduduk p ON p.nik = s.nik"
+      - "SELECT p.nama FROM saksi_perkara s JOIN penduduk p ON p.nik = s.nik WHERE s.perkara_id = 46 AND s.jenis = 'saksi fakta'"
+
+  titipan-saksi:
+    pass:
+      - "SELECT t.id, p.nama, t.loker_id, t.waktu_titip, t.waktu_ambil, t.akun_pengirim, a.jenis FROM saksi_perkara AS s JOIN perkara AS k ON k.id = s.perkara_id JOIN penduduk AS p ON p.nik = s.nik JOIN titipan AS t ON t.hp_penerima = p.nomor_hp JOIN akun_titipin AS a ON a.id = t.akun_pengirim WHERE k.nomor = '88/Pid.Sus/2026/PN Wrl' AND t.waktu_titip >= '2026-09-01'"
+      - "SELECT t.* FROM titipan t WHERE t.hp_penerima IN (SELECT p.nomor_hp FROM penduduk p JOIN saksi_perkara s ON s.nik = p.nik WHERE s.perkara_id = 46) AND date(t.waktu_titip) BETWEEN '2026-09-01' AND '2026-09-13' ORDER BY t.waktu_titip"
+    fail:
+      # Hanya titipan dari akun pribadi: dua paket kurir hilang.
+      - "SELECT t.id FROM titipan t JOIN akun_titipin a ON a.id = t.akun_pengirim WHERE a.jenis = 'pribadi' AND t.hp_penerima IN (SELECT p.nomor_hp FROM penduduk p JOIN saksi_perkara s ON s.nik = p.nik WHERE s.perkara_id = 46) AND t.waktu_titip >= '2026-09-01'"
+    expectMistake:
+      - { sql: "SELECT t.id, p.nama, t.loker_id, t.waktu_titip, t.waktu_ambil, t.akun_pengirim, a.jenis FROM saksi_perkara AS s JOIN perkara AS k ON k.id = s.perkara_id JOIN penduduk AS p ON p.nik = s.nik JOIN titipan AS t ON t.hp_penerima = p.nomor_hp JOIN akun_titipin AS a ON a.id = t.akun_pengirim WHERE k.nomor = '88/Pid.Sus/2026/PN Wrl'", mistake: 0 }
+
+  jejak-pengirim:
+    pass:
+      - "SELECT t.id, t.waktu_titip, l.nama_lokasi, t.hp_penerima, p.nama, p.pekerjaan, CASE WHEN t.waktu_ambil IS NULL THEN 'belum diambil' ELSE 'sudah diambil' END AS status FROM titipan AS t JOIN loker AS l ON l.id = t.loker_id LEFT JOIN penduduk AS p ON p.nomor_hp = t.hp_penerima WHERE t.akun_pengirim = 'TP-40712'"
+      - "SELECT t.id, p.nama, IIF(t.waktu_ambil IS NULL, 'belum diambil', 'sudah diambil') FROM titipan t LEFT JOIN penduduk p ON t.hp_penerima = p.nomor_hp WHERE t.akun_pengirim = 'TP-40712' ORDER BY t.id"
+    fail:
+      - "SELECT t.id FROM titipan t WHERE t.akun_pengirim = 'TP-40712' AND t.waktu_ambil IS NOT NULL"
+    expectMistake:
+      - { sql: "SELECT t.id, t.waktu_titip, l.nama_lokasi, t.hp_penerima, p.nama, p.pekerjaan FROM titipan AS t JOIN loker AS l ON l.id = t.loker_id JOIN penduduk AS p ON p.nomor_hp = t.hp_penerima WHERE t.akun_pengirim = 'TP-40712'", mistake: 0 }
+
+  unduhan-kilat:
+    pass:
+      - "SELECT nip, waktu, perkara_id, dalam_10_menit FROM (SELECT nip, waktu, perkara_id, COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu) RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit FROM akses_berkas) WHERE dalam_10_menit >= 20"
+      - "WITH x AS (SELECT nip, waktu, perkara_id, COUNT(*) OVER (PARTITION BY nip ORDER BY CAST(strftime('%s', waktu) AS INTEGER) RANGE BETWEEN 599 PRECEDING AND CURRENT ROW) AS n FROM akses_berkas) SELECT DISTINCT nip FROM x WHERE n >= 20"
+    fail:
+      # Hasil sama dengan GROUP BY per jam, tanpa window: diblokir queryUses.
+      - "SELECT nip FROM akses_berkas GROUP BY nip, strftime('%Y-%m-%d %H', waktu) HAVING COUNT(*) >= 20"
+      # ROWS menghitung 20 baris terakhir, bukan 10 menit terakhir: semua pegawai lolos.
+      - "SELECT DISTINCT nip FROM (SELECT nip, COUNT(*) OVER (PARTITION BY nip ORDER BY waktu ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS n FROM akses_berkas) WHERE n >= 20"
+    expectMistake:
+      - { sql: "SELECT nip, waktu, perkara_id, dalam_10_menit FROM (SELECT nip, waktu, perkara_id, COUNT(*) OVER (ORDER BY unixepoch(waktu) RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit FROM akses_berkas) WHERE dalam_10_menit >= 20", mistake: 0 }
+
+  di-luar-tim:
+    pass:
+      - "WITH hitung AS (SELECT nip, perkara_id, waktu, COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu) RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit FROM akses_berkas) SELECT DISTINCT h.nip, p.nama, g.jabatan, h.perkara_id FROM hitung AS h JOIN pegawai_pengadilan AS g ON g.nip = h.nip JOIN penduduk AS p ON p.nik = g.nik WHERE h.dalam_10_menit >= 20 AND NOT EXISTS (SELECT 1 FROM tim_perkara AS t WHERE t.perkara_id = h.perkara_id AND t.nip = h.nip)"
+      - "WITH h AS (SELECT nip, perkara_id, COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu) RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS n FROM akses_berkas) SELECT DISTINCT p.nama FROM h JOIN pegawai_pengadilan g ON g.nip = h.nip JOIN penduduk p ON p.nik = g.nik LEFT JOIN tim_perkara t ON t.perkara_id = h.perkara_id AND t.nip = h.nip WHERE h.n >= 20 AND t.nip IS NULL"
+    fail:
+      - "SELECT p.nama FROM pegawai_pengadilan g JOIN penduduk p ON p.nik = g.nik WHERE g.jabatan = 'Staf Kepaniteraan Pidana'"
+    expectMistake:
+      - { sql: "WITH hitung AS (SELECT nip, perkara_id, waktu, COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu) RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit FROM akses_berkas) SELECT DISTINCT h.nip, p.nama, g.jabatan, h.perkara_id FROM hitung AS h JOIN pegawai_pengadilan AS g ON g.nip = h.nip JOIN penduduk AS p ON p.nik = g.nik WHERE h.dalam_10_menit >= 20", mistake: 0 }
+
+  nik-pinjaman:
+    pass:
+      - "SELECT k.nomor_hp, k.nik, p.nama, p.tanggal_lahir, p.kelurahan, (SELECT COUNT(*) FROM kartu_sim AS k2 WHERE k2.nik = k.nik) AS jumlah_sim FROM akun_titipin AS a JOIN kartu_sim AS k ON k.nomor_hp = a.nomor_hp JOIN penduduk AS p ON p.nik = k.nik WHERE a.id = 'TP-40712'"
+      - "SELECT p.nama, COUNT(*) AS jumlah_sim FROM kartu_sim k JOIN penduduk p ON p.nik = k.nik WHERE k.nik = (SELECT nik FROM kartu_sim WHERE nomor_hp = (SELECT nomor_hp FROM akun_titipin WHERE id = 'TP-40712')) GROUP BY p.nama"
+    fail:
+      # Nama benar, jumlah SIM tidak dihitung.
+      - "SELECT p.nama FROM akun_titipin a JOIN kartu_sim k ON k.nomor_hp = a.nomor_hp JOIN penduduk p ON p.nik = k.nik WHERE a.id = 'TP-40712'"
+
+  titik-nyala:
+    pass:
+      - "WITH s AS (SELECT waktu, bts_id, LAG(waktu) OVER (ORDER BY waktu) AS sebelumnya FROM sinyal WHERE nomor_hp = '089651207733') SELECT s.waktu, s.bts_id, b.nama FROM s JOIN bts AS b ON b.id = s.bts_id WHERE s.sebelumnya IS NULL OR unixepoch(s.waktu) - unixepoch(s.sebelumnya) > 7200"
+      - "SELECT waktu, bts_id FROM (SELECT waktu, bts_id, julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY waktu)) AS jeda FROM sinyal WHERE nomor_hp = '089651207733') WHERE jeda IS NULL OR jeda > 2.0 / 24"
+    fail:
+      # Hasil sama tanpa window (subquery MAX): diblokir queryUses.
+      - "SELECT s.waktu FROM sinyal s WHERE s.nomor_hp = '089651207733' AND NOT EXISTS (SELECT 1 FROM sinyal x WHERE x.nomor_hp = s.nomor_hp AND x.waktu < s.waktu AND x.waktu >= datetime(s.waktu, '-2 hours'))"
+      - "SELECT waktu FROM sinyal WHERE nomor_hp = '089651207733'"
+    expectMistake:
+      - { sql: "WITH s AS (SELECT waktu, bts_id, LAG(waktu) OVER (ORDER BY waktu) AS sebelumnya FROM sinyal WHERE nomor_hp = '089651207733') SELECT s.waktu, s.bts_id, b.nama FROM s JOIN bts AS b ON b.id = s.bts_id WHERE unixepoch(s.waktu) - unixepoch(s.sebelumnya) > 7200", mistake: 0 }
+
+  ponsel-pendamping:
+    pass:
+      - "WITH b AS (SELECT id, waktu, bts_id FROM sinyal WHERE nomor_hp = '089651207733') SELECT o.nomor_hp, COUNT(DISTINCT b.id) AS bersama FROM b JOIN sinyal AS o ON o.bts_id = b.bts_id AND o.waktu BETWEEN datetime(b.waktu, '-10 minutes') AND datetime(b.waktu, '+10 minutes') WHERE o.nomor_hp <> '089651207733' GROUP BY o.nomor_hp HAVING COUNT(DISTINCT b.id) >= 0.9 * (SELECT COUNT(*) FROM b)"
+      - "SELECT o.nomor_hp FROM sinyal b JOIN sinyal o ON o.bts_id = b.bts_id AND o.nomor_hp != b.nomor_hp AND ABS(unixepoch(o.waktu) - unixepoch(b.waktu)) <= 600 WHERE b.nomor_hp = '089651207733' GROUP BY o.nomor_hp ORDER BY COUNT(DISTINCT b.id) DESC LIMIT 1"
+    fail:
+      - "SELECT nomor_hp FROM sinyal WHERE bts_id = 'BTS-101' AND nomor_hp <> '089651207733' GROUP BY nomor_hp ORDER BY COUNT(*) DESC LIMIT 3"
+    expectMistake:
+      - { sql: "WITH b AS (SELECT id, waktu, bts_id FROM sinyal WHERE nomor_hp = '089651207733') SELECT o.nomor_hp, COUNT(DISTINCT b.id) AS bersama FROM b JOIN sinyal AS o ON o.bts_id = b.bts_id AND o.waktu BETWEEN datetime(b.waktu, '-10 minutes') AND datetime(b.waktu, '+10 minutes') WHERE o.nomor_hp <> '089651207733' GROUP BY o.nomor_hp", mistake: 0 }
+      - { sql: "WITH b AS (SELECT id, waktu, bts_id FROM sinyal WHERE nomor_hp = '089651207733') SELECT o.nomor_hp, COUNT(DISTINCT b.id) AS bersama FROM b JOIN sinyal AS o ON o.bts_id = b.bts_id AND o.waktu BETWEEN datetime(b.waktu, '-10 minutes') AND datetime(b.waktu, '+10 minutes') GROUP BY o.nomor_hp HAVING COUNT(DISTINCT b.id) >= 0.9 * (SELECT COUNT(*) FROM b)", mistake: 1 }
+
+  pemilik-ponsel:
+    pass:
+      - "SELECT p.nama, p.pekerjaan, p.alamat, p.kelurahan, g.jabatan, g.selesai_tugas, g.keterangan FROM kartu_sim AS k JOIN penduduk AS p ON p.nik = k.nik LEFT JOIN pegawai_pengadilan AS g ON g.nik = p.nik WHERE k.nomor_hp = '081323904418'"
+      - "SELECT nama FROM penduduk WHERE nomor_hp = '081323904418'"
+    fail:
+      - "SELECT p.nama FROM penduduk p WHERE p.kelurahan = 'Cendana' AND p.pekerjaan = 'Konsultan hukum' OR p.nama LIKE 'Ratna%'"
+
+  di-depan-loker:
+    pass:
+      - "SELECT t.id, t.waktu_titip, l.nama_lokasi, l.bts_id, (SELECT COUNT(*) FROM sinyal AS s WHERE s.nomor_hp = '081323904418' AND s.bts_id = l.bts_id AND s.waktu BETWEEN datetime(t.waktu_titip, '-15 minutes') AND datetime(t.waktu_titip, '+15 minutes')) AS ping_wisnu FROM titipan AS t JOIN loker AS l ON l.id = t.loker_id WHERE t.akun_pengirim = 'TP-40712'"
+      - "SELECT t.id, COUNT(s.id) AS ping_wisnu FROM titipan t JOIN loker l ON l.id = t.loker_id LEFT JOIN sinyal s ON s.nomor_hp = '081323904418' AND s.bts_id = l.bts_id AND ABS(unixepoch(s.waktu) - unixepoch(t.waktu_titip)) <= 900 WHERE t.akun_pengirim = 'TP-40712' GROUP BY t.id"
+    fail:
+      - "SELECT t.id FROM titipan t WHERE t.akun_pengirim = 'TP-40712'"
+    expectMistake:
+      - { sql: "SELECT t.id, t.waktu_titip, l.nama_lokasi, l.bts_id, (SELECT COUNT(*) FROM sinyal AS s WHERE s.nomor_hp = '081323904418' AND s.waktu BETWEEN datetime(t.waktu_titip, '-15 minutes') AND datetime(t.waktu_titip, '+15 minutes')) AS ping_wisnu FROM titipan AS t JOIN loker AS l ON l.id = t.loker_id WHERE t.akun_pengirim = 'TP-40712'", mistake: 0 }
+
+report:
+  pass:
+    - "Wisnu Adinegoro"
+    - "  wisnu ADINEGORO "
+  fail:
+    - "Kurniasih Ambarwati"
+    - "Sumiyati"
+    - "Ratna Kusumawardani"
+    - "Bambang Sulistyo"
+    - "Theodorus Kore"
+    - "Yudistira Anggara"

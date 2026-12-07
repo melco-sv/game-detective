@@ -1,0 +1,106 @@
+# Uji konten Bab 10 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Nilai di bawah berasal dari scripts/seed/ch10.ts (deterministik):
+#   DV-6D2DAF = ponsel Yudistira (Kirana K5 Pro), P-0278 = akun unit 14-02, KA-0108 = kartu Yudistira.
+steps:
+  laporan-pencurian:
+    pass:
+      - "SELECT id, unit, periode_mulai, periode_selesai FROM laporan_kejadian WHERE jenis = 'Pencurian'"
+      - "SELECT * FROM laporan_kejadian WHERE barang IS NOT NULL AND periode_mulai IS NOT NULL"
+    fail:
+      - "SELECT id, unit FROM laporan_kejadian"
+      - "SELECT id FROM laporan_kejadian WHERE barang IS NOT NULL"
+
+  cara-pintu-terbuka:
+    pass:
+      - "SELECT l.waktu, l.unit, l.payload ->> '$.metode' AS metode FROM log_kunci AS l JOIN laporan_kejadian AS r ON r.unit = l.unit WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai AND l.payload ->> '$.aksi' = 'buka'"
+      - "SELECT json_extract(l.payload, '$.metode'), l.waktu FROM laporan_kejadian r JOIN log_kunci l ON l.unit = r.unit AND l.waktu > r.periode_mulai AND l.waktu < r.periode_selesai WHERE r.jenis = 'Pencurian' AND json_extract(l.payload, '$.aksi') = 'buka' ORDER BY l.waktu"
+    fail:
+      # Hasil sama, tanpa fungsi JSON: diblokir queryUses.
+      - "SELECT l.waktu, l.unit FROM log_kunci AS l JOIN laporan_kejadian AS r ON r.unit = l.unit WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai AND l.payload LIKE '%\"aksi\":\"buka\"%'"
+      - "SELECT l.waktu FROM log_kunci AS l JOIN laporan_kejadian AS r ON r.unit = l.unit WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai AND l.payload ->> '$.metode' = 'kunci_tamu'"
+    expectMistake:
+      - { sql: "SELECT l.waktu, l.unit, l.payload ->> '$.metode' AS metode FROM log_kunci AS l JOIN laporan_kejadian AS r ON r.unit = l.unit WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai", mistake: 0 }
+
+  pembuat-kunci:
+    pass:
+      - "SELECT k.kode, k.unit, k.dibuat_oleh, k.dibuat_pada, p.nama FROM log_kunci AS l JOIN laporan_kejadian AS r ON r.unit = l.unit JOIN kunci_tamu AS k ON k.kode = l.payload ->> '$.kode' JOIN akun_aplikasi AS a ON a.id = k.dibuat_oleh JOIN penduduk AS p ON p.nik = a.nik WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai AND l.payload ->> '$.aksi' = 'buka'"
+      - "SELECT k.kode, p.nama FROM kunci_tamu k JOIN akun_aplikasi a ON a.id = k.dibuat_oleh JOIN penduduk p ON p.nik = a.nik WHERE k.kode IN (SELECT json_extract(l.payload, '$.kode') FROM log_kunci l JOIN laporan_kejadian r ON r.unit = l.unit WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai)"
+    fail:
+      # Kode benar, tapi nama pembuat tidak ditampilkan.
+      - "SELECT k.kode, k.dibuat_oleh FROM kunci_tamu k WHERE k.kode IN (SELECT l.payload ->> '$.kode' FROM log_kunci l JOIN laporan_kejadian r ON r.unit = l.unit WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai)"
+      - "SELECT k.kode, p.nama FROM kunci_tamu k JOIN akun_aplikasi a ON a.id = k.dibuat_oleh JOIN penduduk p ON p.nik = a.nik WHERE k.dibuat_oleh = 'ADM-01'"
+
+  izin-alarm:
+    pass:
+      - "SELECT k.kode, k.unit, k.dibuat_oleh, k.berlaku_mulai FROM kunci_tamu AS k, json_each(k.izin) AS j WHERE j.value = 'nonaktif_alarm'"
+      - "SELECT kode FROM kunci_tamu WHERE EXISTS (SELECT 1 FROM json_each(kunci_tamu.izin) WHERE value = 'nonaktif_alarm')"
+    fail:
+      # Hasil sama dengan LIKE, tanpa JSON: diblokir queryUses.
+      - "SELECT kode FROM kunci_tamu WHERE izin LIKE '%nonaktif_alarm%'"
+      # Semua kunci buatan ADM-01, termasuk kunci servis resmi siang hari.
+      - "SELECT kode FROM kunci_tamu WHERE dibuat_oleh = 'ADM-01' AND json_valid(izin)"
+    expectMistake:
+      - { sql: "SELECT k.kode, k.unit, k.dibuat_oleh, k.berlaku_mulai FROM kunci_tamu AS k WHERE k.izin LIKE '%alarm%'", mistake: 0 }
+
+  target-berikutnya:
+    pass:
+      - "SELECT k.kode, k.unit, k.berlaku_mulai, k.berlaku_sampai FROM kunci_tamu AS k, json_each(k.izin) AS j WHERE j.value = 'nonaktif_alarm' AND NOT EXISTS (SELECT 1 FROM log_kunci AS l WHERE l.payload ->> '$.kode' = k.kode)"
+      - "SELECT k.kode FROM kunci_tamu k JOIN json_each(k.izin) j LEFT JOIN log_kunci l ON json_extract(l.payload, '$.kode') = k.kode WHERE j.value = 'nonaktif_alarm' AND l.id IS NULL"
+      - "SELECT k.kode FROM kunci_tamu k, json_each(k.izin) j WHERE j.value = 'nonaktif_alarm' AND k.kode NOT IN (SELECT payload ->> '$.kode' FROM log_kunci WHERE payload ->> '$.kode' IS NOT NULL)"
+    fail:
+      - "SELECT k.kode FROM kunci_tamu AS k, json_each(k.izin) AS j WHERE j.value = 'nonaktif_alarm'"
+    expectMistake:
+      - { sql: "SELECT k.kode, k.unit, k.berlaku_mulai, k.berlaku_sampai FROM kunci_tamu AS k WHERE NOT EXISTS (SELECT 1 FROM log_kunci AS l WHERE l.payload ->> '$.kode' = k.kode)", mistake: 0 }
+
+  perangkat-malam:
+    pass:
+      - "SELECT perangkat_id, info ->> '$.model' AS model, SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 1 ELSE 0 END) AS siang, SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 0 ELSE 1 END) AS malam FROM sesi_login WHERE akun_id = 'ADM-01' GROUP BY perangkat_id HAVING siang = 0"
+      - "SELECT perangkat_id FROM sesi_login WHERE akun_id = 'ADM-01' GROUP BY perangkat_id HAVING SUM(time(waktu) BETWEEN '07:00:00' AND '18:59:59') = 0"
+    fail:
+      - "SELECT perangkat_id, COUNT(*) FROM sesi_login WHERE akun_id = 'ADM-01' GROUP BY perangkat_id"
+    expectMistake:
+      - { sql: "SELECT perangkat_id, info ->> '$.model' AS model, SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 1 ELSE 0 END) AS siang, SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 0 ELSE 1 END) AS malam FROM sesi_login WHERE akun_id = 'ADM-01' GROUP BY perangkat_id", mistake: 0 }
+      - { sql: "SELECT perangkat_id, info ->> '$.model' AS model, COUNT(*) AS malam FROM sesi_login WHERE akun_id = 'ADM-01' AND (CAST(strftime('%H', waktu) AS INTEGER) < 7 OR CAST(strftime('%H', waktu) AS INTEGER) > 18) GROUP BY perangkat_id", mistake: 1 }
+
+  jejak-perangkat:
+    pass:
+      - "SELECT s.akun_id, a.peran, a.unit, p.nama, COUNT(*) AS sesi FROM sesi_login AS s JOIN akun_aplikasi AS a ON a.id = s.akun_id JOIN penduduk AS p ON p.nik = a.nik WHERE s.perangkat_id = 'DV-6D2DAF' GROUP BY s.akun_id, a.peran, a.unit, p.nama"
+      - "SELECT DISTINCT akun_id FROM sesi_login WHERE perangkat_id = 'DV-6D2DAF'"
+    fail:
+      - "SELECT DISTINCT akun_id FROM sesi_login WHERE perangkat_id = 'DV-6D2DAF' AND akun_id <> 'ADM-01'"
+
+  kartu-lift:
+    pass:
+      - "WITH bobol AS (SELECT l.unit, l.waktu FROM log_kunci AS l JOIN laporan_kejadian AS r ON r.unit = l.unit WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai AND l.payload ->> '$.metode' = 'kunci_tamu') SELECT f.kartu_id, COUNT(DISTINCT b.unit) AS malam FROM bobol AS b JOIN unit_apartemen AS u ON u.kode = b.unit JOIN log_lift AS f ON f.lantai_tujuan = u.lantai AND f.waktu BETWEEN datetime(b.waktu, '-15 minutes') AND b.waktu GROUP BY f.kartu_id HAVING COUNT(DISTINCT b.unit) = 5"
+      - "SELECT f.kartu_id FROM log_kunci l JOIN unit_apartemen u ON u.kode = l.unit JOIN log_lift f ON f.lantai_tujuan = u.lantai AND julianday(l.waktu) - julianday(f.waktu) BETWEEN 0 AND 15.0 / 1440 WHERE l.payload ->> '$.kode' IN ('KT-58589', 'KT-86951', 'KT-71386', 'KT-46564', 'KT-66504') AND l.payload ->> '$.aksi' = 'buka' GROUP BY f.kartu_id HAVING COUNT(DISTINCT l.unit) = 5"
+    fail:
+      - "SELECT kartu_id FROM log_lift WHERE lantai_asal = 14 GROUP BY kartu_id ORDER BY COUNT(*) DESC LIMIT 1"
+    expectMistake:
+      - { sql: "WITH bobol AS (SELECT l.unit, l.waktu FROM log_kunci AS l JOIN laporan_kejadian AS r ON r.unit = l.unit WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai AND l.payload ->> '$.metode' = 'kunci_tamu') SELECT f.kartu_id, COUNT(DISTINCT b.unit) AS malam FROM bobol AS b JOIN unit_apartemen AS u ON u.kode = b.unit JOIN log_lift AS f ON f.lantai_tujuan = u.lantai AND f.waktu BETWEEN datetime(b.waktu, '-15 minutes') AND b.waktu GROUP BY f.kartu_id", mistake: 0 }
+
+  pemegang-kartu:
+    pass:
+      - "SELECT p.nama, p.pekerjaan, k.unit, h.status FROM kartu_akses AS k JOIN penduduk AS p ON p.nik = k.nik LEFT JOIN penghuni AS h ON h.nik = k.nik AND h.unit = k.unit WHERE k.id = 'KA-0108'"
+      - "SELECT nama FROM penduduk WHERE nik = (SELECT nik FROM kartu_akses WHERE id = 'KA-0108')"
+    fail:
+      - "SELECT p.nama FROM penghuni h JOIN penduduk p ON p.nik = h.nik WHERE h.unit = '14-02'"
+
+  barang-di-lapak:
+    pass:
+      - "SELECT j.value ->> '$.seri' AS seri, i.judul, i.harga, lp.nama_lapak, lp.nomor_hp, p.nama FROM laporan_kejadian AS r, json_each(r.barang) AS j JOIN iklan AS i ON i.spesifikasi ->> '$.seri' = j.value ->> '$.seri' JOIN lapak_daring AS lp ON lp.id = i.lapak_id LEFT JOIN penduduk AS p ON p.nomor_hp = lp.nomor_hp WHERE r.jenis = 'Pencurian'"
+      - "SELECT json_extract(i.spesifikasi, '$.seri') FROM iklan i WHERE json_extract(i.spesifikasi, '$.seri') IN (SELECT json_extract(j.value, '$.seri') FROM laporan_kejadian r, json_each(r.barang) j WHERE r.jenis = 'Pencurian')"
+    fail:
+      - "SELECT i.spesifikasi ->> '$.seri' FROM iklan i WHERE i.lapak_id = 'LP-0197'"
+    expectMistake:
+      - { sql: "SELECT j.value ->> '$.seri' AS seri, i.judul, i.harga, lp.nama_lapak, lp.nomor_hp FROM laporan_kejadian AS r, json_each(r.barang) AS j JOIN iklan AS i ON i.spesifikasi ->> '$.model' = j.value ->> '$.nama' JOIN lapak_daring AS lp ON lp.id = i.lapak_id WHERE r.jenis = 'Pencurian'", mistake: 0 }
+
+report:
+  pass:
+    - "Yudistira Anggara"
+    - "yudistira   ANGGARA"
+  fail:
+    - "Sutrisno Hadiwijaya"
+    - "Hartini Wulandari"
+    - "Darto Suwignyo"
+    - "Sri Rejeki Lestaluhu"
+    - "Yosef Matulessy"

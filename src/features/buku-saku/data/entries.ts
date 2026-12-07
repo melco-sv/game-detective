@@ -15,7 +15,8 @@ export type BukuSakuTopic =
   | "cte"
   | "window"
   | "tanggal-waktu"
-  | "teks";
+  | "teks"
+  | "json";
 
 export const BUKU_SAKU_TOPICS: { id: BukuSakuTopic; label: string }[] = [
   { id: "dasar", label: "Dasar" },
@@ -27,6 +28,7 @@ export const BUKU_SAKU_TOPICS: { id: BukuSakuTopic; label: string }[] = [
   { id: "window", label: "Window" },
   { id: "tanggal-waktu", label: "Tanggal & Waktu" },
   { id: "teks", label: "Teks" },
+  { id: "json", label: "JSON" },
 ];
 
 export interface DialectNote {
@@ -303,6 +305,31 @@ export const BUKU_SAKU_ENTRIES: BukuSakuEntry[] = [
     description: "Memberi nomor urut unik ke tiap baris dalam hasil, opsional per kelompok dengan PARTITION BY.",
     example: "SELECT nama, ROW_NUMBER() OVER (ORDER BY nama) FROM pegawai;",
   },
+  {
+    id: "lag-lead",
+    title: "LAG dan LEAD",
+    topic: "window",
+    concepts: ["window"],
+    description:
+      "LAG(kolom) mengambil nilai dari baris SEBELUMNYA dalam urutan window, LEAD(kolom) dari baris SESUDAHNYA. Baris pertama tidak punya pendahulu, jadi LAG-nya NULL.",
+    example:
+      "SELECT waktu, LAG(waktu) OVER (PARTITION BY nomor_hp ORDER BY waktu) AS sebelumnya FROM sinyal;",
+  },
+  {
+    id: "window-frame",
+    title: "Bingkai window (ROWS / RANGE BETWEEN)",
+    topic: "window",
+    concepts: ["window"],
+    description:
+      "Membatasi baris yang ikut dihitung untuk setiap baris. ROWS BETWEEN 2 PRECEDING AND CURRENT ROW = baris ini dan dua sebelumnya. RANGE BETWEEN 600 PRECEDING AND CURRENT ROW = semua baris yang nilai ORDER BY-nya paling jauh 600 di bawah baris ini (mis. 600 detik bila diurutkan dengan unixepoch).",
+    example:
+      "SELECT nip, waktu, COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu) RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit FROM akses_berkas;",
+    dialect: {
+      sqlite: "RANGE dengan angka butuh ORDER BY satu kolom numerik, mis. unixepoch(waktu)",
+      postgresql: "RANGE BETWEEN INTERVAL '10 minutes' PRECEDING AND CURRENT ROW (ORDER BY kolom timestamp)",
+      mysql: "RANGE BETWEEN INTERVAL 10 MINUTE PRECEDING AND CURRENT ROW (ORDER BY kolom datetime)",
+    },
+  },
 
   // ── Tanggal & Waktu ────────────────────────────────────────────────
   {
@@ -334,6 +361,20 @@ export const BUKU_SAKU_ENTRIES: BukuSakuEntry[] = [
     concepts: ["date-time"],
     description: "Mengubah tanggal jadi angka hari, berguna untuk menghitung selisih hari antar dua tanggal.",
     example: "SELECT julianday(tanggal_keluar) - julianday(tanggal_masuk) FROM buku_tamu;",
+  },
+  {
+    id: "unixepoch",
+    title: "unixepoch",
+    topic: "tanggal-waktu",
+    concepts: ["date-time"],
+    description:
+      "Mengubah tanggal-waktu jadi jumlah DETIK sejak 1970. Selisih dua waktu langsung dalam detik, dan cocok dipakai sebagai urutan window dengan RANGE.",
+    example: "SELECT unixepoch(waktu_ambil) - unixepoch(waktu_titip) AS detik FROM titipan;",
+    dialect: {
+      sqlite: "unixepoch(waktu), atau CAST(strftime('%s', waktu) AS INTEGER) di versi lama",
+      postgresql: "EXTRACT(EPOCH FROM waktu)",
+      mysql: "UNIX_TIMESTAMP(waktu)",
+    },
   },
 
   // ── Teks ───────────────────────────────────────────────────────────
@@ -373,5 +414,52 @@ export const BUKU_SAKU_ENTRIES: BukuSakuEntry[] = [
     concepts: ["string-fn"],
     description: "Mengambil sebagian teks mulai dari posisi tertentu.",
     example: "SELECT SUBSTR(nik, 1, 4) AS kode_wilayah FROM penduduk;",
+  },
+
+  // ── JSON ───────────────────────────────────────────────────────────
+  {
+    id: "json-extract",
+    title: "json_extract",
+    topic: "json",
+    concepts: ["json"],
+    description:
+      "Mengambil satu nilai dari teks JSON memakai path: '$.kunci' untuk isi objek, '$[0]' untuk elemen pertama array, '$.a.b' untuk objek bersarang.",
+    example: "SELECT json_extract(payload, '$.metode') AS metode FROM log_kunci;",
+    dialect: {
+      sqlite: "json_extract(kolom, '$.kunci') atau kolom ->> '$.kunci'",
+      postgresql: "kolom ->> 'kunci' (kolom bertipe json/jsonb)",
+      mysql: "JSON_UNQUOTE(JSON_EXTRACT(kolom, '$.kunci')) atau kolom ->> '$.kunci'",
+    },
+  },
+  {
+    id: "json-arrow",
+    title: "Operator -> dan ->>",
+    topic: "json",
+    concepts: ["json"],
+    description:
+      "Singkatan json_extract. ->> menghasilkan nilai SQL biasa (teks/angka) yang siap dibandingkan; -> menghasilkan potongan JSON.",
+    example: "SELECT payload ->> '$.aksi' FROM log_kunci WHERE payload ->> '$.baterai' < 20;",
+  },
+  {
+    id: "json-each",
+    title: "json_each",
+    topic: "json",
+    concepts: ["json"],
+    description:
+      "Membongkar array (atau objek) JSON menjadi baris-baris. Dipakai seperti tabel di FROM; isi tiap elemen ada di kolom value.",
+    example: "SELECT k.kode, j.value AS izin FROM kunci_tamu AS k, json_each(k.izin) AS j;",
+    dialect: {
+      sqlite: "FROM t, json_each(t.kolom) AS j",
+      postgresql: "FROM t, jsonb_array_elements_text(t.kolom) AS j(value)",
+      mysql: "FROM t, JSON_TABLE(t.kolom, '$[*]' COLUMNS (value TEXT PATH '$')) AS j",
+    },
+  },
+  {
+    id: "json-array-length",
+    title: "json_array_length",
+    topic: "json",
+    concepts: ["json"],
+    description: "Menghitung jumlah elemen sebuah array JSON.",
+    example: "SELECT kode, json_array_length(izin) AS jumlah_izin FROM kunci_tamu;",
   },
 ];

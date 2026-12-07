@@ -1,0 +1,839 @@
+formatVersion: 1
+id: ch11-titipan-untuk-para-saksi
+slug: titipan-untuk-para-saksi
+order: 11
+version: 1.0.0
+locale: id-ID
+title: "Titipan untuk Para Saksi"
+tagline: "Ia tidak pernah menemui siapa pun. Ia hanya meninggalkan titipan."
+synopsis: >
+  Seminggu sebelum sidang Anjani Rukmasari, saksi-saksinya menerima amplop berisi uang di loker paket,
+  dikirim dari akun tanpa wajah. Orang yang menyebut dirinya Juru Kunci tahu siapa saksinya, tahu nomor
+  HP mereka, dan tidak pernah memakai nomor yang bisa dilacak. Telusuri log loker, berkas elektronik
+  pengadilan, kartu SIM, dan jejak sinyal ponsel, lalu temukan siapa dia sebelum sidang dimulai.
+difficulty: mahir
+estimatedMinutes: 60
+concepts: [window, correlated-subquery, self-join, cte, exists, date-time]
+engine: sqlite
+violence: none
+# unlock: default (terbuka setelah Bab 10 selesai)
+setting: { city: Wiralaga, district: "Wiralaga Tengah", date: "2026-09-14", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; menulis petunjuk di panel Bantuan" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch11.ts (npm run content:seed:ch11). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_bts.sql
+    - seed/03_loker.sql
+    - seed/04_pegawai_pengadilan.sql
+    - seed/05_perkara.sql
+    - seed/06_saksi_perkara.sql
+    - seed/07_tim_perkara.sql
+    - seed/08_akses_berkas.sql
+    - seed/09_kartu_sim.sql
+    - seed/10_akun_titipin.sql
+    - seed/11_titipan.sql
+    - seed/12_sinyal.sql
+  tables:
+    - name: perkara
+      label: "Perkara Pidana"
+      icon: dokumen
+      description: "Perkara pidana yang terdaftar di Pengadilan Negeri Wiralaga, Juni-September 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "ID perkara" }
+        - { name: nomor, type: TEXT, description: "Nomor perkara", example: "88/Pid.Sus/2026/PN Wrl" }
+        - { name: jenis_perkara, type: TEXT, description: "Jenis tindak pidana" }
+        - { name: nik_terdakwa, type: TEXT, key: FK, references: penduduk.nik, description: "NIK terdakwa" }
+        - { name: tanggal_daftar, type: TEXT, description: "Tanggal perkara didaftarkan (YYYY-MM-DD)" }
+        - { name: sidang_pertama, type: TEXT, description: "Tanggal sidang pertama (YYYY-MM-DD)" }
+    - name: saksi_perkara
+      label: "Saksi Perkara"
+      icon: orang
+      description: "Saksi yang tercantum di berkas setiap perkara."
+      columns:
+        - { name: perkara_id, type: INTEGER, key: FK, references: perkara.id, description: "Perkara" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK saksi" }
+        - { name: jenis, type: TEXT, description: "'saksi fakta', 'saksi korban', 'saksi ahli'" }
+    - name: pegawai_pengadilan
+      label: "Pegawai Pengadilan"
+      icon: orang
+      description: "Hakim dan pegawai PN Wiralaga, termasuk yang sudah berhenti."
+      columns:
+        - { name: nip, type: TEXT, key: PK, description: "Nomor Induk Pegawai (18 digit, fiktif)" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pegawai" }
+        - { name: jabatan, type: TEXT, description: "Jabatan", example: "Panitera Pengganti" }
+        - { name: mulai_tugas, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: selesai_tugas, type: TEXT, description: "YYYY-MM-DD. NULL bila masih bertugas." }
+        - { name: keterangan, type: TEXT, description: "Alasan berhenti. NULL bila masih bertugas." }
+    - name: tim_perkara
+      label: "Tim Perkara"
+      icon: orang
+      description: "Majelis hakim, panitera pengganti, dan juru sita yang ditunjuk untuk setiap perkara."
+      columns:
+        - { name: perkara_id, type: INTEGER, key: FK, references: perkara.id, description: "Perkara" }
+        - { name: nip, type: TEXT, key: FK, references: pegawai_pengadilan.nip, description: "Pegawai yang ditunjuk" }
+        - { name: peran, type: TEXT, description: "'Hakim Ketua', 'Hakim Anggota', 'Panitera Pengganti', 'Juru Sita'" }
+    - name: akses_berkas
+      label: "Log Berkas Elektronik"
+      icon: dokumen
+      description: "Setiap kali pegawai membuka atau mengunduh dokumen perkara di sistem berkas elektronik pengadilan."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor akses" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: nip, type: TEXT, key: FK, references: pegawai_pengadilan.nip, description: "Pegawai yang membuka" }
+        - { name: perkara_id, type: INTEGER, key: FK, references: perkara.id, description: "Perkara" }
+        - { name: dokumen, type: TEXT, description: "Nama dokumen", example: "Daftar Saksi" }
+    - name: titipan
+      label: "Titipan Loker"
+      icon: dokumen
+      description: "Barang yang dititipkan di loker paket Titipin. Kode ambil dikirim lewat SMS ke nomor penerima."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor titipan" }
+        - { name: loker_id, type: TEXT, key: FK, references: loker.id, description: "Loker" }
+        - { name: kompartemen, type: INTEGER, description: "Nomor laci" }
+        - { name: ukuran, type: TEXT, description: "'S', 'M', 'L'" }
+        - { name: akun_pengirim, type: TEXT, key: FK, references: akun_titipin.id, description: "Akun yang menitip" }
+        - { name: hp_penerima, type: TEXT, description: "Nomor HP penerima kode ambil" }
+        - { name: waktu_titip, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: waktu_ambil, type: TEXT, description: "YYYY-MM-DD HH:MM:SS. NULL bila belum diambil." }
+    - name: akun_titipin
+      label: "Akun Titipin"
+      icon: telepon
+      description: "Akun aplikasi loker Titipin: akun pribadi dan akun kurir ekspedisi."
+      columns:
+        - { name: id, type: TEXT, key: PK, description: "ID akun", example: "TP-12345" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP terdaftar" }
+        - { name: nama_tampilan, type: TEXT, description: "Nama yang ditampilkan (bebas diisi)" }
+        - { name: jenis, type: TEXT, description: "'pribadi' atau 'kurir'" }
+        - { name: tanggal_daftar, type: TEXT, description: "YYYY-MM-DD" }
+    - name: loker
+      label: "Loker Paket"
+      icon: peta
+      description: "Lokasi loker paket Titipin di Wiralaga, beserta BTS terdekatnya."
+      columns:
+        - { name: id, type: TEXT, key: PK, description: "ID loker", example: "LK-01" }
+        - { name: nama_lokasi, type: TEXT, description: "Lokasi" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan" }
+        - { name: bts_id, type: TEXT, key: FK, references: bts.id, description: "BTS terdekat" }
+    - name: kartu_sim
+      label: "Registrasi Kartu SIM"
+      icon: telepon
+      description: "Data registrasi kartu SIM dari operator: NIK yang dipakai saat mendaftarkan setiap nomor."
+      columns:
+        - { name: nomor_hp, type: TEXT, key: PK, description: "Nomor HP" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK yang dipakai registrasi" }
+        - { name: operator, type: TEXT, description: "Operator seluler" }
+        - { name: jenis, type: TEXT, description: "'prabayar' atau 'pascabayar'" }
+        - { name: tanggal_registrasi, type: TEXT, description: "YYYY-MM-DD" }
+    - name: sinyal
+      label: "Sinyal Ponsel"
+      icon: telepon
+      description: "Catatan operator setiap kali ponsel tersambung ke BTS (telepon, SMS, data), 1 Agustus-13 September 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor catatan" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: bts_id, type: TEXT, key: FK, references: bts.id, description: "BTS yang melayani" }
+    - name: bts
+      label: "Menara BTS"
+      icon: peta
+      description: "Menara pemancar seluler di Wiralaga, satu per kelurahan."
+      columns:
+        - { name: id, type: TEXT, key: PK, description: "ID BTS", example: "BTS-101" }
+        - { name: nama, type: TEXT, description: "Nama BTS" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan yang dilayani" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat sesuai KTP" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+        - { name: no_kk, type: TEXT, description: "Nomor Kartu Keluarga" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP utama. NULL bila tidak punya." }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · JOIN ─────────────
+  - id: saksi-perkara
+    title: "Siapa saja saksinya"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Tampilkan nama, nomor_hp, dan jenis kesaksian semua saksi perkara nomor '88/Pid.Sus/2026/PN Wrl'.
+    concepts: [join, where]
+    relatedTables: [perkara, saksi_perkara, penduduk]
+    starterSql: "SELECT * FROM perkara WHERE nomor = '88/Pid.Sus/2026/PN Wrl';"
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        SELECT p.nama, p.nomor_hp, s.jenis
+        FROM saksi_perkara AS s
+        JOIN perkara AS k ON k.id = s.perkara_id
+        JOIN penduduk AS p ON p.nik = s.nik
+        WHERE k.nomor = '88/Pid.Sus/2026/PN Wrl';
+    feedback:
+      rowCount: relative
+    hints:
+      - level: 1
+        kind: direction
+        body: "Mulai dari perkara Anjani, lalu cari siapa saja saksinya dan nomor HP mereka."
+      - level: 2
+        kind: tables
+        body: "`saksi_perkara.perkara_id` → `perkara.id`, dan `saksi_perkara.nik` → `penduduk.nik`. Saring dengan `k.nomor = '88/Pid.Sus/2026/PN Wrl'`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama, p.nomor_hp, s.jenis
+          FROM saksi_perkara AS s
+          JOIN perkara AS k ON k.id = ____
+          JOIN penduduk AS p ON p.nik = ____
+          WHERE k.nomor = '88/Pid.Sus/2026/PN Wrl';
+      - level: 4
+        kind: solution
+        body: "Dua JOIN dan satu saringan."
+        insertSql: |
+          SELECT p.nama, p.nomor_hp, s.jenis
+          FROM saksi_perkara AS s
+          JOIN perkara AS k ON k.id = s.perkara_id
+          JOIN penduduk AS p ON p.nik = s.nik
+          WHERE k.nomor = '88/Pid.Sus/2026/PN Wrl';
+    onComplete: "Delapan saksi: tujuh saksi fakta dan satu saksi ahli. Magdalena Tumbelaka ada di sana, bersama Fransiskus Lamury dan Hesti Purwaningsih yang dulu bekerja untuk Galeri Sekar Arum. Simpan nomor HP mereka."
+    suggestNote: { title: "Perkara 88 (Anjani): 8 saksi, termasuk Magdalena, Fransiskus Lamury, Hesti Purwaningsih", tags: [konteks] }
+
+  # ───────────── 2 · JOIN lewat nomor HP + tanggal ─────────────
+  - id: titipan-saksi
+    title: "Amplop menjelang sidang"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Cari titipan loker yang dikirim ke nomor HP kedelapan saksi itu sejak 1 September 2026. Tampilkan
+      id titipan, nama saksi, loker_id, waktu_titip, waktu_ambil, akun_pengirim, dan jenis akun pengirim.
+    concepts: [join, date-time]
+    relatedTables: [saksi_perkara, perkara, penduduk, titipan, akun_titipin]
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |
+        SELECT t.id, p.nama, t.loker_id, t.waktu_titip, t.waktu_ambil, t.akun_pengirim, a.jenis
+        FROM saksi_perkara AS s
+        JOIN perkara AS k ON k.id = s.perkara_id
+        JOIN penduduk AS p ON p.nik = s.nik
+        JOIN titipan AS t ON t.hp_penerima = p.nomor_hp
+        JOIN akun_titipin AS a ON a.id = t.akun_pengirim
+        WHERE k.nomor = '88/Pid.Sus/2026/PN Wrl'
+          AND t.waktu_titip >= '2026-09-01';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT t.id, p.nama, t.loker_id, t.waktu_titip, t.waktu_ambil, t.akun_pengirim, a.jenis FROM saksi_perkara AS s JOIN perkara AS k ON k.id = s.perkara_id JOIN penduduk AS p ON p.nik = s.nik JOIN titipan AS t ON t.hp_penerima = p.nomor_hp JOIN akun_titipin AS a ON a.id = t.akun_pengirim WHERE k.nomor = '88/Pid.Sus/2026/PN Wrl'"
+          message: "Itu semua paket para saksi sejak Juli, kebanyakan belanja daring biasa. Yang dicari titipan menjelang sidang: tambahkan `t.waktu_titip >= '2026-09-01'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kode ambil titipan dikirim lewat SMS ke nomor penerima. Cocokkan nomor HP para saksi dengan `hp_penerima`."
+      - level: 2
+        kind: tables
+        body: "Pakai lagi JOIN langkah 1, lalu `JOIN titipan AS t ON t.hp_penerima = p.nomor_hp` dan `JOIN akun_titipin AS a ON a.id = t.akun_pengirim`. Waktu berbentuk teks 'YYYY-MM-DD HH:MM:SS', jadi `t.waktu_titip >= '2026-09-01'` bisa langsung dibandingkan."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT t.id, p.nama, t.loker_id, t.waktu_titip, t.waktu_ambil, t.akun_pengirim, a.jenis
+          FROM saksi_perkara AS s
+          JOIN perkara AS k ON k.id = s.perkara_id
+          JOIN penduduk AS p ON p.nik = s.nik
+          JOIN titipan AS t ON t.hp_penerima = ____
+          JOIN akun_titipin AS a ON a.id = ____
+          WHERE k.nomor = '88/Pid.Sus/2026/PN Wrl'
+            AND t.waktu_titip >= ____;
+      - level: 4
+        kind: solution
+        body: "Nomor HP menjadi jembatan antara data penduduk dan data loker."
+        insertSql: |
+          SELECT t.id, p.nama, t.loker_id, t.waktu_titip, t.waktu_ambil, t.akun_pengirim, a.jenis
+          FROM saksi_perkara AS s
+          JOIN perkara AS k ON k.id = s.perkara_id
+          JOIN penduduk AS p ON p.nik = s.nik
+          JOIN titipan AS t ON t.hp_penerima = p.nomor_hp
+          JOIN akun_titipin AS a ON a.id = t.akun_pengirim
+          WHERE k.nomor = '88/Pid.Sus/2026/PN Wrl'
+            AND t.waktu_titip >= '2026-09-01'
+          ORDER BY t.waktu_titip;
+    onComplete: "Lima titipan. Dua dari akun kurir biasa. Tiga lainnya dari satu akun pribadi, TP-40712, untuk tiga saksi dalam tiga hari: Magdalena (7 September), Fransiskus Lamury (8 September), dan Hesti Purwaningsih (9 September). Titipan untuk Hesti belum diambil."
+    suggestNote: { title: "Akun TP-40712 menitip untuk 3 saksi, 7-9 Sep (Magdalena, Fransiskus, Hesti; Hesti belum ambil)", tags: [bukti] }
+
+  # ───────────── 3 · LEFT JOIN + CASE ─────────────
+  - id: jejak-pengirim
+    title: "Semua titipan dari TP-40712"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Tampilkan SEMUA titipan dari akun 'TP-40712': id, waktu_titip, nama_lokasi loker, hp_penerima,
+      nama dan pekerjaan penerima (dari penduduk, lewat nomor HP), dan kolom status berisi 'belum diambil'
+      bila waktu_ambil kosong atau 'sudah diambil' bila terisi. Jangan sampai ada titipan yang hilang.
+    concepts: [left-join, case, "null"]
+    relatedTables: [titipan, loker, penduduk]
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |
+        SELECT t.id, t.waktu_titip, l.nama_lokasi, t.hp_penerima, p.nama, p.pekerjaan,
+               CASE WHEN t.waktu_ambil IS NULL THEN 'belum diambil' ELSE 'sudah diambil' END AS status
+        FROM titipan AS t
+        JOIN loker AS l ON l.id = t.loker_id
+        LEFT JOIN penduduk AS p ON p.nomor_hp = t.hp_penerima
+        WHERE t.akun_pengirim = 'TP-40712';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT t.id, t.waktu_titip, l.nama_lokasi, t.hp_penerima, p.nama, p.pekerjaan FROM titipan AS t JOIN loker AS l ON l.id = t.loker_id JOIN penduduk AS p ON p.nomor_hp = t.hp_penerima WHERE t.akun_pengirim = 'TP-40712'"
+          message: "Satu titipan hilang. Nomor penerima titipan pertama tidak ada di data penduduk, sehingga INNER JOIN membuang barisnya. Pakai `LEFT JOIN penduduk` supaya titipan itu tetap muncul dengan nama NULL."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Orang yang rapi biasanya punya kebiasaan. Apa saja yang pernah dikirim akun ini, dan untuk siapa?"
+      - level: 2
+        kind: tables
+        body: "Saring `titipan.akun_pengirim = 'TP-40712'`, sambungkan ke `loker`, lalu `LEFT JOIN penduduk AS p ON p.nomor_hp = t.hp_penerima`. Status: `CASE WHEN t.waktu_ambil IS NULL THEN 'belum diambil' ELSE 'sudah diambil' END`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT t.id, t.waktu_titip, l.nama_lokasi, t.hp_penerima, p.nama, p.pekerjaan,
+                 CASE WHEN t.waktu_ambil ____ THEN 'belum diambil' ELSE 'sudah diambil' END AS status
+          FROM titipan AS t
+          JOIN loker AS l ON l.id = t.loker_id
+          ____ JOIN penduduk AS p ON p.nomor_hp = t.hp_penerima
+          WHERE t.akun_pengirim = 'TP-40712';
+      - level: 4
+        kind: solution
+        body: "LEFT JOIN mempertahankan titipan yang penerimanya tidak dikenal."
+        insertSql: |
+          SELECT t.id, t.waktu_titip, l.nama_lokasi, t.hp_penerima, p.nama, p.pekerjaan,
+                 CASE WHEN t.waktu_ambil IS NULL THEN 'belum diambil' ELSE 'sudah diambil' END AS status
+          FROM titipan AS t
+          JOIN loker AS l ON l.id = t.loker_id
+          LEFT JOIN penduduk AS p ON p.nomor_hp = t.hp_penerima
+          WHERE t.akun_pengirim = 'TP-40712'
+          ORDER BY t.waktu_titip;
+    onComplete: "Enam titipan. Pertama, uji coba ke nomor tanpa pemilik di Stasiun Wiralaga, 1 Agustus. Lalu Yudistira Anggara di lobi Menara Bahari, 5 Agustus: uang muka yang ia akui saat ditangkap. Lalu Kurniasih Ambarwati, pegawai negeri, di Plaza Balai Kota, di seberang gedung pengadilan, pukul 06.55 tanggal 1 September. Setelah itu baru tiga saksi."
+    suggestNote: { title: "TP-40712: uji coba 1 Agu, Yudistira 5 Agu, Kurniasih Ambarwati 1 Sep (Plaza Balai Kota), 3 saksi", tags: [bukti] }
+
+  # ───────────── 4 · window frame (RANGE BETWEEN) ─────────────
+  - id: unduhan-kilat
+    title: "Dua puluh dokumen dalam sekejap"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Di akses_berkas, hitung untuk setiap baris berapa dokumen yang dibuka NIP yang sama dalam 10 menit
+      terakhir (dari 600 detik sebelumnya sampai baris itu sendiri). Tampilkan nip, waktu, perkara_id, dan
+      jumlah itu, hanya untuk baris yang jumlahnya minimal 20.
+    concepts: [window, subquery, date-time]
+    relatedTables: [akses_berkas]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nip
+          compare: set
+          solution: |
+            SELECT nip, waktu, perkara_id, dalam_10_menit
+            FROM (
+              SELECT nip, waktu, perkara_id,
+                     COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu)
+                                    RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit
+              FROM akses_berkas
+            )
+            WHERE dalam_10_menit >= 20;
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Hasilnya benar, tapi langkah ini melatih bingkai window: `COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu) RANGE BETWEEN 600 PRECEDING AND CURRENT ROW)`."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT nip, waktu, perkara_id, dalam_10_menit FROM (SELECT nip, waktu, perkara_id, COUNT(*) OVER (ORDER BY unixepoch(waktu) RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit FROM akses_berkas) WHERE dalam_10_menit >= 20"
+          message: "Tanpa `PARTITION BY nip`, jendelanya menghitung dokumen yang dibuka SEMUA pegawai dalam 10 menit, jadi jam sibuk pagi ikut lolos. Hitung per pegawai."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Membuka satu-dua dokumen itu biasa. Puluhan dokumen dalam beberapa menit, itu mengunduh, bukan membaca."
+      - level: 2
+        kind: tables
+        body: "`unixepoch(waktu)` mengubah waktu menjadi detik. Dengan `ORDER BY unixepoch(waktu) RANGE BETWEEN 600 PRECEDING AND CURRENT ROW`, `COUNT(*)` hanya menghitung baris dalam 600 detik terakhir. Tambahkan `PARTITION BY nip` supaya dihitung per pegawai. Hasil window tidak bisa disaring di WHERE yang sama, jadi bungkus dengan subquery."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT nip, waktu, perkara_id, dalam_10_menit
+          FROM (
+            SELECT nip, waktu, perkara_id,
+                   COUNT(*) OVER (PARTITION BY ____ ORDER BY unixepoch(waktu)
+                                  RANGE BETWEEN ____ PRECEDING AND CURRENT ROW) AS dalam_10_menit
+            FROM akses_berkas
+          )
+          WHERE dalam_10_menit >= ____;
+      - level: 4
+        kind: solution
+        body: "RANGE dihitung dari nilai ORDER BY (detik), bukan dari jumlah baris."
+        insertSql: |
+          SELECT nip, waktu, perkara_id, dalam_10_menit
+          FROM (
+            SELECT nip, waktu, perkara_id,
+                   COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu)
+                                  RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit
+            FROM akses_berkas
+          )
+          WHERE dalam_10_menit >= 20;
+    onComplete: "Dua pegawai. Satu NIP membuka 22 dokumen perkara 52 pada Kamis pagi, 3 September. NIP lainnya membuka 26 dokumen perkara 46, perkara Anjani, dalam tujuh menit pada Senin malam 31 Agustus pukul 19.41, ketika kantor sudah sepi. Daftar Saksi ia buka dua kali."
+    suggestNote: { title: "Unduhan >= 20 dokumen/10 menit: 2 NIP; satu di perkara Anjani (id 46), 31 Agu 19.41", tags: [bukti] }
+
+  # ───────────── 5 · CTE + NOT EXISTS ─────────────
+  - id: di-luar-tim
+    title: "Bukan perkaranya"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Dari baris langkah 4, tampilkan nip, nama, jabatan, dan perkara_id yang pegawainya TIDAK tercatat di
+      tim_perkara untuk perkara itu.
+    concepts: [cte, window, exists, join]
+    relatedTables: [akses_berkas, tim_perkara, pegawai_pengadilan, penduduk]
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        WITH hitung AS (
+          SELECT nip, perkara_id, waktu,
+                 COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu)
+                                RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit
+          FROM akses_berkas
+        )
+        SELECT DISTINCT h.nip, p.nama, g.jabatan, h.perkara_id
+        FROM hitung AS h
+        JOIN pegawai_pengadilan AS g ON g.nip = h.nip
+        JOIN penduduk AS p ON p.nik = g.nik
+        WHERE h.dalam_10_menit >= 20
+          AND NOT EXISTS (
+            SELECT 1 FROM tim_perkara AS t
+            WHERE t.perkara_id = h.perkara_id AND t.nip = h.nip
+          );
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH hitung AS (SELECT nip, perkara_id, waktu, COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu) RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit FROM akses_berkas) SELECT DISTINCT h.nip, p.nama, g.jabatan, h.perkara_id FROM hitung AS h JOIN pegawai_pengadilan AS g ON g.nip = h.nip JOIN penduduk AS p ON p.nik = g.nik WHERE h.dalam_10_menit >= 20"
+          message: "Itu kedua pegawai dari langkah 4. Theodorus Kore panitera pengganti perkara 52, jadi wajar ia mencetak berkas perkaranya sendiri. Buang yang tercatat di tim perkaranya dengan `NOT EXISTS (SELECT 1 FROM tim_perkara ...)`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Panitera mencetak berkas untuk majelisnya itu pekerjaan. Membuka berkas perkara orang lain, itu yang perlu dijelaskan."
+      - level: 2
+        kind: tables
+        body: "Simpan query langkah 4 di CTE `hitung`. Sambungkan `nip` → `pegawai_pengadilan` → `penduduk`. Lalu `NOT EXISTS (SELECT 1 FROM tim_perkara AS t WHERE t.perkara_id = h.perkara_id AND t.nip = h.nip)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH hitung AS (
+            SELECT nip, perkara_id, waktu,
+                   COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu)
+                                  RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit
+            FROM akses_berkas
+          )
+          SELECT DISTINCT h.nip, p.nama, g.jabatan, h.perkara_id
+          FROM hitung AS h
+          JOIN pegawai_pengadilan AS g ON g.nip = h.nip
+          JOIN penduduk AS p ON p.nik = g.nik
+          WHERE h.dalam_10_menit >= 20
+            AND ____ (
+              SELECT 1 FROM tim_perkara AS t
+              WHERE t.perkara_id = ____ AND t.nip = ____
+            );
+      - level: 4
+        kind: solution
+        body: "CTE untuk jendela waktu, NOT EXISTS untuk keanggotaan tim."
+        insertSql: |
+          WITH hitung AS (
+            SELECT nip, perkara_id, waktu,
+                   COUNT(*) OVER (PARTITION BY nip ORDER BY unixepoch(waktu)
+                                  RANGE BETWEEN 600 PRECEDING AND CURRENT ROW) AS dalam_10_menit
+            FROM akses_berkas
+          )
+          SELECT DISTINCT h.nip, p.nama, g.jabatan, h.perkara_id
+          FROM hitung AS h
+          JOIN pegawai_pengadilan AS g ON g.nip = h.nip
+          JOIN penduduk AS p ON p.nik = g.nik
+          WHERE h.dalam_10_menit >= 20
+            AND NOT EXISTS (
+              SELECT 1 FROM tim_perkara AS t
+              WHERE t.perkara_id = h.perkara_id AND t.nip = h.nip
+            );
+    onComplete: "Kurniasih Ambarwati, staf kepaniteraan pidana. Ia bukan anggota tim perkara Anjani dan tidak punya alasan membuka BAP saksinya. Keesokan paginya pukul 06.55, sebuah titipan dari TP-40712 menunggunya di Plaza Balai Kota."
+    suggestNote: { title: "Kurniasih Ambarwati (staf kepaniteraan pidana) mengunduh berkas perkara Anjani tanpa tugas", tags: [bukti] }
+
+  # ───────────── 6 · subquery berkorelasi ─────────────
+  - id: nik-pinjaman
+    title: "Nomor atas nama orang lain"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Nomor HP akun TP-40712 terdaftar atas NIK siapa? Tampilkan nomor_hp, nik, nama, tanggal_lahir, dan
+      kelurahan pemilik NIK itu, ditambah kolom jumlah_sim: berapa nomor yang terdaftar atas NIK yang sama.
+      Hitung jumlah_sim dengan subquery berkorelasi di SELECT.
+    concepts: [correlated-subquery, subquery, join]
+    relatedTables: [akun_titipin, kartu_sim, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT k.nomor_hp, k.nik, p.nama, p.tanggal_lahir, p.kelurahan,
+                   (SELECT COUNT(*) FROM kartu_sim AS k2 WHERE k2.nik = k.nik) AS jumlah_sim
+            FROM akun_titipin AS a
+            JOIN kartu_sim AS k ON k.nomor_hp = a.nomor_hp
+            JOIN penduduk AS p ON p.nik = k.nik
+            WHERE a.id = 'TP-40712';
+        - type: keyColumn
+          column: jumlah_sim
+          compare: set
+          solution: |
+            SELECT (SELECT COUNT(*) FROM kartu_sim AS k2 WHERE k2.nik = k.nik) AS jumlah_sim
+            FROM akun_titipin AS a
+            JOIN kartu_sim AS k ON k.nomor_hp = a.nomor_hp
+            WHERE a.id = 'TP-40712';
+    feedback:
+      rowCount: relative
+    hints:
+      - level: 1
+        kind: direction
+        body: "Setiap kartu SIM wajib didaftarkan dengan NIK. Tapi NIK siapa?"
+      - level: 2
+        kind: tables
+        body: "`akun_titipin.nomor_hp` → `kartu_sim.nomor_hp`, lalu `kartu_sim.nik` → `penduduk.nik`. Subquery berkorelasi memakai kolom dari query luar: `(SELECT COUNT(*) FROM kartu_sim AS k2 WHERE k2.nik = k.nik)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT k.nomor_hp, k.nik, p.nama, p.tanggal_lahir, p.kelurahan,
+                 (SELECT COUNT(*) FROM kartu_sim AS k2 WHERE k2.nik = ____) AS jumlah_sim
+          FROM akun_titipin AS a
+          JOIN kartu_sim AS k ON k.nomor_hp = ____
+          JOIN penduduk AS p ON p.nik = k.nik
+          WHERE a.id = 'TP-40712';
+      - level: 4
+        kind: solution
+        body: "Subquery dijalankan ulang untuk setiap baris luar, dengan k.nik baris itu."
+        insertSql: |
+          SELECT k.nomor_hp, k.nik, p.nama, p.tanggal_lahir, p.kelurahan,
+                 (SELECT COUNT(*) FROM kartu_sim AS k2 WHERE k2.nik = k.nik) AS jumlah_sim
+          FROM akun_titipin AS a
+          JOIN kartu_sim AS k ON k.nomor_hp = a.nomor_hp
+          JOIN penduduk AS p ON p.nik = k.nik
+          WHERE a.id = 'TP-40712';
+    onComplete: "Sumiyati, 81 tahun, dari Kali Kembang. Ia tidak punya ponsel, tapi 43 kartu SIM terdaftar atas NIK-nya, termasuk nomor penerima uji coba 1 Agustus. Konter nakal sering memakai NIK orang lain untuk mengaktifkan kartu perdana. Jalan buntu, dan Juru Kunci tahu itu."
+    suggestNote: { title: "089651207733 terdaftar atas NIK Sumiyati (81 th, tak punya ponsel), 43 SIM di NIK itu", tags: [konteks] }
+
+  # ───────────── 7 · LAG ─────────────
+  - id: titik-nyala
+    title: "Kapan ponsel itu hidup"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Nomor 089651207733 jarang hidup. Urutkan sinyalnya berdasarkan waktu, ambil waktu sinyal sebelumnya
+      dengan LAG, lalu tampilkan sinyal yang menandai ponsel baru dinyalakan: sinyal paling pertama, atau
+      sinyal yang berjarak lebih dari 2 jam dari sinyal sebelumnya. Kolom: waktu, bts_id, dan nama BTS.
+    concepts: [window, cte, date-time, "null"]
+    relatedTables: [sinyal, bts]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: waktu
+          compare: set
+          solution: |
+            WITH s AS (
+              SELECT waktu, bts_id, LAG(waktu) OVER (ORDER BY waktu) AS sebelumnya
+              FROM sinyal
+              WHERE nomor_hp = '089651207733'
+            )
+            SELECT s.waktu, s.bts_id, b.nama
+            FROM s
+            JOIN bts AS b ON b.id = s.bts_id
+            WHERE s.sebelumnya IS NULL
+               OR unixepoch(s.waktu) - unixepoch(s.sebelumnya) > 7200;
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Hasilnya benar, tapi langkah ini melatih `LAG(waktu) OVER (ORDER BY waktu)` untuk membandingkan setiap sinyal dengan sinyal sebelumnya."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH s AS (SELECT waktu, bts_id, LAG(waktu) OVER (ORDER BY waktu) AS sebelumnya FROM sinyal WHERE nomor_hp = '089651207733') SELECT s.waktu, s.bts_id, b.nama FROM s JOIN bts AS b ON b.id = s.bts_id WHERE unixepoch(s.waktu) - unixepoch(s.sebelumnya) > 7200"
+          message: "Hampir. Sinyal paling pertama tidak punya pendahulu, jadi LAG-nya NULL, dan perbandingan dengan NULL tidak pernah benar. Tambahkan `OR s.sebelumnya IS NULL`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Ponsel sekali pakai biasanya dimatikan. Setiap kali dinyalakan, ada jeda panjang sebelum sinyalnya. Di mana jeda itu berakhir?"
+      - level: 2
+        kind: tables
+        body: "`LAG(waktu) OVER (ORDER BY waktu)` memberi waktu sinyal sebelumnya. Simpan di CTE, lalu saring `unixepoch(waktu) - unixepoch(sebelumnya) > 7200` (2 jam = 7200 detik). Jangan lupa sinyal pertama."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH s AS (
+            SELECT waktu, bts_id, ____(waktu) OVER (ORDER BY waktu) AS sebelumnya
+            FROM sinyal
+            WHERE nomor_hp = '089651207733'
+          )
+          SELECT s.waktu, s.bts_id, b.nama
+          FROM s
+          JOIN bts AS b ON b.id = s.bts_id
+          WHERE s.sebelumnya ____
+             OR unixepoch(s.waktu) - unixepoch(s.sebelumnya) > ____;
+      - level: 4
+        kind: solution
+        body: "LAG melihat satu baris ke belakang; baris pertama mendapat NULL."
+        insertSql: |
+          WITH s AS (
+            SELECT waktu, bts_id, LAG(waktu) OVER (ORDER BY waktu) AS sebelumnya
+            FROM sinyal
+            WHERE nomor_hp = '089651207733'
+          )
+          SELECT s.waktu, s.bts_id, b.nama
+          FROM s
+          JOIN bts AS b ON b.id = s.bts_id
+          WHERE s.sebelumnya IS NULL
+             OR unixepoch(s.waktu) - unixepoch(s.sebelumnya) > 7200;
+    onComplete: "Tiga belas kali dinyalakan. Enam kali di dekat loker, beberapa menit sebelum menitip. Tujuh kali di BTS Cendana, selalu malam antara pukul 20.00 dan 23.00. Ponsel itu disimpan di sebuah rumah di Cendana."
+    suggestNote: { title: "089651207733 dinyalakan 13 kali: 6 di dekat loker, 7 di BTS Cendana (malam)", tags: [bukti] }
+
+  # ───────────── 8 · self-join rentang waktu + HAVING ─────────────
+  - id: ponsel-pendamping
+    title: "Ponsel yang selalu ikut"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Untuk setiap sinyal 089651207733, cari sinyal nomor LAIN di BTS yang sama dalam 10 menit sebelum atau
+      sesudahnya. Hitung untuk setiap nomor ada di berapa sinyal pengirim yang berbeda, lalu tampilkan nomor
+      yang menemani minimal 90% dari seluruh sinyal pengirim.
+    concepts: [self-join, cte, aggregate, having, date-time]
+    relatedTables: [sinyal]
+    validator:
+      type: keyColumn
+      column: nomor_hp
+      compare: set
+      solution: |
+        WITH b AS (
+          SELECT id, waktu, bts_id FROM sinyal WHERE nomor_hp = '089651207733'
+        )
+        SELECT o.nomor_hp, COUNT(DISTINCT b.id) AS bersama
+        FROM b
+        JOIN sinyal AS o ON o.bts_id = b.bts_id
+         AND o.waktu BETWEEN datetime(b.waktu, '-10 minutes') AND datetime(b.waktu, '+10 minutes')
+        WHERE o.nomor_hp <> '089651207733'
+        GROUP BY o.nomor_hp
+        HAVING COUNT(DISTINCT b.id) >= 0.9 * (SELECT COUNT(*) FROM b);
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH b AS (SELECT id, waktu, bts_id FROM sinyal WHERE nomor_hp = '089651207733') SELECT o.nomor_hp, COUNT(DISTINCT b.id) AS bersama FROM b JOIN sinyal AS o ON o.bts_id = b.bts_id AND o.waktu BETWEEN datetime(b.waktu, '-10 minutes') AND datetime(b.waktu, '+10 minutes') WHERE o.nomor_hp <> '089651207733' GROUP BY o.nomor_hp"
+          message: "Itu semua nomor yang pernah berpapasan dengan ponsel pengirim, ratusan orang yang kebetulan lewat. Yang dicari nomor yang SELALU ada: `HAVING COUNT(DISTINCT b.id) >= 0.9 * (SELECT COUNT(*) FROM b)`."
+        - sql: "WITH b AS (SELECT id, waktu, bts_id FROM sinyal WHERE nomor_hp = '089651207733') SELECT o.nomor_hp, COUNT(DISTINCT b.id) AS bersama FROM b JOIN sinyal AS o ON o.bts_id = b.bts_id AND o.waktu BETWEEN datetime(b.waktu, '-10 minutes') AND datetime(b.waktu, '+10 minutes') GROUP BY o.nomor_hp HAVING COUNT(DISTINCT b.id) >= 0.9 * (SELECT COUNT(*) FROM b)"
+          message: "Nomor pengirim sendiri ikut muncul, tentu saja 100%. Buang dengan `WHERE o.nomor_hp <> '089651207733'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Orang yang hati-hati mematikan ponsel sekali pakainya, tapi jarang meninggalkan ponsel utamanya di rumah. Nomor mana yang selalu berada di menara yang sama?"
+      - level: 2
+        kind: tables
+        body: "Simpan sinyal pengirim di CTE `b`. Self-join ke `sinyal AS o` dengan `o.bts_id = b.bts_id AND o.waktu BETWEEN datetime(b.waktu, '-10 minutes') AND datetime(b.waktu, '+10 minutes')`. `GROUP BY o.nomor_hp`, hitung `COUNT(DISTINCT b.id)`, dan bandingkan dengan `(SELECT COUNT(*) FROM b)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH b AS (
+            SELECT id, waktu, bts_id FROM sinyal WHERE nomor_hp = '089651207733'
+          )
+          SELECT o.nomor_hp, COUNT(DISTINCT b.id) AS bersama
+          FROM b
+          JOIN sinyal AS o ON o.bts_id = ____
+           AND o.waktu BETWEEN datetime(b.waktu, '-10 minutes') AND datetime(b.waktu, ____)
+          WHERE o.nomor_hp <> '089651207733'
+          GROUP BY o.nomor_hp
+          HAVING COUNT(DISTINCT b.id) >= ____ * (SELECT COUNT(*) FROM b);
+      - level: 4
+        kind: solution
+        body: "COUNT(DISTINCT b.id) menghitung sinyal pengirim yang ditemani, bukan jumlah sinyal si pendamping."
+        insertSql: |
+          WITH b AS (
+            SELECT id, waktu, bts_id FROM sinyal WHERE nomor_hp = '089651207733'
+          )
+          SELECT o.nomor_hp, COUNT(DISTINCT b.id) AS bersama,
+                 ROUND(100.0 * COUNT(DISTINCT b.id) / (SELECT COUNT(*) FROM b), 1) AS persen
+          FROM b
+          JOIN sinyal AS o ON o.bts_id = b.bts_id
+           AND o.waktu BETWEEN datetime(b.waktu, '-10 minutes') AND datetime(b.waktu, '+10 minutes')
+          WHERE o.nomor_hp <> '089651207733'
+          GROUP BY o.nomor_hp
+          HAVING COUNT(DISTINCT b.id) >= 0.9 * (SELECT COUNT(*) FROM b);
+    onComplete: "Satu nomor: 081323904418, hadir di 59 dari 59 sinyal, termasuk di keenam loker. Dua nomor lain menemani sekitar separuh waktu, tapi hanya di BTS Cendana. Mereka tinggal di dekat situ dan tidak pernah ikut ke loker."
+    suggestNote: { title: "081323904418 menemani 59/59 sinyal nomor pengirim, termasuk di keenam loker", tags: [bukti] }
+
+  # ───────────── 9 · JOIN + LEFT JOIN ─────────────
+  - id: pemilik-ponsel
+    title: "Pemilik ponsel kedua"
+    story: { file: story/langkah-9.md }
+    objective: >
+      Siapa pemilik 081323904418? Dari kartu_sim, tampilkan nama, pekerjaan, alamat, dan kelurahan pemilik
+      NIK-nya, ditambah riwayatnya di pegawai_pengadilan bila ada: jabatan, selesai_tugas, dan keterangan.
+    concepts: [join, left-join]
+    relatedTables: [kartu_sim, penduduk, pegawai_pengadilan]
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        SELECT p.nama, p.pekerjaan, p.alamat, p.kelurahan, g.jabatan, g.selesai_tugas, g.keterangan
+        FROM kartu_sim AS k
+        JOIN penduduk AS p ON p.nik = k.nik
+        LEFT JOIN pegawai_pengadilan AS g ON g.nik = p.nik
+        WHERE k.nomor_hp = '081323904418';
+    feedback:
+      rowCount: relative
+    hints:
+      - level: 1
+        kind: direction
+        body: "Nomor yang ini tidak disembunyikan. Siapa pemiliknya, dan apakah ia pernah bekerja di pengadilan?"
+      - level: 2
+        kind: tables
+        body: "`kartu_sim.nik` → `penduduk.nik`. Riwayat kerja: `LEFT JOIN pegawai_pengadilan AS g ON g.nik = p.nik` (LEFT, karena belum tentu ia pernah jadi pegawai)."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama, p.pekerjaan, p.alamat, p.kelurahan, g.jabatan, g.selesai_tugas, g.keterangan
+          FROM kartu_sim AS k
+          JOIN penduduk AS p ON p.nik = ____
+          LEFT JOIN pegawai_pengadilan AS g ON g.nik = ____
+          WHERE k.nomor_hp = '081323904418';
+      - level: 4
+        kind: solution
+        body: "Satu JOIN dan satu LEFT JOIN."
+        insertSql: |
+          SELECT p.nama, p.pekerjaan, p.alamat, p.kelurahan, g.jabatan, g.selesai_tugas, g.keterangan
+          FROM kartu_sim AS k
+          JOIN penduduk AS p ON p.nik = k.nik
+          LEFT JOIN pegawai_pengadilan AS g ON g.nik = p.nik
+          WHERE k.nomor_hp = '081323904418';
+    onComplete: "Wisnu Adinegoro, 54 tahun, Jl. Kenari No. 27, Cendana. Konsultan hukum. Lima belas tahun ia menjadi juru sita di PN Wiralaga sampai diberhentikan pada Juni 2024 karena melanggar kode etik. Ia hafal cara kerja pengadilan, dan ia tahu siapa yang bisa dibeli."
+    suggestNote: { title: "081323904418 = Wisnu Adinegoro, Cendana, mantan juru sita PN Wiralaga (diberhentikan 2024)", tags: [bukti] }
+
+  # ───────────── 10 · subquery berkorelasi + rentang waktu ─────────────
+  - id: di-depan-loker
+    title: "Selalu ada di depan loker"
+    story: { file: story/langkah-10.md }
+    objective: >
+      Untuk setiap titipan akun TP-40712, tampilkan id, waktu_titip, nama_lokasi, bts_id loker, dan
+      ping_wisnu: jumlah sinyal 081323904418 di BTS loker itu dari 15 menit sebelum sampai 15 menit sesudah
+      waktu_titip. Hitung ping_wisnu dengan subquery berkorelasi.
+    concepts: [correlated-subquery, subquery, join, date-time]
+    relatedTables: [titipan, loker, sinyal]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: id
+          compare: set
+          solution: |
+            SELECT t.id FROM titipan AS t WHERE t.akun_pengirim = 'TP-40712';
+        - type: keyColumn
+          column: ping_wisnu
+          compare: multiset
+          solution: |
+            SELECT t.id, t.waktu_titip, l.nama_lokasi, l.bts_id,
+                   (SELECT COUNT(*) FROM sinyal AS s
+                    WHERE s.nomor_hp = '081323904418'
+                      AND s.bts_id = l.bts_id
+                      AND s.waktu BETWEEN datetime(t.waktu_titip, '-15 minutes')
+                                      AND datetime(t.waktu_titip, '+15 minutes')) AS ping_wisnu
+            FROM titipan AS t
+            JOIN loker AS l ON l.id = t.loker_id
+            WHERE t.akun_pengirim = 'TP-40712';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT t.id, t.waktu_titip, l.nama_lokasi, l.bts_id, (SELECT COUNT(*) FROM sinyal AS s WHERE s.nomor_hp = '081323904418' AND s.waktu BETWEEN datetime(t.waktu_titip, '-15 minutes') AND datetime(t.waktu_titip, '+15 minutes')) AS ping_wisnu FROM titipan AS t JOIN loker AS l ON l.id = t.loker_id WHERE t.akun_pengirim = 'TP-40712'"
+          message: "Hampir. Satu loker menghitung 5, karena di Ruko Candra Asri sinyalnya sempat pindah ke BTS Candrawati di sebelahnya. Yang diminta sinyal di BTS loker itu sendiri: tambahkan `s.bts_id = l.bts_id`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Sinyal yang bersamaan dengan ponsel pengirim belum membuktikan ia sendiri yang menitip. Apakah ponselnya ada di depan loker, tepat pada waktunya?"
+      - level: 2
+        kind: tables
+        body: "Mulai dari `titipan` JOIN `loker`. Di SELECT, tulis subquery yang memakai kolom baris luar: `(SELECT COUNT(*) FROM sinyal AS s WHERE s.nomor_hp = '081323904418' AND s.bts_id = l.bts_id AND s.waktu BETWEEN datetime(t.waktu_titip, '-15 minutes') AND datetime(t.waktu_titip, '+15 minutes'))`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT t.id, t.waktu_titip, l.nama_lokasi, l.bts_id,
+                 (SELECT COUNT(*) FROM sinyal AS s
+                  WHERE s.nomor_hp = '081323904418'
+                    AND s.bts_id = ____
+                    AND s.waktu BETWEEN datetime(____, '-15 minutes')
+                                    AND datetime(____, '+15 minutes')) AS ping_wisnu
+          FROM titipan AS t
+          JOIN loker AS l ON l.id = t.loker_id
+          WHERE t.akun_pengirim = 'TP-40712';
+      - level: 4
+        kind: solution
+        body: "Subquery dihitung ulang untuk setiap titipan, dengan loker dan waktunya sendiri."
+        insertSql: |
+          SELECT t.id, t.waktu_titip, l.nama_lokasi, l.bts_id,
+                 (SELECT COUNT(*) FROM sinyal AS s
+                  WHERE s.nomor_hp = '081323904418'
+                    AND s.bts_id = l.bts_id
+                    AND s.waktu BETWEEN datetime(t.waktu_titip, '-15 minutes')
+                                    AND datetime(t.waktu_titip, '+15 minutes')) AS ping_wisnu
+          FROM titipan AS t
+          JOIN loker AS l ON l.id = t.loker_id
+          WHERE t.akun_pengirim = 'TP-40712'
+          ORDER BY t.waktu_titip;
+    onComplete: "Enam titipan, dan setiap kali ponsel Wisnu tercatat empat kali di menara yang sama dengan lokernya, dalam setengah jam di sekitar waktu menitip. Juru Kunci tidak pernah menemui siapa pun, tapi ponselnya selalu ikut."
+    suggestNote: { title: "Ponsel Wisnu di BTS loker saat keenam titipan TP-40712 dibuat", tags: [bukti] }
+
+report:
+  suspects:
+    - id: juru-kunci
+      label: "Siapa Juru Kunci?"
+      answers: ["Wisnu Adinegoro"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Kurniasih Ambarwati", note: "Kurniasih membocorkan berkas saksi dan menerima titipannya, tapi ia tidak pernah bertemu pengirimnya. Ponselnya tidak sekali pun menemani nomor pengirim." }
+    - { name: "Sumiyati", note: "NIK Sumiyati dipakai konter untuk mendaftarkan 43 kartu SIM. Ia 81 tahun dan tidak punya ponsel." }
+    - { name: "Ratna Kusumawardani", note: "Ponsel Ratna hanya bersama nomor pengirim ketika nomor itu menyala di BTS Cendana, tidak sekali pun di dekat loker." }
+    - { name: "Bambang Sulistyo", note: "Bambang tetangga di Jl. Kenari. Ponselnya hanya muncul di BTS Cendana, tidak pernah di dekat loker." }
+    - { name: "Theodorus Kore", note: "Theodorus panitera pengganti perkara 52. Ia mencetak berkas perkaranya sendiri untuk majelis hakim." }
+    - { name: "Yudistira Anggara", note: "Yudistira penerima titipan, bukan pengirimnya. Ia sudah ditahan sejak 26 Agustus, sebelum amplop untuk para saksi dikirim." }
+    - { name: "Fransiskus Lamury", note: "Fransiskus mengambil amplopnya dan diam. Itu salah, tapi ia penerima, bukan Juru Kunci." }
+    - { name: "Magdalena Tumbelaka", note: "Magdalena saksi yang melaporkan amplop itu." }
+    - { name: "Hesti Purwaningsih", note: "Hesti mengira SMS kode loker itu penipuan dan tidak pernah mengambil titipannya." }
+    - { name: "Paramita Kusumastuti", note: "Paramita hakim ketua perkara Anjani, sasaran Juru Kunci, bukan pelakunya." }
+    - { name: "Anjani Rukmasari", note: "Anjani diuntungkan bila sidangnya gagal, tapi ia ditahan di rutan. Yang menitip amplop adalah orang lain." }
+  defaultWrongNote: "Orang ini tidak terhubung dengan akun TP-40712, ponsel pengirim, maupun loker-loker tempat amplop dititipkan."
+  arrest:
+    scene: penangkapan-jl-kenari
+    subtitle: "Ponsel kedua itu ada di laci mejanya, baterainya penuh. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

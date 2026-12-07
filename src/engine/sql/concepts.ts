@@ -37,6 +37,8 @@ const RE = {
   recursiveCte: /\bwith\s+recursive\b/i,
   // OVER (...) atau window bernama: OVER w ... WINDOW w AS (...)
   window: /\bover\s*\(|\bover\s+[a-z_]/i,
+  // json_extract(...), json_each(...), json_array_length(...), dst., atau operator -> / ->>
+  json: /\bjson(_[a-z_]+)?\s*\(|->/i,
 } as const;
 
 /** FROM/JOIN <tabel> muncul lebih dari sekali (dengan alias berbeda) → indikasi self-join. */
@@ -76,6 +78,7 @@ const DETECTORS: Partial<Record<SqlConcept, Detector>> = {
   cte: (m) => RE.with.test(m),
   "recursive-cte": (m) => RE.recursiveCte.test(m),
   window: (m) => RE.window.test(m),
+  json: (m) => RE.json.test(m),
   // 'correlated-subquery' sengaja tidak diautodeteksi (butuh analisis alias lintas scope).
 };
 

@@ -1,0 +1,1 @@
+"Mulai dari laporannya," kata Gilang. "Laporan penghuni ke pengelola bercampur macam-macam: paket hilang, tetangga berisik, plafon bocor. Ambil yang pencurian saja, dan perhatikan kapan setiap unit ditinggal pemiliknya."

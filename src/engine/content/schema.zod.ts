@@ -34,6 +34,7 @@ const sqlConceptSchema = z.enum([
   "cte",
   "recursive-cte",
   "window",
+  "json",
 ]);
 
 const contentWarningSchema = z.object({

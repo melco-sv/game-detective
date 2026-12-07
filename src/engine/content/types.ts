@@ -35,7 +35,8 @@ export type SqlConcept =
   | "date-time"
   | "cte"
   | "recursive-cte"
-  | "window";
+  | "window"
+  | "json";
 
 /** Markdown inline, atau rujukan ke file .md relatif terhadap folder chapter. */
 export type RichText = string | { file: string };

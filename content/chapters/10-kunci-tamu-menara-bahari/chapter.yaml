@@ -1,0 +1,800 @@
+formatVersion: 1
+id: ch10-kunci-tamu-menara-bahari
+slug: kunci-tamu-menara-bahari
+order: 10
+version: 1.0.0
+locale: id-ID
+title: "Kunci Tamu di Menara Bahari"
+tagline: "Pintunya tidak dibobol. Pintunya dibukakan."
+synopsis: >
+  Lima unit Apartemen Menara Bahari kemalingan dalam empat minggu, selalu saat pemiliknya ke luar
+  kota. Tidak ada pintu yang rusak, tidak ada alarm yang berbunyi. Yang tersisa hanya catatan
+  kunci pintar dalam format JSON, log lift, dan sebuah akun admin yang rajin bekerja tengah malam.
+  Bongkar isi JSON-nya, temukan siapa yang membuat kunci tamu itu, dan hentikan dia sebelum pintu
+  berikutnya terbuka.
+difficulty: mahir
+estimatedMinutes: 55
+concepts: [json, case, having, cte, exists, date-time]
+engine: sqlite
+violence: none
+# unlock: default (terbuka setelah Bab 9 selesai)
+setting: { city: Wiralaga, district: "Pesisir Baruna", date: "2026-08-24", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; menulis petunjuk di panel Bantuan" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch10.ts (npm run content:seed:ch10). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_unit_apartemen.sql
+    - seed/03_penghuni.sql
+    - seed/04_kartu_akses.sql
+    - seed/05_akun_aplikasi.sql
+    - seed/06_sesi_login.sql
+    - seed/07_kunci_tamu.sql
+    - seed/08_log_kunci.sql
+    - seed/09_log_lift.sql
+    - seed/10_lapak_daring.sql
+    - seed/11_iklan.sql
+    - seed/12_laporan_kejadian.sql
+  tables:
+    - name: laporan_kejadian
+      label: "Laporan Penghuni"
+      icon: dokumen
+      description: "Laporan penghuni Menara Bahari ke pengelola dan polisi, 20 Juli-23 Agustus 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor laporan" }
+        - { name: tanggal_lapor, type: TEXT, description: "Tanggal laporan (YYYY-MM-DD)" }
+        - { name: unit, type: TEXT, key: FK, references: unit_apartemen.kode, description: "Unit pelapor" }
+        - { name: nik_pelapor, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pelapor" }
+        - { name: jenis, type: TEXT, description: "Jenis laporan", example: "Pencurian" }
+        - { name: periode_mulai, type: TEXT, description: "Sejak kapan unit ditinggal (YYYY-MM-DD HH:MM:SS). NULL bila tidak relevan." }
+        - { name: periode_selesai, type: TEXT, description: "Kapan pemilik kembali (YYYY-MM-DD HH:MM:SS). NULL bila tidak relevan." }
+        - { name: keterangan, type: TEXT, description: "Uraian singkat" }
+        - { name: barang, type: TEXT, description: "JSON array barang yang hilang: nama, merek, seri. NULL bila tidak ada.", example: "[{\"nama\":\"Rana Z50\",\"merek\":\"Rana\",\"seri\":\"RZ50-...\"}]" }
+    - name: log_kunci
+      label: "Log Kunci Pintar"
+      icon: dokumen
+      description: "Setiap kejadian di kunci pintar pintu unit, dikirim sistem KunciKita sebagai JSON."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor kejadian" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: unit, type: TEXT, key: FK, references: unit_apartemen.kode, description: "Unit" }
+        - { name: payload, type: TEXT, description: "JSON. Kunci: aksi ('buka', 'kunci', 'alarm', 'baterai_lemah'), metode, kartu, akun, kode (kunci tamu), status, oleh, baterai.", example: "{\"aksi\":\"buka\",\"metode\":\"pin\",\"baterai\":81}" }
+    - name: kunci_tamu
+      label: "Kunci Tamu"
+      icon: dokumen
+      description: "Kode akses sementara yang dibuat lewat aplikasi KunciKita untuk tamu, ART, kurir, atau teknisi."
+      columns:
+        - { name: kode, type: TEXT, key: PK, description: "Kode kunci tamu", example: "KT-12345" }
+        - { name: unit, type: TEXT, key: FK, references: unit_apartemen.kode, description: "Unit yang bisa dibuka" }
+        - { name: dibuat_oleh, type: TEXT, key: FK, references: akun_aplikasi.id, description: "Akun yang membuat" }
+        - { name: dibuat_pada, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: berlaku_mulai, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: berlaku_sampai, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: izin, type: TEXT, description: "JSON array izin yang diberikan", example: "[\"buka\",\"akses_lift\"]" }
+    - name: akun_aplikasi
+      label: "Akun KunciKita"
+      icon: orang
+      description: "Akun aplikasi kunci pintar: satu akun per unit, ditambah akun pengelola gedung dan teknisi vendor."
+      columns:
+        - { name: id, type: TEXT, key: PK, description: "ID akun ('P-' penghuni, 'ADM-' pengelola, 'TK-' teknisi)" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "Pemilik akun" }
+        - { name: unit, type: TEXT, key: FK, references: unit_apartemen.kode, description: "Unit akun penghuni. NULL untuk pengelola/teknisi." }
+        - { name: peran, type: TEXT, description: "'penghuni', 'pengelola', 'teknisi vendor'" }
+        - { name: tanggal_daftar, type: TEXT, description: "YYYY-MM-DD" }
+    - name: sesi_login
+      label: "Sesi Login"
+      icon: dokumen
+      description: "Setiap kali sebuah akun masuk ke aplikasi KunciKita, beserta perangkatnya."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor sesi" }
+        - { name: akun_id, type: TEXT, key: FK, references: akun_aplikasi.id, description: "Akun yang login" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: perangkat_id, type: TEXT, description: "ID unik perangkat", example: "DV-1A2B3C" }
+        - { name: info, type: TEXT, description: "JSON: os, model, versi_app, ip", example: "{\"os\":\"Android 14\",\"model\":\"Nusa N7\",\"versi_app\":\"3.8.1\",\"ip\":\"10.88.4.17\"}" }
+    - name: unit_apartemen
+      label: "Unit Apartemen"
+      icon: peta
+      description: "Unit hunian Menara Bahari, lantai 2-25. Kode 'LL-NN' = lantai-nomor."
+      columns:
+        - { name: kode, type: TEXT, key: PK, description: "Kode unit", example: "06-04" }
+        - { name: lantai, type: INTEGER, description: "Lantai" }
+        - { name: nomor, type: INTEGER, description: "Nomor unit di lantai itu" }
+        - { name: tipe, type: TEXT, description: "Studio, 1BR, 2BR, 3BR" }
+        - { name: nik_pemilik, type: TEXT, key: FK, references: penduduk.nik, description: "Pemilik unit (tidak selalu tinggal di sana)" }
+        - { name: alarm, type: INTEGER, description: "1 bila unit memasang alarm pintu" }
+    - name: penghuni
+      label: "Penghuni"
+      icon: orang
+      description: "Siapa tinggal di unit mana."
+      columns:
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK penghuni" }
+        - { name: unit, type: TEXT, key: FK, references: unit_apartemen.kode, description: "Unit" }
+        - { name: status, type: TEXT, description: "'pemilik', 'keluarga', 'penyewa'" }
+    - name: kartu_akses
+      label: "Kartu Akses"
+      icon: dokumen
+      description: "Kartu RFID untuk lift dan pintu unit. Staf gedung memegang kartu tanpa unit."
+      columns:
+        - { name: id, type: TEXT, key: PK, description: "ID kartu", example: "KA-0101" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "Pemegang kartu" }
+        - { name: unit, type: TEXT, key: FK, references: unit_apartemen.kode, description: "Unit kartu. NULL untuk staf." }
+        - { name: jenis, type: TEXT, description: "'penghuni', 'staf', 'tamu tetap'" }
+        - { name: tanggal_terbit, type: TEXT, description: "YYYY-MM-DD" }
+    - name: log_lift
+      label: "Log Lift"
+      icon: dokumen
+      description: "Setiap perjalanan lift penumpang. Lift hanya bergerak setelah kartu (atau kunci tamu ber-izin lift) ditempelkan."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor perjalanan" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: kartu_id, type: TEXT, description: "Kartu akses ('KA-...') atau kunci tamu ber-izin lift ('KT-...')" }
+        - { name: lantai_asal, type: INTEGER, description: "Lantai naik (1 = lobi)" }
+        - { name: lantai_tujuan, type: INTEGER, description: "Lantai tujuan" }
+    - name: lapak_daring
+      label: "Lapak Daring"
+      icon: buku
+      description: "Penjual elektronik bekas di platform jual-beli daring, data dari permintaan resmi DID."
+      columns:
+        - { name: id, type: TEXT, key: PK, description: "ID lapak" }
+        - { name: nama_lapak, type: TEXT, description: "Nama lapak" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP terverifikasi pemilik lapak" }
+        - { name: kota, type: TEXT, description: "Kota" }
+    - name: iklan
+      label: "Iklan Lapak"
+      icon: buku
+      description: "Iklan barang elektronik, Juni-Agustus 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor iklan" }
+        - { name: lapak_id, type: TEXT, key: FK, references: lapak_daring.id, description: "Lapak penjual" }
+        - { name: waktu_tayang, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: judul, type: TEXT, description: "Judul iklan" }
+        - { name: harga, type: INTEGER, description: "Harga (rupiah)" }
+        - { name: spesifikasi, type: TEXT, description: "JSON: kategori, merek, model, seri, kondisi", example: "{\"kategori\":\"Laptop\",\"merek\":\"Aksara\",\"model\":\"Aksara Pro 14\",\"seri\":\"AKP14-...\",\"kondisi\":\"bekas, mulus\"}" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat sesuai KTP" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+        - { name: no_kk, type: TEXT, description: "Nomor Kartu Keluarga" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP. NULL bila tidak punya." }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · WHERE ─────────────
+  - id: laporan-pencurian
+    title: "Lima pintu tanpa goresan"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Tampilkan id, unit, periode_mulai, dan periode_selesai dari semua laporan berjenis 'Pencurian'.
+    concepts: [select, where]
+    relatedTables: [laporan_kejadian]
+    starterSql: "SELECT * FROM laporan_kejadian;"
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |
+        SELECT id, unit, periode_mulai, periode_selesai
+        FROM laporan_kejadian
+        WHERE jenis = 'Pencurian';
+    feedback:
+      rowCount: relative
+    hints:
+      - level: 1
+        kind: direction
+        body: "Laporan penghuni bercampur: paket hilang, kebisingan, kebocoran. Ambil yang jenisnya pencurian saja."
+      - level: 2
+        kind: tables
+        body: "Semua ada di `laporan_kejadian`. Saring dengan `WHERE jenis = 'Pencurian'` (huruf besar-kecilnya persis)."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT id, unit, periode_mulai, periode_selesai
+          FROM laporan_kejadian
+          WHERE jenis = ____;
+      - level: 4
+        kind: solution
+        body: "Saring jenis laporan."
+        insertSql: |
+          SELECT id, unit, periode_mulai, periode_selesai
+          FROM laporan_kejadian
+          WHERE jenis = 'Pencurian';
+    onComplete: "Lima unit: 06-04, 19-09, 11-05, 22-12, 03-08. Kelimanya kemalingan saat pemiliknya ke luar kota, dan periode kepergian itulah jendela waktu kita. Kolom barang di laporan ini berbentuk JSON. Simpan dulu, nanti kita perlukan."
+    suggestNote: { title: "5 pencurian saat pemilik pergi: 06-04, 19-09, 11-05, 22-12, 03-08", tags: [konteks] }
+
+  # ───────────── 2 · json_extract + JOIN + rentang waktu ─────────────
+  - id: cara-pintu-terbuka
+    title: "Pintu yang dibuka dari luar"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Untuk kelima laporan pencurian, cari baris log_kunci di unit yang sama, dengan waktu di antara
+      periode_mulai dan periode_selesai, yang aksi di payload-nya 'buka'. Tampilkan waktu, unit, dan
+      metode (diambil dari payload).
+    concepts: [json, join, between]
+    relatedTables: [log_kunci, laporan_kejadian]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: waktu
+          compare: set
+          solution: |
+            SELECT l.waktu, l.unit, l.payload ->> '$.metode' AS metode
+            FROM log_kunci AS l
+            JOIN laporan_kejadian AS r ON r.unit = l.unit
+            WHERE r.jenis = 'Pencurian'
+              AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai
+              AND l.payload ->> '$.aksi' = 'buka';
+        - type: queryUses
+          require: [json]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih fungsi JSON: ambil `aksi` dan `metode` dari payload dengan `json_extract(payload, '$.aksi')` atau `payload ->> '$.aksi'`."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT l.waktu, l.unit, l.payload ->> '$.metode' AS metode FROM log_kunci AS l JOIN laporan_kejadian AS r ON r.unit = l.unit WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai"
+          message: "Itu SEMUA kejadian di kunci selama pemiliknya pergi, termasuk alarm dan penguncian otomatis. Yang diminta hanya saat pintu dibuka: `payload ->> '$.aksi' = 'buka'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Saat pemilik pergi, pintu seharusnya tidak pernah dibuka. Cari kejadian 'buka' di dalam jendela waktu tiap laporan."
+      - level: 2
+        kind: tables
+        body: "`log_kunci.unit` = `laporan_kejadian.unit`, lalu `l.waktu BETWEEN r.periode_mulai AND r.periode_selesai`. Isi payload diambil dengan `json_extract(l.payload, '$.aksi')`, atau singkatnya `l.payload ->> '$.aksi'`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT l.waktu, l.unit, l.payload ->> '$.metode' AS metode
+          FROM log_kunci AS l
+          JOIN laporan_kejadian AS r ON r.unit = ____
+          WHERE r.jenis = 'Pencurian'
+            AND l.waktu BETWEEN ____ AND ____
+            AND l.payload ->> ____ = 'buka';
+      - level: 4
+        kind: solution
+        body: "`->>` mengambil nilai dari JSON sebagai teks biasa yang bisa dibandingkan."
+        insertSql: |
+          SELECT l.waktu, l.unit, l.payload ->> '$.metode' AS metode
+          FROM log_kunci AS l
+          JOIN laporan_kejadian AS r ON r.unit = l.unit
+          WHERE r.jenis = 'Pencurian'
+            AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai
+            AND l.payload ->> '$.aksi' = 'buka'
+          ORDER BY l.waktu;
+    onComplete: "Enam kali pintu dibuka saat pemiliknya pergi. Lima di antaranya larut malam, antara 00.48 dan 02.31, dengan metode kunci_tamu. Satu lagi Jumat sore 7 Agustus di 11-05, dengan kartu. Seseorang membuat kunci tamu untuk unit yang pemiliknya sedang pergi."
+    suggestNote: { title: "5 pintu dibuka dengan kunci_tamu dini hari; 1 dengan kartu (11-05, 7 Agu sore)", tags: [bukti] }
+
+  # ───────────── 3 · JOIN ke nilai JSON ─────────────
+  - id: pembuat-kunci
+    title: "Siapa yang membuat kunci tamu"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Payload pembukaan dengan kunci tamu juga menyimpan kodenya ('$.kode'). Sambungkan kelima kode itu
+      ke kunci_tamu, lalu ke akun pembuatnya. Tampilkan kode, unit, dibuat_oleh, dibuat_pada, dan nama
+      pemilik akun pembuatnya.
+    concepts: [json, join]
+    relatedTables: [log_kunci, laporan_kejadian, kunci_tamu, akun_aplikasi, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: kode
+          compare: set
+          solution: |
+            SELECT k.kode, k.unit, k.dibuat_oleh, k.dibuat_pada, p.nama
+            FROM log_kunci AS l
+            JOIN laporan_kejadian AS r ON r.unit = l.unit
+            JOIN kunci_tamu AS k ON k.kode = l.payload ->> '$.kode'
+            JOIN akun_aplikasi AS a ON a.id = k.dibuat_oleh
+            JOIN penduduk AS p ON p.nik = a.nik
+            WHERE r.jenis = 'Pencurian'
+              AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai
+              AND l.payload ->> '$.aksi' = 'buka';
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT p.nama
+            FROM log_kunci AS l
+            JOIN laporan_kejadian AS r ON r.unit = l.unit
+            JOIN kunci_tamu AS k ON k.kode = l.payload ->> '$.kode'
+            JOIN akun_aplikasi AS a ON a.id = k.dibuat_oleh
+            JOIN penduduk AS p ON p.nik = a.nik
+            WHERE r.jenis = 'Pencurian'
+              AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai
+              AND l.payload ->> '$.aksi' = 'buka';
+    feedback:
+      rowCount: relative
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pakai lagi query langkah 2, lalu ambil kode kunci tamunya dari payload dan cari siapa pembuatnya."
+      - level: 2
+        kind: tables
+        body: "Nilai JSON bisa langsung dipakai di ON: `JOIN kunci_tamu AS k ON k.kode = l.payload ->> '$.kode'`. Lalu `k.dibuat_oleh` → `akun_aplikasi.id`, dan `akun_aplikasi.nik` → `penduduk.nik`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT k.kode, k.unit, k.dibuat_oleh, k.dibuat_pada, p.nama
+          FROM log_kunci AS l
+          JOIN laporan_kejadian AS r ON r.unit = l.unit
+          JOIN kunci_tamu AS k ON k.kode = l.payload ->> ____
+          JOIN akun_aplikasi AS a ON a.id = ____
+          JOIN penduduk AS p ON p.nik = ____
+          WHERE r.jenis = 'Pencurian'
+            AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai
+            AND l.payload ->> '$.aksi' = 'buka';
+      - level: 4
+        kind: solution
+        body: "Baris kartu di 11-05 tidak punya `$.kode`, jadi otomatis gugur di JOIN."
+        insertSql: |
+          SELECT k.kode, k.unit, k.dibuat_oleh, k.dibuat_pada, p.nama
+          FROM log_kunci AS l
+          JOIN laporan_kejadian AS r ON r.unit = l.unit
+          JOIN kunci_tamu AS k ON k.kode = l.payload ->> '$.kode'
+          JOIN akun_aplikasi AS a ON a.id = k.dibuat_oleh
+          JOIN penduduk AS p ON p.nik = a.nik
+          WHERE r.jenis = 'Pencurian'
+            AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai
+            AND l.payload ->> '$.aksi' = 'buka';
+    onComplete: "Kelima kunci dibuat akun ADM-01, akun admin Sutrisno Hadiwijaya, manajer gedung, dan selalu antara pukul 23.15 dan 00.15. Hanya akun pengelola yang bisa membuat kunci tamu untuk unit mana saja."
+    suggestNote: { title: "Kelima kunci dibuat ADM-01 (Sutrisno Hadiwijaya), selalu 23.15-00.15", tags: [bukti] }
+
+  # ───────────── 4 · json_each ─────────────
+  - id: izin-alarm
+    title: "Izin yang tidak biasa"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Kolom izin di kunci_tamu berisi array JSON. Bongkar dengan json_each untuk mencari SEMUA kunci
+      tamu yang izinnya memuat 'nonaktif_alarm'. Kolom: kode, unit, dibuat_oleh, berlaku_mulai.
+    concepts: [json, where]
+    relatedTables: [kunci_tamu]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: kode
+          compare: set
+          solution: |
+            SELECT k.kode, k.unit, k.dibuat_oleh, k.berlaku_mulai
+            FROM kunci_tamu AS k, json_each(k.izin) AS j
+            WHERE j.value = 'nonaktif_alarm';
+        - type: queryUses
+          require: [json]
+          severity: block
+          message: "Hasilnya benar, tapi mencari teks di dalam JSON dengan LIKE itu rapuh. Langkah ini melatih `json_each(k.izin)`: setiap elemen array menjadi satu baris di kolom `value`."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT k.kode, k.unit, k.dibuat_oleh, k.berlaku_mulai FROM kunci_tamu AS k WHERE k.izin LIKE '%alarm%'"
+          message: "LIKE '%alarm%' juga menangkap izin 'jadwal_alarm', yang biasa diberikan penghuni kepada ART supaya bisa mengatur jadwal alarm. Bongkar array-nya dengan `json_each` dan cocokkan elemennya persis."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kunci tamu biasa cukup bisa membuka pintu. Kunci yang dipakai pencuri bisa mematikan alarm. Berapa banyak kunci seperti itu?"
+      - level: 2
+        kind: tables
+        body: "`json_each` dipakai di FROM seperti tabel: `FROM kunci_tamu AS k, json_each(k.izin) AS j`. Setiap elemen array muncul sebagai satu baris, isinya di `j.value`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT k.kode, k.unit, k.dibuat_oleh, k.berlaku_mulai
+          FROM kunci_tamu AS k, ____(k.izin) AS j
+          WHERE j.____ = 'nonaktif_alarm';
+      - level: 4
+        kind: solution
+        body: "Satu baris per elemen array, lalu saring elemennya."
+        insertSql: |
+          SELECT k.kode, k.unit, k.dibuat_oleh, k.berlaku_mulai
+          FROM kunci_tamu AS k, json_each(k.izin) AS j
+          WHERE j.value = 'nonaktif_alarm'
+          ORDER BY k.berlaku_mulai;
+    onComplete: "Tujuh kunci, semuanya buatan ADM-01. Lima sudah dipakai di lima pembobolan. Dua lagi berlaku mulai 26 dan 29 Agustus, dua hari dari sekarang."
+    suggestNote: { title: "7 kunci ber-izin nonaktif_alarm, semua ADM-01; 2 berlaku 26 & 29 Agu", tags: [bukti] }
+
+  # ───────────── 5 · NOT EXISTS + JSON ─────────────
+  - id: target-berikutnya
+    title: "Dua pintu berikutnya"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Dari kunci ber-izin 'nonaktif_alarm', mana yang BELUM PERNAH dipakai (kodenya tidak muncul di
+      payload log_kunci mana pun)? Tampilkan kode, unit, berlaku_mulai, dan berlaku_sampai.
+    concepts: [json, exists, correlated-subquery]
+    relatedTables: [kunci_tamu, log_kunci]
+    validator:
+      type: keyColumn
+      column: kode
+      compare: set
+      solution: |
+        SELECT k.kode, k.unit, k.berlaku_mulai, k.berlaku_sampai
+        FROM kunci_tamu AS k, json_each(k.izin) AS j
+        WHERE j.value = 'nonaktif_alarm'
+          AND NOT EXISTS (
+            SELECT 1 FROM log_kunci AS l
+            WHERE l.payload ->> '$.kode' = k.kode
+          );
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT k.kode, k.unit, k.berlaku_mulai, k.berlaku_sampai FROM kunci_tamu AS k WHERE NOT EXISTS (SELECT 1 FROM log_kunci AS l WHERE l.payload ->> '$.kode' = k.kode)"
+          message: "Itu semua kunci tamu yang tidak pernah dipakai, termasuk ratusan kunci tamu biasa yang tamunya batal datang. Batasi ke kunci ber-izin 'nonaktif_alarm' dari langkah 4."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kunci yang sudah dipakai meninggalkan kodenya di log_kunci. Yang belum dipakai adalah rencana."
+      - level: 2
+        kind: tables
+        body: "Mulai dari query langkah 4, tambahkan `NOT EXISTS (SELECT 1 FROM log_kunci AS l WHERE l.payload ->> '$.kode' = k.kode)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT k.kode, k.unit, k.berlaku_mulai, k.berlaku_sampai
+          FROM kunci_tamu AS k, json_each(k.izin) AS j
+          WHERE j.value = 'nonaktif_alarm'
+            AND ____ (
+              SELECT 1 FROM log_kunci AS l
+              WHERE l.payload ->> '$.kode' = ____
+            );
+      - level: 4
+        kind: solution
+        body: "NOT EXISTS berkorelasi: untuk setiap kunci, cek apakah kodenya pernah muncul di log."
+        insertSql: |
+          SELECT k.kode, k.unit, k.berlaku_mulai, k.berlaku_sampai
+          FROM kunci_tamu AS k, json_each(k.izin) AS j
+          WHERE j.value = 'nonaktif_alarm'
+            AND NOT EXISTS (
+              SELECT 1 FROM log_kunci AS l
+              WHERE l.payload ->> '$.kode' = k.kode
+            );
+    onComplete: "Dua kunci menunggu: KT-53059 untuk unit 21-07 (berlaku 26-27 Agustus) dan KT-53253 untuk 09-11 (29-30 Agustus). Unit 21-07 milik Paramita Kusumastuti, hakim. Bu Laras langsung menelepon tim lapangan."
+    suggestNote: { title: "Target berikutnya: 21-07 (KT-53059, 26-27 Agu, milik hakim Paramita) & 09-11 (KT-53253, 29-30 Agu)", tags: [bukti] }
+
+  # ───────────── 6 · pivot CASE + HAVING ─────────────
+  - id: perangkat-malam
+    title: "Akun yang bekerja lembur"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Untuk sesi_login akun 'ADM-01', hitung per perangkat_id: model (dari info), jumlah sesi siang
+      (jam 07 sampai 18) dan jumlah sesi malam (jam lainnya). Tampilkan hanya perangkat yang TIDAK
+      PERNAH dipakai siang.
+    concepts: [case, aggregate, group-by, having, json, date-time]
+    relatedTables: [sesi_login]
+    validator:
+      type: keyColumn
+      column: perangkat_id
+      compare: set
+      solution: |
+        SELECT perangkat_id,
+               info ->> '$.model' AS model,
+               SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 1 ELSE 0 END) AS siang,
+               SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 0 ELSE 1 END) AS malam
+        FROM sesi_login
+        WHERE akun_id = 'ADM-01'
+        GROUP BY perangkat_id
+        HAVING siang = 0;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT perangkat_id, info ->> '$.model' AS model, SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 1 ELSE 0 END) AS siang, SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 0 ELSE 1 END) AS malam FROM sesi_login WHERE akun_id = 'ADM-01' GROUP BY perangkat_id"
+          message: "Bagus, itu tabel lengkapnya: tiga perangkat. Sekarang saring hasil agregatnya dengan `HAVING siang = 0`. WHERE tidak bisa dipakai, karena `siang` baru ada setelah GROUP BY."
+        - sql: "SELECT perangkat_id, info ->> '$.model' AS model, COUNT(*) AS malam FROM sesi_login WHERE akun_id = 'ADM-01' AND (CAST(strftime('%H', waktu) AS INTEGER) < 7 OR CAST(strftime('%H', waktu) AS INTEGER) > 18) GROUP BY perangkat_id"
+          message: "Itu perangkat yang PERNAH dipakai malam, termasuk ponsel Sutrisno yang sesekali dipakai petang. Yang dicari perangkat yang TIDAK PERNAH dipakai siang: hitung keduanya dengan `SUM(CASE ...)` lalu `HAVING siang = 0`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Sutrisno bekerja di kantor pada jam kerja dan sesekali membuka aplikasi dari ponselnya di petang hari. Perangkat mana yang hanya muncul ketika semua orang tidur?"
+      - level: 2
+        kind: tables
+        body: "Jam diambil dengan `CAST(strftime('%H', waktu) AS INTEGER)`. Hitung bersyarat: `SUM(CASE WHEN jam BETWEEN 7 AND 18 THEN 1 ELSE 0 END)`. Model ada di `info ->> '$.model'`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT perangkat_id,
+                 info ->> '$.model' AS model,
+                 SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 1 ELSE 0 END) AS siang,
+                 SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN ____ ELSE ____ END) AS malam
+          FROM sesi_login
+          WHERE akun_id = 'ADM-01'
+          GROUP BY ____
+          HAVING ____ = 0;
+      - level: 4
+        kind: solution
+        body: "Pivot dengan SUM(CASE ...), lalu saring hasil agregat dengan HAVING."
+        insertSql: |
+          SELECT perangkat_id,
+                 info ->> '$.model' AS model,
+                 SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 1 ELSE 0 END) AS siang,
+                 SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) BETWEEN 7 AND 18 THEN 0 ELSE 1 END) AS malam
+          FROM sesi_login
+          WHERE akun_id = 'ADM-01'
+          GROUP BY perangkat_id
+          HAVING siang = 0;
+    onComplete: "DV-6D2DAF, sebuah Kirana K5 Pro: sepuluh sesi, semuanya antara 22.57 dan 00.30, tidak sekali pun siang hari. Komputer kantor dan ponsel Garuda G12 milik Sutrisno hampir selalu dipakai pada jam kerja. Ada orang lain yang memegang sandi ADM-01."
+    suggestNote: { title: "ADM-01 dipakai dari DV-6D2DAF (Kirana K5 Pro): 10 sesi, semuanya malam", tags: [bukti] }
+
+  # ───────────── 7 · JOIN + GROUP BY ─────────────
+  - id: jejak-perangkat
+    title: "Ponsel yang sama, akun yang lain"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Perangkat DV-6D2DAF pernah login ke akun apa saja? Tampilkan akun_id, peran, unit, nama pemilik
+      akun, dan jumlah sesinya.
+    concepts: [join, aggregate, group-by]
+    relatedTables: [sesi_login, akun_aplikasi, penduduk]
+    validator:
+      type: keyColumn
+      column: akun_id
+      compare: set
+      solution: |
+        SELECT s.akun_id, a.peran, a.unit, p.nama, COUNT(*) AS sesi
+        FROM sesi_login AS s
+        JOIN akun_aplikasi AS a ON a.id = s.akun_id
+        JOIN penduduk AS p ON p.nik = a.nik
+        WHERE s.perangkat_id = 'DV-6D2DAF'
+        GROUP BY s.akun_id, a.peran, a.unit, p.nama;
+    feedback:
+      rowCount: relative
+    hints:
+      - level: 1
+        kind: direction
+        body: "Orang jarang punya dua ponsel untuk dua akun. Kalau ponsel itu juga dipakai untuk akun lain, akun itu menunjuk ke pemiliknya."
+      - level: 2
+        kind: tables
+        body: "Saring `sesi_login.perangkat_id = 'DV-6D2DAF'`, sambungkan `akun_id` → `akun_aplikasi.id` → `penduduk.nik`, lalu `GROUP BY` akun."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT s.akun_id, a.peran, a.unit, p.nama, COUNT(*) AS sesi
+          FROM sesi_login AS s
+          JOIN akun_aplikasi AS a ON a.id = ____
+          JOIN penduduk AS p ON p.nik = ____
+          WHERE s.perangkat_id = 'DV-6D2DAF'
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: "Satu baris per akun yang pernah dibuka dari ponsel itu."
+        insertSql: |
+          SELECT s.akun_id, a.peran, a.unit, p.nama, COUNT(*) AS sesi
+          FROM sesi_login AS s
+          JOIN akun_aplikasi AS a ON a.id = s.akun_id
+          JOIN penduduk AS p ON p.nik = a.nik
+          WHERE s.perangkat_id = 'DV-6D2DAF'
+          GROUP BY s.akun_id, a.peran, a.unit, p.nama;
+    onComplete: "Dua akun. ADM-01 di malam hari, dan P-0278, akun penghuni unit 14-02 atas nama Hartini Wulandari, lima kali di siang hari. Hartini 69 tahun, pensiunan guru, dan ponselnya sendiri sebuah Nusa N5 Lite. Ia tidak tinggal sendirian di 14-02."
+    suggestNote: { title: "DV-6D2DAF juga membuka P-0278 (unit 14-02, a.n. Hartini Wulandari, 69 th)", tags: [bukti] }
+
+  # ───────────── 8 · CTE + JOIN rentang waktu + HAVING ─────────────
+  - id: kartu-lift
+    title: "Lift tidak pernah lupa"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Untuk kelima pembukaan pintu dengan kunci tamu (langkah 2), cari perjalanan log_lift ke lantai
+      unit itu dalam 15 menit SEBELUM pintu dibuka. Hitung untuk setiap kartu_id ada di berapa malam
+      pembobolan yang berbeda, lalu tampilkan kartu yang ada di kelima malam.
+    concepts: [cte, json, join, date-time, aggregate, having]
+    relatedTables: [log_kunci, laporan_kejadian, unit_apartemen, log_lift]
+    validator:
+      type: keyColumn
+      column: kartu_id
+      compare: set
+      solution: |
+        WITH bobol AS (
+          SELECT l.unit, l.waktu
+          FROM log_kunci AS l
+          JOIN laporan_kejadian AS r ON r.unit = l.unit
+          WHERE r.jenis = 'Pencurian'
+            AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai
+            AND l.payload ->> '$.metode' = 'kunci_tamu'
+        )
+        SELECT f.kartu_id, COUNT(DISTINCT b.unit) AS malam
+        FROM bobol AS b
+        JOIN unit_apartemen AS u ON u.kode = b.unit
+        JOIN log_lift AS f ON f.lantai_tujuan = u.lantai
+         AND f.waktu BETWEEN datetime(b.waktu, '-15 minutes') AND b.waktu
+        GROUP BY f.kartu_id
+        HAVING COUNT(DISTINCT b.unit) = 5;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH bobol AS (SELECT l.unit, l.waktu FROM log_kunci AS l JOIN laporan_kejadian AS r ON r.unit = l.unit WHERE r.jenis = 'Pencurian' AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai AND l.payload ->> '$.metode' = 'kunci_tamu') SELECT f.kartu_id, COUNT(DISTINCT b.unit) AS malam FROM bobol AS b JOIN unit_apartemen AS u ON u.kode = b.unit JOIN log_lift AS f ON f.lantai_tujuan = u.lantai AND f.waktu BETWEEN datetime(b.waktu, '-15 minutes') AND b.waktu GROUP BY f.kartu_id"
+          message: "Itu semua kartu yang naik ke lantai korban di jendela 15 menit: satpam yang sedang patroli, penghuni yang pulang larut. Yang hadir di KELIMA malam hanya satu. Tambahkan `HAVING COUNT(DISTINCT b.unit) = 5`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kunci tamu yang dipakai pencuri tidak punya izin lift. Dari lobi ke lantai 22 jalan kaki itu jauh. Ia pasti naik lift, dan lift hanya bergerak setelah kartu ditempelkan."
+      - level: 2
+        kind: tables
+        body: "Simpan lima pembukaan pintu di CTE `bobol` (unit, waktu). Sambungkan ke `unit_apartemen` untuk mendapat `lantai`, lalu ke `log_lift` dengan `f.lantai_tujuan = u.lantai AND f.waktu BETWEEN datetime(b.waktu, '-15 minutes') AND b.waktu`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH bobol AS (
+            SELECT l.unit, l.waktu
+            FROM log_kunci AS l
+            JOIN laporan_kejadian AS r ON r.unit = l.unit
+            WHERE r.jenis = 'Pencurian'
+              AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai
+              AND l.payload ->> '$.metode' = 'kunci_tamu'
+          )
+          SELECT f.kartu_id, COUNT(DISTINCT b.unit) AS malam
+          FROM bobol AS b
+          JOIN unit_apartemen AS u ON u.kode = b.unit
+          JOIN log_lift AS f ON f.lantai_tujuan = ____
+           AND f.waktu BETWEEN datetime(b.waktu, ____) AND b.waktu
+          GROUP BY f.kartu_id
+          HAVING ____ = 5;
+      - level: 4
+        kind: solution
+        body: "JOIN dengan rentang waktu, lalu hitung malam yang berbeda per kartu."
+        insertSql: |
+          WITH bobol AS (
+            SELECT l.unit, l.waktu
+            FROM log_kunci AS l
+            JOIN laporan_kejadian AS r ON r.unit = l.unit
+            WHERE r.jenis = 'Pencurian'
+              AND l.waktu BETWEEN r.periode_mulai AND r.periode_selesai
+              AND l.payload ->> '$.metode' = 'kunci_tamu'
+          )
+          SELECT f.kartu_id, COUNT(DISTINCT b.unit) AS malam
+          FROM bobol AS b
+          JOIN unit_apartemen AS u ON u.kode = b.unit
+          JOIN log_lift AS f ON f.lantai_tujuan = u.lantai
+           AND f.waktu BETWEEN datetime(b.waktu, '-15 minutes') AND b.waktu
+          GROUP BY f.kartu_id
+          HAVING COUNT(DISTINCT b.unit) = 5;
+    onComplete: "Satu kartu: KA-0108. Di setiap malam pembobolan, kartu itu naik dari lantai 14 empat sampai sembilan menit sebelum pintu terbuka, lalu kembali ke lantai 14 setengah jam kemudian. Kartu satpam KA-0282 muncul di tiga malam: ia memang patroli setiap dua jam."
+    suggestNote: { title: "KA-0108 naik dari lantai 14 ke lantai korban di kelima malam; KA-0282 (satpam) 3 malam", tags: [bukti] }
+
+  # ───────────── 9 · JOIN ─────────────
+  - id: pemegang-kartu
+    title: "Pemilik kartu dari lantai 14"
+    story: { file: story/langkah-9.md }
+    objective: >
+      Siapa pemegang kartu KA-0108? Tampilkan nama, pekerjaan, unit kartunya, dan status penghuninya
+      di unit itu.
+    concepts: [join]
+    relatedTables: [kartu_akses, penduduk, penghuni]
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        SELECT p.nama, p.pekerjaan, k.unit, h.status
+        FROM kartu_akses AS k
+        JOIN penduduk AS p ON p.nik = k.nik
+        LEFT JOIN penghuni AS h ON h.nik = k.nik AND h.unit = k.unit
+        WHERE k.id = 'KA-0108';
+    feedback:
+      rowCount: relative
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kartu itu terdaftar atas nama seseorang. Apakah ia tinggal di unit yang sama dengan akun P-0278?"
+      - level: 2
+        kind: tables
+        body: "`kartu_akses.nik` → `penduduk.nik`. Status penghuni ada di `penghuni` (cocokkan `nik` dan `unit`)."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama, p.pekerjaan, k.unit, h.status
+          FROM kartu_akses AS k
+          JOIN penduduk AS p ON p.nik = ____
+          LEFT JOIN penghuni AS h ON h.nik = k.nik AND h.unit = ____
+          WHERE k.id = 'KA-0108';
+      - level: 4
+        kind: solution
+        body: "Dua JOIN sederhana."
+        insertSql: |
+          SELECT p.nama, p.pekerjaan, k.unit, h.status
+          FROM kartu_akses AS k
+          JOIN penduduk AS p ON p.nik = k.nik
+          LEFT JOIN penghuni AS h ON h.nik = k.nik AND h.unit = k.unit
+          WHERE k.id = 'KA-0108';
+    onComplete: "Yudistira Anggara, 35 tahun, teknisi sistem keamanan, tinggal di 14-02 bersama ibunya, Hartini Wulandari. Unit yang sama dengan akun P-0278. Menurut berkas pengelola, ia bagian dari tim vendor yang memasang KunciKita di Menara Bahari tahun 2022."
+    suggestNote: { title: "KA-0108 = Yudistira Anggara, teknisi sistem keamanan, 14-02 (anak Hartini)", tags: [bukti] }
+
+  # ───────────── 10 · json_each + JOIN antar-JSON ─────────────
+  - id: barang-di-lapak
+    title: "Barang curian di etalase daring"
+    story: { file: story/langkah-10.md }
+    objective: >
+      Kolom barang di laporan pencurian berisi array JSON beserta nomor seri. Bongkar dengan json_each,
+      cocokkan seri-nya dengan seri di spesifikasi iklan, lalu tampilkan seri, judul, harga, nama_lapak,
+      nomor_hp lapak, dan nama penduduk pemilik nomor itu.
+    concepts: [json, join, left-join]
+    relatedTables: [laporan_kejadian, iklan, lapak_daring, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: seri
+          compare: set
+          solution: |
+            SELECT j.value ->> '$.seri' AS seri, i.judul, i.harga, lp.nama_lapak, lp.nomor_hp, p.nama
+            FROM laporan_kejadian AS r, json_each(r.barang) AS j
+            JOIN iklan AS i ON i.spesifikasi ->> '$.seri' = j.value ->> '$.seri'
+            JOIN lapak_daring AS lp ON lp.id = i.lapak_id
+            LEFT JOIN penduduk AS p ON p.nomor_hp = lp.nomor_hp
+            WHERE r.jenis = 'Pencurian';
+        - type: queryUses
+          require: [json]
+          severity: block
+          message: "Hasilnya benar, tapi langkah ini melatih `json_each(r.barang)` untuk membongkar daftar barang yang hilang."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT j.value ->> '$.seri' AS seri, i.judul, i.harga, lp.nama_lapak, lp.nomor_hp FROM laporan_kejadian AS r, json_each(r.barang) AS j JOIN iklan AS i ON i.spesifikasi ->> '$.model' = j.value ->> '$.nama' JOIN lapak_daring AS lp ON lp.id = i.lapak_id WHERE r.jenis = 'Pencurian'"
+          message: "Mencocokkan MODEL menghasilkan ribuan iklan: laptop dengan model sama dijual di mana-mana. Nomor seri unik untuk setiap barang. Cocokkan `j.value ->> '$.seri'` dengan `i.spesifikasi ->> '$.seri'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pencuri jarang menyimpan barang curian lama-lama. Nomor seri tidak bisa berbohong."
+      - level: 2
+        kind: tables
+        body: "`FROM laporan_kejadian AS r, json_each(r.barang) AS j` memberi satu baris per barang. `j.value` adalah objek JSON, jadi seri-nya `j.value ->> '$.seri'`. Di iklan: `i.spesifikasi ->> '$.seri'`. Lapak → `penduduk` lewat `nomor_hp`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT j.value ->> '$.seri' AS seri, i.judul, i.harga, lp.nama_lapak, lp.nomor_hp, p.nama
+          FROM laporan_kejadian AS r, json_each(____) AS j
+          JOIN iklan AS i ON i.spesifikasi ->> '$.seri' = j.value ->> ____
+          JOIN lapak_daring AS lp ON lp.id = i.lapak_id
+          LEFT JOIN penduduk AS p ON p.nomor_hp = ____
+          WHERE r.jenis = 'Pencurian';
+      - level: 4
+        kind: solution
+        body: "JSON di dua sisi JOIN: elemen array di kiri, objek spesifikasi di kanan."
+        insertSql: |
+          SELECT j.value ->> '$.seri' AS seri, i.judul, i.harga, lp.nama_lapak, lp.nomor_hp, p.nama
+          FROM laporan_kejadian AS r, json_each(r.barang) AS j
+          JOIN iklan AS i ON i.spesifikasi ->> '$.seri' = j.value ->> '$.seri'
+          JOIN lapak_daring AS lp ON lp.id = i.lapak_id
+          LEFT JOIN penduduk AS p ON p.nomor_hp = lp.nomor_hp
+          WHERE r.jenis = 'Pencurian'
+          ORDER BY i.waktu_tayang;
+    onComplete: "Tiga belas barang curian, satu lapak: Gawai Seken Bahari. Semuanya tayang satu sampai empat hari setelah pembobolan, harganya 30% di bawah pasaran. Nomor lapaknya milik Yudistira Anggara. Dua perhiasan tanpa nomor seri tidak muncul."
+    suggestNote: { title: "13 barang curian dijual lapak Gawai Seken Bahari, nomor HP milik Yudistira Anggara", tags: [bukti] }
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Yudistira Anggara"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Sutrisno Hadiwijaya", note: "Kunci-kunci itu memang dibuat dengan akun ADM-01 milik Sutrisno, tapi dari ponsel Kirana K5 Pro yang tidak pernah ia pegang, dan selalu tengah malam." }
+    - { name: "Hartini Wulandari", note: "Akun P-0278 memang atas nama Hartini, tapi kartu yang naik lift di kelima malam bukan kartunya. Ia 69 tahun dan tidur sejak pukul sembilan." }
+    - { name: "Darto Suwignyo", note: "Darto satpam yang patroli setiap dua jam. Kartunya muncul di tiga malam, tidak di kelimanya, dan ia tidak punya akses ke aplikasi KunciKita." }
+    - { name: "Sri Rejeki Lestaluhu", note: "Sri membuka 11-05 dengan kartunya sendiri pada Jumat sore untuk menyiram tanaman, atas permintaan pemiliknya. Pembobolan terjadi dua hari kemudian, dini hari, dengan kunci tamu." }
+    - { name: "Yosef Matulessy", note: "Yosef teknisi vendor. Kunci yang ia buat hanya ber-izin mode_servis, selalu siang hari, dan tidak ada yang dipakai di unit korban." }
+    - { name: "Nirmala Sitepu", note: "Nirmala memegang akun ADM-02. Tidak ada satu pun kunci pembobolan yang dibuat dari akun itu." }
+    - { name: "Paramita Kusumastuti", note: "Paramita pemilik unit 21-07, calon korban berikutnya, bukan pelaku." }
+  defaultWrongNote: "Orang ini tidak terhubung dengan kunci tamu nakal, ponsel yang membuka akun ADM-01, maupun kartu lift di malam-malam pembobolan."
+  arrest:
+    scene: penangkapan-unit-21-07
+    subtitle: "Pintu 21-07 terbuka tepat waktu. Kali ini ada yang menunggu di dalam. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }
