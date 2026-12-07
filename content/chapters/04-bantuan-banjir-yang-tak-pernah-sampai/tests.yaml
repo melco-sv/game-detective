@@ -1,0 +1,114 @@
+# Uji konten Bab 4 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Nilai di bawah berasal dari scripts/seed/ch04.ts (deterministik).
+steps:
+  total-donasi:
+    pass:
+      - "SELECT COUNT(*), SUM(jumlah) FROM donasi_masuk"
+      - "select sum(jumlah) as total, count(id) as banyak from donasi_masuk"
+    fail:
+      - "SELECT COUNT(*), SUM(jumlah) FROM donasi_masuk WHERE id_posko = 1"
+      - "SELECT SUM(jumlah) FROM donasi_masuk"
+      - "SELECT 15000, 87597274000"
+    expectMistake:
+      - { sql: "SELECT COUNT(*), COUNT(jumlah) FROM donasi_masuk", mistake: 0 }
+      - { sql: "SELECT COUNT(*), SUM(jumlah) FROM donasi_masuk WHERE id_posko = 1", mistake: 1 }
+      - { sql: "SELECT COUNT(*), AVG(jumlah) FROM donasi_masuk", mistake: 2 }
+
+  donasi-per-posko:
+    pass:
+      - "SELECT p.nama_posko, COUNT(*), SUM(d.jumlah) FROM donasi_masuk d JOIN posko_bantuan p ON d.id_posko = p.id_posko GROUP BY p.nama_posko"
+      - "SELECT p.nama_posko, COUNT(*) AS n, SUM(d.jumlah) AS total FROM posko_bantuan p JOIN donasi_masuk d ON p.id_posko = d.id_posko GROUP BY p.id_posko ORDER BY total DESC"
+      - "SELECT SUM(donasi_masuk.jumlah), COUNT(donasi_masuk.id), posko_bantuan.nama_posko FROM donasi_masuk INNER JOIN posko_bantuan ON posko_bantuan.id_posko = donasi_masuk.id_posko GROUP BY posko_bantuan.id_posko, posko_bantuan.nama_posko"
+    fail:
+      - "SELECT id_posko, COUNT(*), SUM(jumlah) FROM donasi_masuk GROUP BY id_posko"
+      - "SELECT p.nama_posko, COUNT(*), SUM(d.jumlah) FROM donasi_masuk d JOIN posko_bantuan p ON d.id_posko = p.id_posko GROUP BY p.nama_posko ORDER BY 3 DESC LIMIT 5"
+      - "SELECT p.nama_posko, SUM(d.jumlah) FROM donasi_masuk d JOIN posko_bantuan p ON d.id_posko = p.id_posko GROUP BY p.nama_posko"
+    expectMistake:
+      - { sql: "SELECT id_posko, COUNT(*), SUM(jumlah) FROM donasi_masuk GROUP BY id_posko", mistake: 0 }
+      - { sql: "SELECT p.nama_posko, COUNT(*), SUM(d.jumlah) FROM donasi_masuk d JOIN posko_bantuan p ON d.id_posko = p.id_posko", mistake: 1 }
+      - { sql: "SELECT p.nama_posko, COUNT(*), SUM(d.jumlah) FROM donasi_masuk d JOIN posko_bantuan p GROUP BY p.nama_posko", mistake: 2 }
+
+  isi-penyaluran-induk:
+    pass:
+      - "SELECT jenis, COUNT(*), SUM(jumlah) FROM penyaluran WHERE id_posko = 1 GROUP BY jenis"
+      - "SELECT SUM(jumlah) AS total, COUNT(*) AS kali, jenis FROM penyaluran WHERE id_posko = 1 GROUP BY jenis ORDER BY total DESC"
+      - "SELECT y.jenis, COUNT(*), SUM(y.jumlah) FROM penyaluran y JOIN posko_bantuan p ON p.id_posko = y.id_posko WHERE p.nama_posko = 'Posko Induk Kembangsari' GROUP BY y.jenis"
+    fail:
+      - "SELECT jenis, COUNT(*), SUM(jumlah) FROM penyaluran GROUP BY jenis"
+      - "SELECT jenis, COUNT(*), SUM(jumlah) FROM penyaluran WHERE id_posko = 1 AND jenis <> 'Tunai' GROUP BY jenis"
+    expectMistake:
+      - { sql: "SELECT jenis, COUNT(*), SUM(jumlah) FROM penyaluran GROUP BY jenis", mistake: 0 }
+      - { sql: "SELECT jenis, COUNT(*), SUM(jumlah) FROM penyaluran WHERE id_posko = 1", mistake: 1 }
+
+  alamat-padat:
+    pass:
+      - "SELECT alamat, COUNT(*) FROM penerima_bantuan GROUP BY alamat HAVING COUNT(*) > 20"
+      - "SELECT alamat, COUNT(id_penerima) AS n FROM penerima_bantuan GROUP BY alamat HAVING n > 20 ORDER BY n DESC"
+      - "SELECT alamat FROM penerima_bantuan GROUP BY alamat HAVING COUNT(*) >= 21"
+    fail:
+      - "SELECT alamat, COUNT(*) FROM penerima_bantuan GROUP BY alamat"
+      - "SELECT alamat, COUNT(*) FROM penerima_bantuan GROUP BY alamat ORDER BY 2 DESC LIMIT 4"
+      - "SELECT alamat, COUNT(*) FROM penerima_bantuan GROUP BY alamat HAVING COUNT(*) > 60"
+    expectMistake:
+      - { sql: "SELECT alamat, COUNT(*) FROM penerima_bantuan GROUP BY alamat", mistake: 0 }
+      - { sql: "SELECT alamat, COUNT(*) FROM penerima_bantuan GROUP BY alamat HAVING COUNT(*) > 200", mistake: 1 }
+
+  rekening-penampung:
+    pass:
+      - "SELECT no_rekening_tujuan, COUNT(DISTINCT id_penerima), SUM(jumlah) FROM penyaluran WHERE jenis = 'Tunai' GROUP BY no_rekening_tujuan HAVING COUNT(DISTINCT id_penerima) > 5"
+      - "SELECT no_rekening_tujuan, COUNT(DISTINCT id_penerima) AS orang FROM penyaluran WHERE jenis = 'Tunai' AND id_posko = 1 GROUP BY no_rekening_tujuan HAVING orang > 5"
+      - "SELECT no_rekening_tujuan FROM penyaluran WHERE no_rekening_tujuan IS NOT NULL GROUP BY no_rekening_tujuan HAVING COUNT(DISTINCT id_penerima) > 5"
+    fail:
+      - "SELECT no_rekening_tujuan, COUNT(*), SUM(jumlah) FROM penyaluran WHERE jenis = 'Tunai' GROUP BY no_rekening_tujuan HAVING COUNT(*) > 5"
+      - "SELECT no_rekening_tujuan, COUNT(DISTINCT id_penerima) FROM penyaluran WHERE jenis <> 'Tunai' GROUP BY no_rekening_tujuan HAVING COUNT(DISTINCT id_penerima) > 5"
+      - "SELECT no_rekening_tujuan, COUNT(*) FROM penyaluran WHERE jenis = 'Tunai' GROUP BY no_rekening_tujuan HAVING COUNT(*) > 100"
+    expectMistake:
+      - { sql: "SELECT no_rekening_tujuan, COUNT(*), SUM(jumlah) FROM penyaluran WHERE jenis = 'Tunai' GROUP BY no_rekening_tujuan HAVING COUNT(*) > 5", mistake: 0 }
+
+  pemilik-rekening:
+    pass:
+      - "SELECT r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi, SUM(p.jumlah) FROM penyaluran p JOIN rekening r ON p.no_rekening_tujuan = r.no_rekening WHERE p.id_posko = 1 AND p.jenis = 'Tunai' GROUP BY r.no_rekening"
+      - "SELECT r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi, SUM(p.jumlah) AS total FROM rekening r JOIN penyaluran p ON r.no_rekening = p.no_rekening_tujuan WHERE p.id_posko = 1 GROUP BY r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi"
+    fail:
+      - "SELECT r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi, SUM(p.jumlah) FROM penyaluran p JOIN rekening r ON p.no_rekening_tujuan = r.no_rekening WHERE p.jenis = 'Tunai' GROUP BY r.no_rekening"
+      - "SELECT r.nama_pemilik, SUM(p.jumlah) FROM penyaluran p JOIN rekening r ON p.no_rekening_tujuan = r.no_rekening WHERE p.id_posko = 1 AND p.jenis = 'Tunai'"
+      - "SELECT nama_pemilik, tanggal_buka, nomor_hp_notifikasi FROM rekening WHERE tanggal_buka >= '2026-07-01'"
+    expectMistake:
+      - { sql: "SELECT r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi, SUM(p.jumlah) FROM penyaluran p JOIN rekening r ON p.no_rekening_tujuan = r.no_rekening WHERE p.id_posko = 1 AND p.jenis = 'Tunai'", mistake: 0 }
+      - { sql: "SELECT r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi, SUM(p.jumlah) FROM penyaluran p JOIN rekening r ON p.no_rekening_tujuan = r.no_rekening WHERE p.jenis = 'Tunai' GROUP BY r.no_rekening", mistake: 1 }
+
+  nomor-notifikasi:
+    pass:
+      - "SELECT pd.nama, r.nomor_hp_notifikasi, COUNT(*) FROM rekening r JOIN penduduk pd ON r.nomor_hp_notifikasi = pd.nomor_hp GROUP BY r.nomor_hp_notifikasi, pd.nama HAVING COUNT(*) > 2"
+      - "SELECT pd.nama, COUNT(*) AS n FROM penduduk pd JOIN rekening r ON pd.nomor_hp = r.nomor_hp_notifikasi GROUP BY pd.nik HAVING n > 2"
+      - "SELECT pd.nama FROM rekening r JOIN penduduk pd ON r.nomor_hp_notifikasi = pd.nomor_hp GROUP BY pd.nomor_hp HAVING COUNT(r.no_rekening) >= 3"
+    fail:
+      - "SELECT pd.nama, COUNT(*) FROM rekening r JOIN penduduk pd ON r.nomor_hp_notifikasi = pd.nomor_hp GROUP BY pd.nama HAVING COUNT(*) > 2"
+      - "SELECT pd.nama, r.nomor_hp_notifikasi, COUNT(*) FROM rekening r JOIN penduduk pd ON r.nomor_hp_notifikasi = pd.nomor_hp GROUP BY r.nomor_hp_notifikasi, pd.nama"
+      - "SELECT nama FROM penduduk WHERE nomor_hp = '085201550228'"
+    expectMistake:
+      - { sql: "SELECT pd.nama, COUNT(*) FROM rekening r JOIN penduduk pd ON r.nomor_hp_notifikasi = pd.nomor_hp GROUP BY pd.nama HAVING COUNT(*) > 2", mistake: 0 }
+      - { sql: "SELECT pd.nama, r.nomor_hp_notifikasi, COUNT(*) FROM rekening r JOIN penduduk pd ON r.nomor_hp_notifikasi = pd.nomor_hp GROUP BY r.nomor_hp_notifikasi, pd.nama", mistake: 1 }
+
+  pemasok-satu-posko:
+    pass:
+      - "SELECT pemasok, COUNT(DISTINCT id_posko), SUM(jumlah) FROM nota_logistik GROUP BY pemasok HAVING COUNT(DISTINCT id_posko) = 1 AND SUM(jumlah) > 100000000"
+      - "SELECT pemasok, SUM(jumlah) AS total FROM nota_logistik GROUP BY pemasok HAVING total > 100000000 AND COUNT(DISTINCT id_posko) < 2"
+    fail:
+      - "SELECT pemasok, COUNT(DISTINCT id_posko), SUM(jumlah) FROM nota_logistik GROUP BY pemasok HAVING COUNT(DISTINCT id_posko) = 1"
+      - "SELECT pemasok, COUNT(DISTINCT id_posko), SUM(jumlah) FROM nota_logistik GROUP BY pemasok HAVING SUM(jumlah) > 100000000"
+      - "SELECT DISTINCT pemasok FROM nota_logistik WHERE pemasok = 'CV Tirta Arunika'"
+    expectMistake:
+      - { sql: "SELECT pemasok, COUNT(DISTINCT id_posko), SUM(jumlah) FROM nota_logistik GROUP BY pemasok HAVING COUNT(DISTINCT id_posko) = 1", mistake: 0 }
+      - { sql: "SELECT pemasok, COUNT(DISTINCT id_posko), SUM(jumlah) FROM nota_logistik GROUP BY pemasok HAVING SUM(jumlah) > 100000000", mistake: 1 }
+
+  penyetuju-nota:
+    pass:
+      - "SELECT pd.nama, COUNT(*), SUM(n.jumlah) FROM nota_logistik n JOIN penduduk pd ON n.nik_penyetuju = pd.nik WHERE n.pemasok = 'CV Tirta Arunika' GROUP BY pd.nik, pd.nama"
+      - "SELECT pd.nama, COUNT(n.id) AS jumlah_nota FROM penduduk pd JOIN nota_logistik n ON pd.nik = n.nik_penyetuju WHERE n.pemasok LIKE '%Tirta%' GROUP BY pd.nama"
+    fail:
+      - "SELECT pd.nama, COUNT(*), SUM(n.jumlah) FROM nota_logistik n JOIN penduduk pd ON n.nik_penyetuju = pd.nik WHERE n.id_posko = 1 GROUP BY pd.nik, pd.nama"
+      - "SELECT pd.nama, COUNT(*), SUM(n.jumlah) FROM nota_logistik n JOIN penduduk pd ON n.nik_penyetuju = pd.nik GROUP BY pd.nik, pd.nama"
+    expectMistake:
+      - { sql: "SELECT pd.nama, COUNT(*), SUM(n.jumlah) FROM nota_logistik n JOIN penduduk pd ON n.nik_penyetuju = pd.nik WHERE n.id_posko = 1 GROUP BY pd.nik, pd.nama", mistake: 0 }
+      - { sql: "SELECT pd.nama, COUNT(*), SUM(n.jumlah) FROM nota_logistik n JOIN penduduk pd ON n.nik_penyetuju = pd.nik GROUP BY pd.nik, pd.nama", mistake: 1 }

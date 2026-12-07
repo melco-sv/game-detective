@@ -1,0 +1,715 @@
+formatVersion: 1
+id: ch04-bantuan-banjir-yang-tak-pernah-sampai
+slug: bantuan-banjir-yang-tak-pernah-sampai
+order: 4
+version: 1.0.0
+locale: id-ID
+title: "Bantuan Banjir yang Tak Pernah Sampai"
+tagline: "Satu baris bisa berbohong. Seribu baris yang dijumlahkan tidak."
+synopsis: >
+  Banjir merendam Distrik Kembangsari. Posko relawan mengumpulkan donasi miliaran rupiah,
+  tetapi warga mengaku hanya menerima mi instan dan selimut. Koordinator posko, wajah posko
+  di media lokal, menuding bendaharanya yang kini menghilang. Belasan ribu baris donasi dan
+  penyaluran terlalu banyak untuk dibaca satu per satu; kali ini kamu harus merangkumnya.
+difficulty: menengah
+estimatedMinutes: 40
+concepts: [aggregate, group-by, having, distinct, join]
+engine: sqlite
+violence: none
+# unlock: default (terbuka setelah Bab 3 selesai)
+setting: { city: Wiralaga, district: "Kembangsari", date: "2026-07-20", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; menulis petunjuk di panel Bantuan" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch04.ts (npm run content:seed:ch04). Jangan diedit manual.
+  seed:
+    - seed/01_laporan_kejadian.sql
+    - seed/02_penduduk.sql
+    - seed/03_posko_bantuan.sql
+    - seed/04_donasi_masuk.sql
+    - seed/05_rekening.sql
+    - seed/06_penerima_bantuan.sql
+    - seed/07_penyaluran.sql
+    - seed/08_nota_logistik.sql
+  tables:
+    - name: laporan_kejadian
+      label: "Laporan Kejadian"
+      icon: dokumen
+      description: "Laporan yang masuk ke DID terkait banjir Kembangsari, 1-19 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor laporan" }
+        - { name: tanggal, type: TEXT, description: "Tanggal laporan (YYYY-MM-DD)", example: "2026-07-18" }
+        - { name: distrik, type: TEXT, description: "Distrik di Wiralaga", example: "Kembangsari" }
+        - { name: lokasi, type: TEXT, description: "Lokasi kejadian" }
+        - { name: jenis, type: TEXT, description: "Jenis laporan" }
+        - { name: keterangan, type: TEXT, description: "Uraian singkat" }
+    - name: posko_bantuan
+      label: "Posko Bantuan"
+      icon: peta
+      description: "Empat puluh posko bantuan banjir di Distrik Kembangsari beserta koordinator dan bendaharanya."
+      columns:
+        - { name: id_posko, type: INTEGER, key: PK, description: "Nomor posko", example: "1" }
+        - { name: nama_posko, type: TEXT, description: "Nama posko", example: "Posko Induk Kembangsari" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan tempat posko berdiri" }
+        - { name: nik_koordinator, type: TEXT, key: FK, references: penduduk.nik, description: "NIK koordinator posko" }
+        - { name: nik_bendahara, type: TEXT, key: FK, references: penduduk.nik, description: "NIK bendahara posko" }
+    - name: donasi_masuk
+      label: "Donasi Masuk"
+      icon: bank
+      description: "Setiap donasi yang masuk ke posko, 1-17 Juli 2026. Jumlah dalam rupiah."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor donasi" }
+        - { name: tanggal, type: TEXT, description: "Tanggal donasi (YYYY-MM-DD)" }
+        - { name: nama_donatur, type: TEXT, description: "Nama donatur, nama perusahaan, atau 'Anonim'" }
+        - { name: nik_donatur, type: TEXT, key: FK, references: penduduk.nik, description: "NIK donatur perorangan. NULL untuk perusahaan dan donatur anonim." }
+        - { name: jumlah, type: INTEGER, description: "Besar donasi (rupiah)", example: "250000" }
+        - { name: id_posko, type: INTEGER, key: FK, references: posko_bantuan.id_posko, description: "Posko penerima donasi" }
+        - { name: metode, type: TEXT, description: "'Transfer', 'QRIS', atau 'Tunai'" }
+    - name: penerima_bantuan
+      label: "Penerima Bantuan"
+      icon: orang
+      description: "Daftar warga penerima bantuan yang diisi petugas tiap posko."
+      columns:
+        - { name: id_penerima, type: INTEGER, key: PK, description: "Nomor penerima" }
+        - { name: nik, type: TEXT, description: "NIK yang ditulis petugas (belum diverifikasi)" }
+        - { name: nama, type: TEXT, description: "Nama penerima" }
+        - { name: alamat, type: TEXT, description: "Alamat rumah penerima", example: "Jl. Nangka No. 12" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan" }
+        - { name: id_posko, type: INTEGER, key: FK, references: posko_bantuan.id_posko, description: "Posko tempat penerima terdaftar" }
+        - { name: tanggal_daftar, type: TEXT, description: "Tanggal didaftarkan (YYYY-MM-DD)" }
+        - { name: no_rekening, type: TEXT, description: "Rekening untuk bantuan tunai. Satu keluarga boleh memakai satu rekening bersama." }
+    - name: penyaluran
+      label: "Penyaluran Bantuan"
+      icon: buku
+      description: "Setiap bantuan yang disalurkan posko ke penerima, 1-17 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor penyaluran" }
+        - { name: tanggal, type: TEXT, description: "Tanggal (YYYY-MM-DD)" }
+        - { name: id_posko, type: INTEGER, key: FK, references: posko_bantuan.id_posko, description: "Posko yang menyalurkan" }
+        - { name: id_penerima, type: INTEGER, key: FK, references: penerima_bantuan.id_penerima, description: "Penerima bantuan" }
+        - { name: jenis, type: TEXT, description: "Jenis bantuan", example: "Mi instan" }
+        - { name: jumlah, type: INTEGER, description: "Nilai bantuan (rupiah)" }
+        - { name: no_rekening_tujuan, type: TEXT, key: FK, references: rekening.no_rekening, description: "Rekening tujuan transfer. Hanya terisi untuk jenis 'Tunai'." }
+    - name: rekening
+      label: "Data Rekening Bank"
+      icon: bank
+      description: "Rekening bank (bank fiktif) yang terkait dengan perkara ini, dari surat permintaan DID ke bank."
+      columns:
+        - { name: no_rekening, type: TEXT, key: PK, description: "Nomor rekening" }
+        - { name: bank, type: TEXT, description: "Nama bank" }
+        - { name: nik_pemilik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemilik. NULL untuk rekening lembaga atau usaha." }
+        - { name: nama_pemilik, type: TEXT, description: "Nama pemilik rekening" }
+        - { name: nomor_hp_notifikasi, type: TEXT, description: "Nomor HP yang menerima SMS notifikasi setiap transaksi" }
+        - { name: tanggal_buka, type: TEXT, description: "Tanggal rekening dibuka (YYYY-MM-DD)" }
+    - name: nota_logistik
+      label: "Nota Logistik"
+      icon: dokumen
+      description: "Nota belanja dan jasa yang dibayar dari kas posko, beserta siapa yang menyetujuinya."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor nota" }
+        - { name: tanggal, type: TEXT, description: "Tanggal nota (YYYY-MM-DD)" }
+        - { name: id_posko, type: INTEGER, key: FK, references: posko_bantuan.id_posko, description: "Posko yang membayar" }
+        - { name: pemasok, type: TEXT, description: "Nama pemasok atau penyedia jasa" }
+        - { name: uraian, type: TEXT, description: "Isi nota" }
+        - { name: jumlah, type: INTEGER, description: "Nilai nota (rupiah)" }
+        - { name: no_rekening_pemasok, type: TEXT, key: FK, references: rekening.no_rekening, description: "Rekening pemasok yang dibayar" }
+        - { name: nik_penyetuju, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pengurus posko yang menyetujui pembayaran" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap (bisa sama untuk orang berbeda)" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+        - { name: no_kk, type: TEXT, description: "Nomor Kartu Keluarga. Anggota satu keluarga punya no_kk yang sama." }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP terdaftar. NULL bila tidak punya nomor terdaftar." }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · fungsi agregat: COUNT + SUM ─────────────
+  - id: total-donasi
+    title: "Miliaran di atas kertas"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Hitung berapa kali donasi masuk dan berapa total rupiahnya, untuk SEMUA posko.
+      Hasilnya satu baris dengan dua kolom: jumlah donasi dan total rupiah.
+    concepts: [aggregate]
+    relatedTables: [donasi_masuk]
+    starterSql: "SELECT * FROM donasi_masuk LIMIT 10;"
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT COUNT(*) AS jumlah_donasi, SUM(jumlah) AS total
+            FROM donasi_masuk;
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [aggregate]
+          severity: block
+          message: "Angkanya benar, tapi langkah ini melatih fungsi agregat. Biarkan `COUNT` dan `SUM` yang menghitung."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT COUNT(*), COUNT(jumlah) FROM donasi_masuk"
+          message: "Dua angkanya sama, karena COUNT hanya menghitung BARIS. Untuk menjumlahkan nilai rupiah pakai SUM(jumlah)."
+        - sql: "SELECT COUNT(*), SUM(jumlah) FROM donasi_masuk WHERE id_posko = 1"
+          message: "Itu baru Posko Induk. Yang diminta donasi untuk SEMUA posko: buang WHERE-nya."
+        - sql: "SELECT COUNT(*), AVG(jumlah) FROM donasi_masuk"
+          message: "AVG menghitung rata-rata, bukan total. Pakai SUM(jumlah)."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Belasan ribu baris tidak perlu dibaca satu per satu. Fungsi agregat merangkum semua baris jadi satu angka."
+      - level: 2
+        kind: tables
+        body: "Sheet `donasi_masuk`. `COUNT(*)` menghitung baris, `SUM(jumlah)` menjumlahkan isi kolom `jumlah`. Keduanya boleh ditulis dalam satu SELECT."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT ____(*) AS jumlah_donasi,
+                 ____(jumlah) AS total
+          FROM donasi_masuk;
+      - level: 4
+        kind: solution
+        body: |
+          - `COUNT(*)` -> banyaknya baris, yaitu banyaknya donasi.
+          - `SUM(jumlah)` -> total rupiah semua donasi.
+          - `AS ...` memberi nama kolom supaya hasilnya mudah dibaca.
+        insertSql: |
+          SELECT COUNT(*) AS jumlah_donasi,
+                 SUM(jumlah) AS total
+          FROM donasi_masuk;
+    onComplete: "15.000 donasi, total Rp 87,6 miliar dalam tujuh belas hari. Uang sebanyak itu seharusnya cukup untuk jauh lebih dari mi instan dan selimut."
+    suggestNote: { title: "Donasi total: 15.000 kali, Rp 87,6 miliar", tags: [laporan] }
+
+  # ───────────── 2 · GROUP BY setelah JOIN ─────────────
+  - id: donasi-per-posko
+    title: "Ke posko mana uangnya pergi"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Untuk SETIAP posko, tampilkan nama_posko, berapa kali donasi masuk, dan total rupiahnya.
+      Boleh diurutkan dari total terbesar.
+    concepts: [aggregate, group-by, join]
+    relatedTables: [donasi_masuk, posko_bantuan]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT p.nama_posko, COUNT(*) AS jumlah_donasi, SUM(d.jumlah) AS total
+            FROM donasi_masuk AS d
+            JOIN posko_bantuan AS p ON d.id_posko = p.id_posko
+            GROUP BY p.nama_posko;
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [join, group-by]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih GROUP BY setelah JOIN. Sambungkan `donasi_masuk` ke `posko_bantuan` dan kelompokkan per posko dalam satu query."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT id_posko, COUNT(*), SUM(jumlah) FROM donasi_masuk GROUP BY id_posko"
+          message: "Pengelompokannya sudah benar, tapi nomor posko tidak berarti apa-apa bagi pembaca laporan. JOIN ke `posko_bantuan` dan tampilkan `nama_posko`."
+        - sql: "SELECT p.nama_posko, COUNT(*), SUM(d.jumlah) FROM donasi_masuk d JOIN posko_bantuan p ON d.id_posko = p.id_posko"
+          message: "Hanya satu baris. Tanpa GROUP BY, COUNT dan SUM meringkas SEMUA donasi jadi satu. Tambahkan `GROUP BY p.nama_posko` supaya ringkasannya dibuat per posko."
+        - sql: "SELECT p.nama_posko, COUNT(*), SUM(d.jumlah) FROM donasi_masuk d JOIN posko_bantuan p GROUP BY p.nama_posko"
+          message: "Setiap posko menerima 15.000 donasi? Tanpa `ON`, setiap donasi dipasangkan ke SEMUA posko. Tambahkan `ON d.id_posko = p.id_posko`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Langkah 1 merangkum semua donasi jadi satu baris. GROUP BY membuat ringkasan yang sama, tapi satu baris untuk setiap kelompok."
+      - level: 2
+        kind: tables
+        body: "`donasi_masuk.id_posko` cocok dengan `posko_bantuan.id_posko`. Setelah JOIN, kelompokkan dengan `GROUP BY p.nama_posko`. Untuk mengurutkan: `ORDER BY total DESC`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama_posko, COUNT(*) AS jumlah_donasi, SUM(d.jumlah) AS total
+          FROM donasi_masuk AS d
+          JOIN posko_bantuan AS p ON d.____ = p.____
+          GROUP BY ____
+          ORDER BY total DESC;
+      - level: 4
+        kind: solution
+        body: |
+          - JOIN -> setiap donasi mendapat nama poskonya.
+          - `GROUP BY p.nama_posko` -> baris-baris donasi dikumpulkan per posko.
+          - `COUNT(*)` dan `SUM(d.jumlah)` kini dihitung di dalam setiap kelompok.
+        insertSql: |
+          SELECT p.nama_posko, COUNT(*) AS jumlah_donasi, SUM(d.jumlah) AS total
+          FROM donasi_masuk AS d
+          JOIN posko_bantuan AS p ON d.id_posko = p.id_posko
+          GROUP BY p.nama_posko
+          ORDER BY total DESC;
+    onComplete: "Posko Induk Kembangsari menerima 4.537 donasi senilai Rp 26,4 miliar, dua belas kali lipat posko mana pun. Posko lain rata-rata hanya sekitar Rp 2 miliar. Kalau ada yang tidak beres, di sinilah tempat paling masuk akal untuk mulai."
+    suggestNote: { title: "Posko Induk: Rp 26,4 miliar (12x posko lain)", tags: [bukti] }
+
+  # ───────────── 3 · GROUP BY + WHERE ─────────────
+  - id: isi-penyaluran-induk
+    title: "Mi instan dan selimut"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Untuk penyaluran dari Posko Induk (id_posko 1), tampilkan setiap jenis bantuan,
+      berapa kali disalurkan, dan total nilainya.
+    concepts: [aggregate, group-by, where]
+    relatedTables: [penyaluran]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT jenis, COUNT(*) AS kali, SUM(jumlah) AS total
+            FROM penyaluran
+            WHERE id_posko = 1
+            GROUP BY jenis;
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [group-by]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih GROUP BY. Kelompokkan penyaluran per jenis dalam satu query."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT jenis, COUNT(*), SUM(jumlah) FROM penyaluran GROUP BY jenis"
+          message: "Itu penyaluran dari SEMUA posko. Saring dulu dengan `WHERE id_posko = 1`; WHERE ditulis sebelum GROUP BY."
+        - sql: "SELECT jenis, COUNT(*), SUM(jumlah) FROM penyaluran WHERE id_posko = 1"
+          message: "Hanya satu baris, padahal jenis bantuannya bermacam-macam. Kelompokkan dengan `GROUP BY jenis`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Warga bilang mereka hanya dapat mi instan dan selimut. Rangkum apa saja yang benar-benar disalurkan Posko Induk."
+      - level: 2
+        kind: tables
+        body: "Sheet `penyaluran`. Urutan bagiannya: `SELECT ... FROM ... WHERE ... GROUP BY ...`. WHERE menyaring baris SEBELUM dikelompokkan."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT jenis, COUNT(*) AS kali, SUM(jumlah) AS total
+          FROM penyaluran
+          WHERE id_posko = ____
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: |
+          - `WHERE id_posko = 1` -> hanya baris Posko Induk.
+          - `GROUP BY jenis` -> satu baris per jenis bantuan.
+        insertSql: |
+          SELECT jenis, COUNT(*) AS kali, SUM(jumlah) AS total
+          FROM penyaluran
+          WHERE id_posko = 1
+          GROUP BY jenis
+          ORDER BY total DESC;
+    onComplete: "Mi instan, selimut, dan air bersih: semuanya hanya Rp 54 juta. Lalu ada 720 transfer TUNAI senilai Rp 1,46 miliar. Padahal laporan warga bilang tidak seorang pun di Posko Induk menerima uang tunai. Kalau bukan warga, siapa yang menerimanya?"
+    suggestNote: { title: "Posko Induk: 720 transfer Tunai, Rp 1,46 miliar", tags: [bukti] }
+
+  # ───────────── 4 · HAVING ─────────────
+  - id: alamat-padat
+    title: "Rumah yang terlalu penuh"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Cari alamat yang dipakai oleh LEBIH DARI 20 penerima bantuan.
+      Tampilkan alamat dan jumlah penerimanya.
+    concepts: [group-by, having]
+    relatedTables: [penerima_bantuan]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: alamat
+          compare: set
+          solution: |
+            SELECT alamat, COUNT(*) AS jumlah_penerima
+            FROM penerima_bantuan
+            GROUP BY alamat
+            HAVING COUNT(*) > 20;
+        - type: queryUses
+          require: [having]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih HAVING. Saring kelompok alamat dengan `HAVING COUNT(*) > 20`."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT alamat, COUNT(*) FROM penerima_bantuan GROUP BY alamat"
+          message: "Ribuan alamat, dan kebanyakan cuma dihuni beberapa orang. Saring kelompoknya: syarat untuk hasil COUNT ditulis di HAVING, setelah GROUP BY."
+        - sql: "SELECT alamat, COUNT(*) FROM penerima_bantuan GROUP BY alamat HAVING COUNT(*) > 200"
+          message: "Hasilnya kosong; tidak ada alamat setramai itu. Syaratnya lebih dari 20."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Satu rumah biasanya dihuni satu keluarga. Kalau puluhan penerima tercatat di alamat yang sama, ada yang janggal."
+      - level: 2
+        kind: tables
+        body: "`GROUP BY alamat` lalu hitung `COUNT(*)`. WHERE tidak bisa menyaring hasil COUNT karena WHERE bekerja sebelum baris dikelompokkan. Untuk itu ada HAVING."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT alamat, COUNT(*) AS jumlah_penerima
+          FROM penerima_bantuan
+          GROUP BY alamat
+          HAVING ____ > 20;
+      - level: 4
+        kind: solution
+        body: |
+          - `GROUP BY alamat` -> satu kelompok per alamat.
+          - `HAVING COUNT(*) > 20` -> hanya kelompok yang anggotanya lebih dari 20.
+          - Ingat urutannya: WHERE menyaring baris, HAVING menyaring kelompok.
+        insertSql: |
+          SELECT alamat, COUNT(*) AS jumlah_penerima
+          FROM penerima_bantuan
+          GROUP BY alamat
+          HAVING COUNT(*) > 20;
+    onComplete: "Empat alamat, masing-masing 56 sampai 64 penerima. Rumah lain paling banyak lima. Ketika Gilang mencocokkan, NIK di keempat alamat itu tidak satu pun ada di data penduduk. Semuanya didaftarkan di Posko Induk pada 3-5 Juli, dua hari setelah banjir."
+    suggestNote: { title: "240 penerima fiktif di 4 alamat (Posko Induk)", tags: [bukti] }
+
+  # ───────────── 5 · COUNT(DISTINCT) + HAVING ─────────────
+  - id: rekening-penampung
+    title: "Ke mana tunainya bermuara"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Dari penyaluran jenis 'Tunai', cari rekening tujuan yang menerima uang untuk
+      LEBIH DARI 5 PENERIMA BERBEDA. Tampilkan no_rekening_tujuan, jumlah penerima berbeda,
+      dan total uangnya.
+    concepts: [aggregate, distinct, group-by, having]
+    relatedTables: [penyaluran]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: no_rekening_tujuan
+          compare: set
+          solution: |
+            SELECT no_rekening_tujuan, COUNT(DISTINCT id_penerima) AS jumlah_penerima, SUM(jumlah) AS total
+            FROM penyaluran
+            WHERE jenis = 'Tunai'
+            GROUP BY no_rekening_tujuan
+            HAVING COUNT(DISTINCT id_penerima) > 5;
+        - type: queryUses
+          require: [having, distinct]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih `COUNT(DISTINCT ...)` di dalam HAVING. Hitung penerima yang berbeda dalam satu query."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT no_rekening_tujuan, COUNT(*), SUM(jumlah) FROM penyaluran WHERE jenis = 'Tunai' GROUP BY no_rekening_tujuan HAVING COUNT(*) > 5"
+          message: "Dua puluhan rekening, kebanyakan rekening keluarga biasa. COUNT(*) menghitung TRANSFER, bukan orang: satu keluarga yang memakai satu rekening bisa menerima tiga kali per anggota. Hitung penerima yang berbeda dengan `COUNT(DISTINCT id_penerima)`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Uang tunai Posko Induk ditransfer ke rekening penerima. Kalau penerima fiktif, rekeningnya pasti milik orang lain, dan satu rekening menampung banyak 'penerima'."
+      - level: 2
+        kind: tables
+        body: "Kelompokkan `penyaluran` per `no_rekening_tujuan`. Hati-hati: satu rekening keluarga sah menerima beberapa transfer. `COUNT(DISTINCT id_penerima)` menghitung ORANG yang berbeda, bukan banyaknya transfer."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT no_rekening_tujuan,
+                 COUNT(DISTINCT ____) AS jumlah_penerima,
+                 SUM(jumlah) AS total
+          FROM penyaluran
+          WHERE jenis = 'Tunai'
+          GROUP BY no_rekening_tujuan
+          HAVING COUNT(DISTINCT ____) > 5;
+      - level: 4
+        kind: solution
+        body: |
+          - `WHERE jenis = 'Tunai'` -> hanya transfer uang.
+          - `GROUP BY no_rekening_tujuan` -> satu kelompok per rekening.
+          - `COUNT(DISTINCT id_penerima)` -> berapa orang berbeda yang uangnya masuk ke rekening itu.
+        insertSql: |
+          SELECT no_rekening_tujuan,
+                 COUNT(DISTINCT id_penerima) AS jumlah_penerima,
+                 SUM(jumlah) AS total
+          FROM penyaluran
+          WHERE jenis = 'Tunai'
+          GROUP BY no_rekening_tujuan
+          HAVING COUNT(DISTINCT id_penerima) > 5;
+    onComplete: "Tiga rekening. Masing-masing menampung uang untuk 80 penerima berbeda, sekitar Rp 488 juta per rekening. Jumlah ketiganya sama persis dengan seluruh Tunai Posko Induk: Rp 1,46 miliar."
+    suggestNote: { title: "3 rekening penampung, @80 penerima, total Rp 1,46 M", tags: [bukti] }
+
+  # ───────────── 6 · JOIN + GROUP BY ─────────────
+  - id: pemilik-rekening
+    title: "Nama di buku tabungan"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Untuk setiap rekening yang menerima Tunai dari Posko Induk (id_posko 1), tampilkan
+      nama_pemilik, tanggal_buka, nomor_hp_notifikasi, dan total uang yang masuk ke rekening itu.
+    concepts: [join, group-by, aggregate]
+    relatedTables: [penyaluran, rekening]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama_pemilik
+          compare: set
+          solution: |
+            SELECT r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi, SUM(p.jumlah) AS total
+            FROM penyaluran AS p
+            JOIN rekening AS r ON p.no_rekening_tujuan = r.no_rekening
+            WHERE p.id_posko = 1 AND p.jenis = 'Tunai'
+            GROUP BY r.no_rekening, r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi;
+        - type: queryUses
+          require: [join, group-by]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih agregat setelah JOIN. Sambungkan `penyaluran` ke `rekening` dan kelompokkan per rekening dalam satu query."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi, SUM(p.jumlah) FROM penyaluran p JOIN rekening r ON p.no_rekening_tujuan = r.no_rekening WHERE p.id_posko = 1 AND p.jenis = 'Tunai'"
+          message: "Hanya satu baris dan satu nama, padahal uangnya masuk ke beberapa rekening. Kelompokkan per rekening dengan GROUP BY."
+        - sql: "SELECT r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi, SUM(p.jumlah) FROM penyaluran p JOIN rekening r ON p.no_rekening_tujuan = r.no_rekening WHERE p.jenis = 'Tunai' GROUP BY r.no_rekening"
+          message: "Itu rekening penerima Tunai dari SEMUA posko. Saring juga `p.id_posko = 1`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Nomor rekening saja tidak bicara. Sheet `rekening` mencatat siapa pemiliknya, kapan dibuka, dan ke nomor HP mana SMS notifikasinya dikirim."
+      - level: 2
+        kind: tables
+        body: "`penyaluran.no_rekening_tujuan` cocok dengan `rekening.no_rekening`. Saring Posko Induk dan jenis Tunai, lalu `GROUP BY r.no_rekening` (boleh ditambah kolom rekening lain yang ditampilkan)."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi, SUM(p.jumlah) AS total
+          FROM penyaluran AS p
+          JOIN rekening AS r ON p.____ = r.____
+          WHERE p.id_posko = 1 AND p.jenis = 'Tunai'
+          GROUP BY r.no_rekening, r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi;
+      - level: 4
+        kind: solution
+        body: |
+          - JOIN -> setiap transfer mendapat data rekening tujuannya.
+          - `WHERE` -> hanya Tunai dari Posko Induk.
+          - `GROUP BY` semua kolom rekening yang ditampilkan -> satu baris per rekening, dengan `SUM` per rekening.
+        insertSql: |
+          SELECT r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi, SUM(p.jumlah) AS total
+          FROM penyaluran AS p
+          JOIN rekening AS r ON p.no_rekening_tujuan = r.no_rekening
+          WHERE p.id_posko = 1 AND p.jenis = 'Tunai'
+          GROUP BY r.no_rekening, r.nama_pemilik, r.tanggal_buka, r.nomor_hp_notifikasi;
+    onComplete: "Sekar Ayuningtyas, Bagas Prayogo, dan Galang Wicaksono. Ketiga rekening dibuka 2-3 Juli, sehari setelah banjir. Dan SMS notifikasi ketiganya dikirim ke nomor yang sama: 085201550228. Siapa pun pemilik nomor itu tahu setiap rupiah yang masuk."
+    suggestNote: { title: "3 rekening, dibuka 2-3 Juli, notifikasi ke 085201550228", tags: [bukti, tersangka] }
+
+  # ───────────── 7 · JOIN + GROUP BY + HAVING ─────────────
+  - id: nomor-notifikasi
+    title: "Satu nomor, banyak rekening"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Cari warga yang nomor HP-nya menjadi nomor notifikasi untuk LEBIH DARI 2 rekening.
+      Tampilkan nama, nomor HP, dan jumlah rekeningnya.
+    concepts: [join, group-by, having]
+    relatedTables: [rekening, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT pd.nama, r.nomor_hp_notifikasi, COUNT(*) AS jumlah_rekening
+            FROM rekening AS r
+            JOIN penduduk AS pd ON r.nomor_hp_notifikasi = pd.nomor_hp
+            GROUP BY r.nomor_hp_notifikasi, pd.nama
+            HAVING COUNT(*) > 2;
+        - type: queryUses
+          require: [join, having]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih HAVING setelah JOIN. Sambungkan `rekening` ke `penduduk` dan saring kelompoknya dalam satu query."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT pd.nama, COUNT(*) FROM rekening r JOIN penduduk pd ON r.nomor_hp_notifikasi = pd.nomor_hp GROUP BY pd.nama HAVING COUNT(*) > 2"
+          message: "Ratusan orang? Nama warga tidak unik: ada beberapa orang berbeda yang bernama sama, dan GROUP BY nama menggabungkan rekening mereka. Kelompokkan per nomor HP (atau per NIK), yang pasti milik satu orang."
+        - sql: "SELECT pd.nama, r.nomor_hp_notifikasi, COUNT(*) FROM rekening r JOIN penduduk pd ON r.nomor_hp_notifikasi = pd.nomor_hp GROUP BY r.nomor_hp_notifikasi, pd.nama"
+          message: "Ribuan baris, kebanyakan satu rekening per nomor. Tambahkan `HAVING COUNT(*) > 2`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Orang biasa menerima notifikasi untuk satu atau dua rekening. Siapa yang menerima SMS untuk rekening orang lain?"
+      - level: 2
+        kind: tables
+        body: "`rekening.nomor_hp_notifikasi` cocok dengan `penduduk.nomor_hp`. Kelompokkan per nomor HP, bukan per nama: nama di Wiralaga tidak selalu unik."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT pd.nama, r.nomor_hp_notifikasi, COUNT(*) AS jumlah_rekening
+          FROM rekening AS r
+          JOIN penduduk AS pd ON r.____ = pd.____
+          GROUP BY r.nomor_hp_notifikasi, pd.nama
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: |
+          - JOIN -> setiap rekening mendapat nama pemilik nomor notifikasinya.
+          - `GROUP BY r.nomor_hp_notifikasi, pd.nama` -> satu kelompok per nomor (per orang).
+          - `HAVING COUNT(*) > 2` -> hanya nomor yang memantau lebih dari dua rekening.
+        insertSql: |
+          SELECT pd.nama, r.nomor_hp_notifikasi, COUNT(*) AS jumlah_rekening
+          FROM rekening AS r
+          JOIN penduduk AS pd ON r.nomor_hp_notifikasi = pd.nomor_hp
+          GROUP BY r.nomor_hp_notifikasi, pd.nama
+          HAVING COUNT(*) > 2;
+    onComplete: "Dua orang, masing-masing empat rekening. Ratih Anggoro, sang bendahara: rekening pribadinya dan tiga rekening resmi posko yang dibuka 1 Juli, wajar untuk seorang bendahara. Dan Haryo Wicaksono, sang koordinator: rekening pribadinya, plus rekening istri, ipar, dan keponakannya. Nomor 085201550228 adalah nomor Haryo."
+    suggestNote: { title: "085201550228 = Haryo Wicaksono (koordinator)", tags: [tersangka] }
+
+  # ───────────── 8 · HAVING dengan dua syarat ─────────────
+  - id: pemasok-satu-posko
+    title: "Biaya distribusi"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Cari pemasok yang HANYA pernah melayani satu posko, tapi total notanya
+      LEBIH DARI Rp 100.000.000. Tampilkan pemasok, jumlah posko yang dilayani, dan totalnya.
+    concepts: [aggregate, distinct, group-by, having]
+    relatedTables: [nota_logistik]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: pemasok
+          compare: set
+          solution: |
+            SELECT pemasok, COUNT(DISTINCT id_posko) AS jumlah_posko, SUM(jumlah) AS total
+            FROM nota_logistik
+            GROUP BY pemasok
+            HAVING COUNT(DISTINCT id_posko) = 1 AND SUM(jumlah) > 100000000;
+        - type: queryUses
+          require: [having]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih HAVING dengan dua syarat. Saring kelompok pemasok dalam satu query."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT pemasok, COUNT(DISTINCT id_posko), SUM(jumlah) FROM nota_logistik GROUP BY pemasok HAVING COUNT(DISTINCT id_posko) = 1"
+          message: "Sebagian besar warung dan toko kecil di sekitar posko; wajar mereka hanya melayani satu posko, dan totalnya cuma belasan juta. Tambahkan syarat kedua dengan AND: total lebih dari 100 juta."
+        - sql: "SELECT pemasok, COUNT(DISTINCT id_posko), SUM(jumlah) FROM nota_logistik GROUP BY pemasok HAVING SUM(jumlah) > 100000000"
+          message: "Itu semua pemasok besar yang melayani banyak posko sekaligus. Tambahkan syarat `COUNT(DISTINCT id_posko) = 1`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pemasok besar biasanya melayani banyak posko. Warung kecil melayani satu posko dengan nilai kecil. Yang janggal: melayani satu posko saja, tapi nilainya besar."
+      - level: 2
+        kind: tables
+        body: "`GROUP BY pemasok`. `COUNT(DISTINCT id_posko)` = banyaknya posko berbeda yang dilayani. HAVING boleh berisi beberapa syarat digabung AND."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT pemasok, COUNT(DISTINCT id_posko) AS jumlah_posko, SUM(jumlah) AS total
+          FROM nota_logistik
+          GROUP BY pemasok
+          HAVING COUNT(DISTINCT id_posko) = ____
+             AND SUM(jumlah) > ____;
+      - level: 4
+        kind: solution
+        body: |
+          - `COUNT(DISTINCT id_posko) = 1` -> pemasok yang hanya melayani satu posko.
+          - `AND SUM(jumlah) > 100000000` -> dan total tagihannya di atas 100 juta.
+        insertSql: |
+          SELECT pemasok, COUNT(DISTINCT id_posko) AS jumlah_posko, SUM(jumlah) AS total
+          FROM nota_logistik
+          GROUP BY pemasok
+          HAVING COUNT(DISTINCT id_posko) = 1
+             AND SUM(jumlah) > 100000000;
+    onComplete: "Hanya satu: CV Tirta Arunika, Rp 1,23 miliar, seluruhnya dari Posko Induk dengan uraian yang sama, 'Biaya distribusi bantuan'. Padahal distribusi Posko Induk ke warga cuma mi instan, selimut, dan air bersih senilai Rp 54 juta."
+    suggestNote: { title: "CV Tirta Arunika: Rp 1,23 M 'biaya distribusi', hanya Posko Induk", tags: [bukti] }
+
+  # ───────────── 9 · JOIN + GROUP BY (konfirmasi) ─────────────
+  - id: penyetuju-nota
+    title: "Tanda tangan di setiap nota"
+    story: { file: story/langkah-9.md }
+    objective: >
+      Untuk nota dari 'CV Tirta Arunika', tampilkan nama pengurus yang menyetujuinya,
+      berapa nota yang ia setujui, dan totalnya.
+    concepts: [join, group-by, aggregate]
+    relatedTables: [nota_logistik, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT pd.nama, COUNT(*) AS jumlah_nota, SUM(n.jumlah) AS total
+            FROM nota_logistik AS n
+            JOIN penduduk AS pd ON n.nik_penyetuju = pd.nik
+            WHERE n.pemasok = 'CV Tirta Arunika'
+            GROUP BY pd.nik, pd.nama;
+        - type: queryUses
+          require: [join, group-by]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih agregat setelah JOIN. Sambungkan nota ke penduduk dan kelompokkan per penyetuju dalam satu query."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT pd.nama, COUNT(*), SUM(n.jumlah) FROM nota_logistik n JOIN penduduk pd ON n.nik_penyetuju = pd.nik WHERE n.id_posko = 1 GROUP BY pd.nik, pd.nama"
+          message: "Itu semua nota Posko Induk, termasuk belanja beras dan selimut yang sah. Yang ditanyakan hanya nota CV Tirta Arunika."
+        - sql: "SELECT pd.nama, COUNT(*), SUM(n.jumlah) FROM nota_logistik n JOIN penduduk pd ON n.nik_penyetuju = pd.nik GROUP BY pd.nik, pd.nama"
+          message: "Itu semua penyetuju nota di semua posko. Saring dulu `n.pemasok = 'CV Tirta Arunika'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Uang tidak keluar dari kas posko tanpa persetujuan pengurus. Siapa yang menandatangani nota-nota CV Tirta Arunika?"
+      - level: 2
+        kind: tables
+        body: "`nota_logistik.nik_penyetuju` cocok dengan `penduduk.nik`. Saring pemasoknya, lalu kelompokkan per penyetuju."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT pd.nama, COUNT(*) AS jumlah_nota, SUM(n.jumlah) AS total
+          FROM nota_logistik AS n
+          JOIN penduduk AS pd ON n.____ = pd.____
+          WHERE n.pemasok = '____'
+          GROUP BY pd.nik, pd.nama;
+      - level: 4
+        kind: solution
+        body: |
+          - JOIN -> NIK penyetuju menjadi nama.
+          - `WHERE n.pemasok = 'CV Tirta Arunika'` -> hanya nota perusahaan itu.
+          - `GROUP BY pd.nik, pd.nama` -> satu baris per orang yang menyetujui.
+        insertSql: |
+          SELECT pd.nama, COUNT(*) AS jumlah_nota, SUM(n.jumlah) AS total
+          FROM nota_logistik AS n
+          JOIN penduduk AS pd ON n.nik_penyetuju = pd.nik
+          WHERE n.pemasok = 'CV Tirta Arunika'
+          GROUP BY pd.nik, pd.nama;
+    onComplete: "Satu nama untuk keempat puluh nota: Haryo Wicaksono. Ratih tidak menyetujui satu pun; nota terakhir yang ia tandatangani bertanggal 10 Juli, dan semuanya belanja sah. Rantainya lengkap: penerima fiktif, rekening kerabat yang notifikasinya ke HP Haryo, dan 'biaya distribusi' yang ia setujui sendiri."
+    suggestNote: { title: "Semua nota CV Tirta Arunika disetujui Haryo Wicaksono", tags: [tersangka, bukti] }
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Haryo Wicaksono"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Ratih Anggoro", note: "Ratih memang menghilang, tapi rekening yang notifikasinya ke HP-nya adalah rekening resmi posko, dan ia tidak menyetujui satu pun nota CV Tirta Arunika." }
+    - { name: "Sekar Ayuningtyas", note: "Rekeningnya menampung uang, tapi dibuka atas nama Sekar dan setiap notifikasinya dikirim ke HP suaminya. Yang dicari orang yang mengendalikan rekening itu." }
+    - { name: "Bagas Prayogo", note: "Bagas hanya meminjamkan nama untuk rekening. Notifikasi rekening itu tidak pernah masuk ke HP-nya." }
+    - { name: "Galang Wicaksono", note: "Galang mahasiswa yang namanya dipakai membuka rekening. Notifikasinya dikirim ke nomor orang lain." }
+    - { name: "Anjani Rukmasari", note: "Anjani donatur perorangan terbesar. Tidak ada rekening, penerima, atau nota yang terhubung dengannya." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: penerima fiktif di Posko Induk, rekening penampung yang notifikasinya ke satu HP, dan nota CV Tirta Arunika yang disetujui orang yang sama."
+  arrest:
+    scene: penangkapan-posko-banjir
+    subtitle: "Satu baris bisa berbohong, tapi jumlahnya tidak. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }
