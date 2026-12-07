@@ -1,0 +1,1 @@
+Bu Laras menyalakan proyektor dan membuka arsip_kasus. "Sebelum mencari pola, susun dulu urutannya. Bukan urutan kamu menanganinya, tapi urutan kejadiannya. Jaringan seperti ini bekerja menurut jadwalnya sendiri."

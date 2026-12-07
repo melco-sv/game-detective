@@ -1,0 +1,1105 @@
+formatVersion: 1
+id: ch08-sang-dalang
+slug: sang-dalang
+order: 8
+version: 1.0.0
+locale: id-ID
+title: "Sang Dalang"
+tagline: "Tujuh kasus, satu jaringan. Ikuti teleponnya sampai ke orang yang tidak pernah menelepon."
+synopsis: >
+  Haryo Wicaksono, saksi kunci kasus dana banjir, ditemukan tewas di rumah aman DID sehari sebelum
+  bersaksi. Alamat itu hanya diketahui tim. Log operator menunjukkan nomor Gilang menelepon nomor
+  asing dari dekat rumah aman malam itu, dan aksesnya dibekukan. Bu Laras menyerahkan arsip tujuh
+  kasus, log telepon tiga operator, dan akta ratusan perusahaan kepadamu. Nomor dan perusahaan
+  cangkang yang muncul samar di setiap kasus ternyata satu jaringan. Siapa di puncaknya, dan siapa
+  dua tangan kanannya?
+difficulty: mahir
+estimatedMinutes: 75
+concepts: [self-join, cte, recursive-cte, set-ops, window]
+engine: sqlite
+violence: offscreen
+contentWarning: { label: "Tema Dewasa", note: "Mengandung beberapa pembunuhan dan kejahatan terorganisasi." }
+# unlock: default (terbuka setelah Bab 7 selesai)
+setting: { city: Wiralaga, district: "Wiralaga Tengah", date: "2026-07-27", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; aksesnya dibekukan sampai namanya bersih" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch08.ts (npm run content:seed:ch08). Jangan diedit manual.
+  seed:
+    - seed/01_arsip_kasus.sql
+    - seed/02_laporan_kejadian.sql
+    - seed/03_penduduk.sql
+    - seed/04_bts.sql
+    - seed/05_perusahaan.sql
+    - seed/06_kepemilikan_perusahaan.sql
+    - seed/07_kartu_sim.sql
+    - seed/08_perangkat_sim.sql
+    - seed/09_log_telepon_besar.sql
+  tables:
+    - name: arsip_kasus
+      label: "Arsip Kasus"
+      icon: buku
+      description: "Ringkasan tujuh kasus yang sudah kamu tutup, Bab 1-7."
+      columns:
+        - { name: bab, type: INTEGER, key: PK, description: "Nomor bab kasus" }
+        - { name: judul, type: TEXT, description: "Judul kasus" }
+        - { name: distrik, type: TEXT, description: "Distrik tempat kejadian" }
+        - { name: nama_pelaku, type: TEXT, description: "Pelaku yang ditangkap" }
+        - { name: nik_pelaku, type: TEXT, description: "NIK pelaku" }
+        - { name: nomor_hp_pelaku, type: TEXT, description: "Nomor HP pribadi pelaku" }
+        - { name: tanggal_kejadian, type: TEXT, description: "Waktu kejadian (YYYY-MM-DD HH:MM:SS)" }
+        - { name: tanggal_ditangkap, type: TEXT, description: "Waktu pelaku ditangkap (YYYY-MM-DD HH:MM:SS)" }
+        - { name: cangkang_terkait, type: TEXT, description: "Perusahaan cangkang yang muncul di kasus itu. NULL bila tidak ada." }
+        - { name: nilai_kerugian, type: INTEGER, description: "Kerugian dalam rupiah. NULL bila tidak bisa dinilai dengan uang." }
+    - name: laporan_kejadian
+      label: "Laporan Kejadian"
+      icon: dokumen
+      description: "Laporan dan catatan penyidik, Senin 27 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor laporan" }
+        - { name: tanggal, type: TEXT, description: "Tanggal laporan (YYYY-MM-DD)" }
+        - { name: distrik, type: TEXT, description: "Distrik" }
+        - { name: lokasi, type: TEXT, description: "Lokasi" }
+        - { name: jenis, type: TEXT, description: "Jenis laporan" }
+        - { name: keterangan, type: TEXT, description: "Uraian singkat" }
+    - name: bts
+      label: "Menara Seluler (BTS)"
+      icon: peta
+      description: "Menara seluler di sembilan distrik Wiralaga. Satu distrik dilayani 6-8 menara."
+      columns:
+        - { name: bts_id, type: TEXT, key: PK, description: "ID menara", example: "BTS-001" }
+        - { name: nama, type: TEXT, description: "Nama lokasi menara" }
+        - { name: distrik, type: TEXT, description: "Distrik" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan" }
+    - name: log_telepon_besar
+      label: "Log Telepon Gabungan"
+      icon: telepon
+      description: "Log panggilan tiga operator, 1 Mei - 27 Juli 2026 pagi. Nomor pelaku hanya tercatat sampai ia ditangkap."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor log" }
+        - { name: waktu, type: TEXT, description: "Waktu panggilan dimulai (YYYY-MM-DD HH:MM:SS)" }
+        - { name: nomor_asal, type: TEXT, description: "Nomor penelepon" }
+        - { name: nomor_tujuan, type: TEXT, description: "Nomor yang ditelepon" }
+        - { name: durasi_detik, type: INTEGER, description: "Lama panggilan (detik)" }
+        - { name: bts_id, type: TEXT, key: FK, references: bts.bts_id, description: "Menara yang melayani PENELEPON (nomor_asal) saat panggilan dimulai" }
+    - name: kartu_sim
+      label: "Kartu SIM"
+      icon: telepon
+      description: "Registrasi nomor seluler. Nomor bisa didaftarkan atas KTP orang lain, atau atas nama perusahaan."
+      columns:
+        - { name: nomor, type: TEXT, key: PK, description: "Nomor seluler" }
+        - { name: nik_terdaftar, type: TEXT, key: FK, references: penduduk.nik, description: "NIK yang dipakai registrasi (belum tentu pemakainya). NULL bila atas nama perusahaan." }
+        - { name: perusahaan_id, type: TEXT, key: FK, references: perusahaan.id, description: "Perusahaan pemegang nomor. NULL bila atas nama orang." }
+        - { name: operator_seluler, type: TEXT, description: "Operator" }
+        - { name: tanggal_aktif, type: TEXT, description: "Tanggal nomor diaktifkan (YYYY-MM-DD)" }
+    - name: perangkat_sim
+      label: "Riwayat SIM per Ponsel"
+      icon: telepon
+      description: "SIM yang pernah terpasang di tiap ponsel, dikenali dari IMEI. Satu ponsel bisa memuat banyak SIM bergantian."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor catatan" }
+        - { name: imei, type: TEXT, description: "Nomor identitas ponsel (15 digit)" }
+        - { name: nomor, type: TEXT, description: "Nomor SIM yang terpasang" }
+        - { name: waktu_pasang, type: TEXT, description: "Waktu SIM pertama aktif di ponsel itu (YYYY-MM-DD HH:MM:SS)" }
+    - name: perusahaan
+      label: "Akta Perusahaan"
+      icon: buku
+      description: "Perusahaan terdaftar di Wiralaga. Direktur tercatat belum tentu pemilik."
+      columns:
+        - { name: id, type: TEXT, key: PK, description: "ID perusahaan", example: "PR-001" }
+        - { name: nama, type: TEXT, description: "Nama perusahaan" }
+        - { name: jenis, type: TEXT, description: "'PT', 'CV', atau 'Instansi'" }
+        - { name: nik_direktur, type: TEXT, key: FK, references: penduduk.nik, description: "NIK direktur tercatat. NULL untuk instansi." }
+        - { name: alamat, type: TEXT, description: "Alamat kantor" }
+        - { name: tanggal_berdiri, type: TEXT, description: "Tanggal berdiri (YYYY-MM-DD)" }
+    - name: kepemilikan_perusahaan
+      label: "Kepemilikan Saham"
+      icon: buku
+      description: "Siapa memegang berapa persen saham tiap perusahaan. Pemilik bisa orang atau perusahaan lain."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor catatan" }
+        - { name: perusahaan_id, type: TEXT, key: FK, references: perusahaan.id, description: "Perusahaan yang dimiliki" }
+        - { name: pemilik_tipe, type: TEXT, description: "'orang' atau 'perusahaan'" }
+        - { name: pemilik_id, type: TEXT, description: "NIK bila pemilik_tipe 'orang'; id perusahaan bila 'perusahaan'" }
+        - { name: persen, type: INTEGER, description: "Persentase saham" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat sesuai KTP" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+        - { name: no_kk, type: TEXT, description: "Nomor Kartu Keluarga" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP pribadi. NULL bila tidak punya." }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · ORDER BY ─────────────
+  - id: arsip-tujuh-kasus
+    title: "Tujuh map di satu meja"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Tampilkan bab, nama_pelaku, nomor_hp_pelaku, dan tanggal_kejadian dari arsip_kasus,
+      diurutkan menurut tanggal_kejadian, dari yang paling awal.
+    concepts: [select, order-by]
+    relatedTables: [arsip_kasus]
+    starterSql: "SELECT * FROM arsip_kasus;"
+    validator:
+      type: resultEquals
+      solution: |
+        SELECT bab, nama_pelaku, nomor_hp_pelaku, tanggal_kejadian
+        FROM arsip_kasus
+        ORDER BY tanggal_kejadian;
+      options: { rowOrder: exact, columnOrder: any, columnNames: ignore }
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT bab, nama_pelaku, nomor_hp_pelaku, tanggal_kejadian FROM arsip_kasus ORDER BY bab"
+          message: "Itu urutan bab, urutan kamu menangani kasusnya. Yang diminta urutan kejadiannya: `ORDER BY tanggal_kejadian`. Perhatikan Bab 4."
+        - sql: "SELECT bab, nama_pelaku, nomor_hp_pelaku, tanggal_kejadian FROM arsip_kasus ORDER BY tanggal_kejadian DESC"
+          message: "Terbalik. Mulai dari kejadian paling awal: `ORDER BY tanggal_kejadian` (ASC adalah bawaan)."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pemanasan. Ambil empat kolom dari arsip_kasus, lalu urutkan menurut waktu kejadian."
+      - level: 2
+        kind: tables
+        body: "Semua yang kamu butuhkan ada di `arsip_kasus`. Kolom waktu berformat `YYYY-MM-DD HH:MM:SS`, jadi urutan teksnya sama dengan urutan waktu."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT bab, nama_pelaku, nomor_hp_pelaku, tanggal_kejadian
+          FROM arsip_kasus
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: "Urutkan menurut `tanggal_kejadian`, bukan nomor bab."
+        insertSql: |
+          SELECT bab, nama_pelaku, nomor_hp_pelaku, tanggal_kejadian
+          FROM arsip_kasus
+          ORDER BY tanggal_kejadian;
+    onComplete: "Mesin ini mulai bekerja jauh sebelum kamu bergabung: pencurian batik 13 Juni, lalu dana banjir 3 Juli, baru truk ponsel 9 Juli. Bab 5 sampai 7 terjadi dalam dua malam berturut-turut. Tujuh nomor HP itu titik awalmu."
+    suggestNote: { title: "Urutan kejadian: Bab 1, 4, 2, 3, 5, 7, 6 (Bab 4 lebih dulu dari Bab 2)", tags: [konteks] }
+
+  # ───────────── 2 · CTE + UNION + COUNT(DISTINCT) ─────────────
+  - id: nomor-lintas-bab
+    title: "Nomor yang muncul di mana-mana"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Kumpulkan setiap pasangan (nomor lawan bicara, bab) dari log_telepon_besar: nomor yang
+      MENELEPON nomor HP pelaku, dan nomor yang DITELEPON pelaku. Gabungkan kedua arah dengan UNION
+      di dalam CTE, lalu tampilkan nomor yang berhubungan dengan pelaku dari sedikitnya 3 bab
+      berbeda. Kolom: nomor dan jumlah_bab.
+    concepts: [cte, set-ops, join, aggregate, having]
+    relatedTables: [log_telepon_besar, arsip_kasus]
+    validator:
+      type: keyColumn
+      column: nomor
+      compare: set
+      solution: |
+        WITH kontak AS (
+          SELECT l.nomor_asal AS nomor, k.bab
+          FROM log_telepon_besar AS l
+          JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku
+          UNION
+          SELECT l.nomor_tujuan, k.bab
+          FROM log_telepon_besar AS l
+          JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku
+        )
+        SELECT nomor, COUNT(DISTINCT bab) AS jumlah_bab
+        FROM kontak
+        GROUP BY nomor
+        HAVING COUNT(DISTINCT bab) >= 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH kontak AS (SELECT l.nomor_asal AS nomor, k.bab FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku UNION ALL SELECT l.nomor_tujuan, k.bab FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku) SELECT nomor, COUNT(*) AS jumlah_bab FROM kontak GROUP BY nomor HAVING COUNT(*) >= 3"
+          message: "Itu menghitung jumlah TELEPON, bukan jumlah BAB. Teman dekat pelaku menelepon belasan kali, tapi hanya untuk satu bab. Hitung `COUNT(DISTINCT bab)`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Seorang pelaku bisa menelepon atau ditelepon. Kumpulkan kedua arah jadi satu daftar (nomor, bab), lalu cari nomor yang muncul di banyak bab."
+      - level: 2
+        kind: tables
+        body: "Arah 1: `log_telepon_besar.nomor_tujuan = arsip_kasus.nomor_hp_pelaku`, ambil `nomor_asal`. Arah 2: `nomor_asal = nomor_hp_pelaku`, ambil `nomor_tujuan`. Satukan dengan `UNION` di dalam `WITH kontak AS (...)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH kontak AS (
+            SELECT l.nomor_asal AS nomor, k.bab
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku
+            UNION
+            SELECT l.____, k.bab
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON l.____ = k.nomor_hp_pelaku
+          )
+          SELECT nomor, COUNT(DISTINCT bab) AS jumlah_bab
+          FROM kontak
+          GROUP BY nomor
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: |
+          - CTE `kontak` menyatukan dua arah panggilan dengan `UNION`.
+          - `COUNT(DISTINCT bab) >= 3` menyaring nomor yang menyentuh banyak kasus.
+        insertSql: |
+          WITH kontak AS (
+            SELECT l.nomor_asal AS nomor, k.bab
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku
+            UNION
+            SELECT l.nomor_tujuan, k.bab
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku
+          )
+          SELECT nomor, COUNT(DISTINCT bab) AS jumlah_bab
+          FROM kontak
+          GROUP BY nomor
+          HAVING COUNT(DISTINCT bab) >= 3;
+    onComplete: "Dua nomor. 085300417726 menyentuh Bab 1-4, dan kamu sudah mengenalnya: nomor yang ditelepon Ferdian di festival dan penerima notifikasi rekening CV Tirta Arunika. Nomor kedua, 088198417340, menyentuh ketujuh pelaku. Di data penduduk, itu nomor Heru Gunadi, seorang makelar di Benteng."
+    suggestNote: { title: "Dua nomor lintas bab: 085300417726 (Bab 1-4) dan 088198417340 Heru Gunadi (Bab 1-7)", tags: [bukti] }
+
+  # ───────────── 3 · CTE + CASE ─────────────
+  - id: pola-perintah
+    title: "Sebelum dan sesudah"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Untuk nomor 085300417726, tampilkan setiap telepon antara nomor itu dan nomor HP pelaku
+      (arah mana pun): bab, waktu, dan posisi, yaitu 'sebelum' bila waktu telepon lebih awal dari
+      tanggal_kejadian bab itu, dan 'sesudah' bila lebih lambat. Pakai CTE dan CASE.
+    concepts: [cte, case, join]
+    relatedTables: [log_telepon_besar, arsip_kasus]
+    validator:
+      type: resultEquals
+      solution: |
+        WITH kontak AS (
+          SELECT k.bab, l.waktu, k.tanggal_kejadian
+          FROM log_telepon_besar AS l
+          JOIN arsip_kasus AS k ON k.nomor_hp_pelaku IN (l.nomor_asal, l.nomor_tujuan)
+          WHERE '085300417726' IN (l.nomor_asal, l.nomor_tujuan)
+        )
+        SELECT bab, waktu,
+               CASE WHEN waktu < tanggal_kejadian THEN 'sebelum' ELSE 'sesudah' END AS posisi
+        FROM kontak;
+      options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "WITH kontak AS (SELECT k.bab, l.waktu, k.tanggal_kejadian FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku WHERE l.nomor_asal = '085300417726') SELECT bab, waktu, CASE WHEN waktu < tanggal_kejadian THEN 'sebelum' ELSE 'sesudah' END AS posisi FROM kontak"
+          message: "Itu hanya telepon DARI nomor itu ke pelaku. Pelaku juga menelepon balik, dan justru telepon balik itulah yang menarik. Ambil kedua arah."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Ambil semua telepon antara 085300417726 dan salah satu nomor pelaku, lalu beri label apakah telepon itu terjadi sebelum atau sesudah kejadian di bab pelaku itu."
+      - level: 2
+        kind: tables
+        body: "`k.nomor_hp_pelaku IN (l.nomor_asal, l.nomor_tujuan)` mencocokkan pelaku di sisi mana pun. Waktu dan tanggal_kejadian sama-sama teks `YYYY-MM-DD HH:MM:SS`, jadi bisa dibandingkan langsung."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH kontak AS (
+            SELECT k.bab, l.waktu, k.tanggal_kejadian
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON k.nomor_hp_pelaku IN (l.nomor_asal, l.nomor_tujuan)
+            WHERE '085300417726' IN (____, ____)
+          )
+          SELECT bab, waktu,
+                 CASE WHEN ____ THEN 'sebelum' ELSE 'sesudah' END AS posisi
+          FROM kontak
+          ORDER BY waktu;
+      - level: 4
+        kind: solution
+        body: |
+          - CTE `kontak` mengambil telepon dua arah antara nomor itu dan pelaku.
+          - `CASE` membandingkan waktu telepon dengan waktu kejadian.
+        insertSql: |
+          WITH kontak AS (
+            SELECT k.bab, l.waktu, k.tanggal_kejadian
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON k.nomor_hp_pelaku IN (l.nomor_asal, l.nomor_tujuan)
+            WHERE '085300417726' IN (l.nomor_asal, l.nomor_tujuan)
+          )
+          SELECT bab, waktu,
+                 CASE WHEN waktu < tanggal_kejadian THEN 'sebelum' ELSE 'sesudah' END AS posisi
+          FROM kontak
+          ORDER BY waktu;
+    onComplete: "Polanya sama di keempat bab. Satu sampai dua hari SEBELUM kejadian, nomor itu menelepon pelaku: perintah. Satu sampai dua jam SESUDAH kejadian, pelaku menelepon balik: laporan. Nomor ini tidak sekadar kenal para pelaku. Ia memberi tugas."
+    suggestNote: { title: "085300417726: telepon 'perintah' 1-2 hari sebelum, 'laporan' 1-2 jam sesudah (Bab 1-4)", tags: [bukti] }
+
+  # ───────────── 4 · SELF-JOIN estafet ─────────────
+  - id: estafet-kabar
+    title: "Kabar yang diteruskan"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Setiap kali pelaku menelepon 088198417340 atau 085300417726, ke mana nomor itu menelepon dalam
+      10 menit SESUDAHNYA? Pakai self-join log_telepon_besar: m = telepon dari pelaku, b = telepon
+      keluar si penerima. Tampilkan penerima (m.nomor_tujuan), diteruskan_ke (b.nomor_tujuan), dan
+      waktu (b.waktu).
+    concepts: [self-join, join, date-time]
+    relatedTables: [log_telepon_besar, arsip_kasus, kartu_sim, perusahaan]
+    validator:
+      type: keyColumn
+      column: diteruskan_ke
+      compare: set
+      solution: |
+        SELECT m.nomor_tujuan AS penerima, b.nomor_tujuan AS diteruskan_ke, b.waktu
+        FROM log_telepon_besar AS m
+        JOIN arsip_kasus AS k ON m.nomor_asal = k.nomor_hp_pelaku
+        JOIN log_telepon_besar AS b
+          ON b.nomor_asal = m.nomor_tujuan
+         AND b.waktu > m.waktu
+         AND b.waktu <= datetime(m.waktu, '+10 minutes')
+        WHERE m.nomor_tujuan IN ('088198417340', '085300417726');
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT m.nomor_tujuan AS penerima, b.nomor_tujuan AS diteruskan_ke, b.waktu FROM log_telepon_besar AS m JOIN arsip_kasus AS k ON m.nomor_asal = k.nomor_hp_pelaku JOIN log_telepon_besar AS b ON b.nomor_asal = m.nomor_tujuan AND b.waktu <= datetime(m.waktu, '+10 minutes') WHERE m.nomor_tujuan IN ('088198417340', '085300417726')"
+          message: "Tanpa batas bawah `b.waktu > m.waktu`, semua telepon yang terjadi SEBELUM laporan itu ikut terhitung, termasuk dari berminggu-minggu lalu. Yang dicari hanya telepon dalam 10 menit sesudahnya."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Bayangkan estafet: pelaku menelepon A, lalu beberapa menit kemudian A menelepon B. Hubungkan dua baris log: yang pertama berakhir di A, yang kedua dimulai dari A."
+      - level: 2
+        kind: tables
+        body: "Pakai `log_telepon_besar` dua kali dengan alias berbeda. Syarat sambungnya: `b.nomor_asal = m.nomor_tujuan`, `b.waktu > m.waktu`, dan `b.waktu <= datetime(m.waktu, '+10 minutes')`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT m.nomor_tujuan AS penerima, b.nomor_tujuan AS diteruskan_ke, b.waktu
+          FROM log_telepon_besar AS m
+          JOIN arsip_kasus AS k ON m.nomor_asal = k.nomor_hp_pelaku
+          JOIN log_telepon_besar AS b
+            ON b.nomor_asal = ____
+           AND b.waktu > ____
+           AND b.waktu <= datetime(m.waktu, '____')
+          WHERE m.nomor_tujuan IN ('088198417340', '085300417726');
+      - level: 4
+        kind: solution
+        body: |
+          - `m` adalah telepon pelaku ke salah satu dari dua nomor itu.
+          - `b` adalah telepon keluar nomor penerima dalam 10 menit sesudahnya.
+        insertSql: |
+          SELECT m.nomor_tujuan AS penerima, b.nomor_tujuan AS diteruskan_ke, b.waktu
+          FROM log_telepon_besar AS m
+          JOIN arsip_kasus AS k ON m.nomor_asal = k.nomor_hp_pelaku
+          JOIN log_telepon_besar AS b
+            ON b.nomor_asal = m.nomor_tujuan
+           AND b.waktu > m.waktu
+           AND b.waktu <= datetime(m.waktu, '+10 minutes')
+          WHERE m.nomor_tujuan IN ('088198417340', '085300417726')
+          ORDER BY b.waktu;
+    onComplete: "Heru selalu meneruskan ke 089572960852. Di kartu_sim, nomor itu milik perusahaan PR-001: hotline Divisi Investigasi Data. Heru informan, dan ia melapor ke kantor ini. Sementara 085300417726 selalu meneruskan ke satu nomor yang sama, 081376874016, terdaftar atas KTP warga biasa. Rantainya belum berakhir."
+    suggestNote: { title: "Heru meneruskan ke hotline DID (informan). 085300417726 meneruskan ke 081376874016", tags: [pengecoh, bukti] }
+
+  # ───────────── 5 · SELF-JOIN perangkat_sim ─────────────
+  - id: ponsel-n-b
+    title: "Ponsel tidak bisa ganti KTP"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Cari IMEI ponsel yang pernah memuat nomor 085300417726, lalu nomor LAIN yang pernah terpasang
+      di IMEI yang sama, dan nama orang yang terdaftar untuk nomor lain itu. Pakai self-join
+      perangkat_sim. Kolom: nama.
+    concepts: [self-join, join]
+    relatedTables: [perangkat_sim, kartu_sim, penduduk]
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        SELECT p.nama, b.nomor, b.waktu_pasang
+        FROM perangkat_sim AS a
+        JOIN perangkat_sim AS b ON b.imei = a.imei AND b.nomor <> a.nomor
+        JOIN kartu_sim AS s ON s.nomor = b.nomor
+        JOIN penduduk AS p ON p.nik = s.nik_terdaftar
+        WHERE a.nomor = '085300417726';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT p.nama FROM perangkat_sim AS a JOIN perangkat_sim AS b ON b.imei = a.imei JOIN kartu_sim AS s ON s.nomor = b.nomor JOIN penduduk AS p ON p.nik = s.nik_terdaftar WHERE a.nomor = '085300417726'"
+          message: "Yuni Ramadhan adalah pemilik KTP yang dipakai mendaftarkan 085300417726 itu sendiri. Ia ada di daftar warga yang datanya bocor di Bab 7. Singkirkan nomor itu dari sisi kedua: `b.nomor <> a.nomor`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Nomor bisa didaftarkan atas KTP siapa saja, tapi ponselnya punya IMEI sendiri. Cari ponsel tempat nomor itu pernah terpasang, lalu SIM apa lagi yang pernah dipasang di ponsel yang sama."
+      - level: 2
+        kind: tables
+        body: "`perangkat_sim a` (baris nomor 085300417726) JOIN `perangkat_sim b` dengan `b.imei = a.imei AND b.nomor <> a.nomor`. Lalu `b.nomor` ke `kartu_sim.nomor`, dan `kartu_sim.nik_terdaftar` ke `penduduk.nik`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama, b.nomor, b.waktu_pasang
+          FROM perangkat_sim AS a
+          JOIN perangkat_sim AS b ON b.imei = ____ AND b.nomor <> ____
+          JOIN kartu_sim AS s ON s.nomor = b.nomor
+          JOIN penduduk AS p ON p.nik = s.nik_terdaftar
+          WHERE a.nomor = '085300417726';
+      - level: 4
+        kind: solution
+        body: |
+          - Self-join `perangkat_sim` pada IMEI yang sama, nomor berbeda.
+          - Telusuri nomor lain itu ke pemilik KTP-nya.
+        insertSql: |
+          SELECT p.nama, b.nomor, b.waktu_pasang
+          FROM perangkat_sim AS a
+          JOIN perangkat_sim AS b ON b.imei = a.imei AND b.nomor <> a.nomor
+          JOIN kartu_sim AS s ON s.nomor = b.nomor
+          JOIN penduduk AS p ON p.nik = s.nik_terdaftar
+          WHERE a.nomor = '085300417726';
+    onComplete: "Satria Pranadipa. Sebelum Januari, ponsel itu memuat SIM atas NIK-nya sendiri. Nama yang dulu muncul di pemesanan tiket di epilog Bab 3 kini terhubung ke ponsel yang memberi perintah ke empat pelaku. Satria tinggal dua rumah dari Anjani Rukmasari, di Jl. Sekar Arum."
+    suggestNote: { title: "Ponsel 085300417726 dulu memuat SIM atas NIK Satria Pranadipa → Perantara Bab 1-4", tags: [bukti] }
+
+  # ───────────── 6 · INTERSECT ─────────────
+  - id: ponsel-sekali-pakai
+    title: "Nomor yang mati sehari kemudian"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Pelaku Bab 5-7 tidak pernah menelepon 085300417726. Cari nomor yang (a) MENELEPON pelaku bab
+      5-7 dalam 2 hari sebelum tanggal_kejadian bab itu, INTERSECT (b) DITELEPON pelaku bab 5-7 dalam
+      2 jam sesudah tanggal_kejadian. Lalu tampilkan IMEI ponsel tempat nomor-nomor itu pernah
+      terpasang. Kolom: imei.
+    concepts: [set-ops, subquery, join, date-time]
+    relatedTables: [log_telepon_besar, arsip_kasus, perangkat_sim]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: imei
+          compare: set
+          solution: |
+            SELECT DISTINCT imei
+            FROM perangkat_sim
+            WHERE nomor IN (
+              SELECT l.nomor_asal
+              FROM log_telepon_besar AS l
+              JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku
+              WHERE k.bab >= 5
+                AND l.waktu < k.tanggal_kejadian
+                AND l.waktu >= datetime(k.tanggal_kejadian, '-2 days')
+              INTERSECT
+              SELECT l.nomor_tujuan
+              FROM log_telepon_besar AS l
+              JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku
+              WHERE k.bab >= 5
+                AND l.waktu > k.tanggal_kejadian
+                AND l.waktu <= datetime(k.tanggal_kejadian, '+2 hours')
+            );
+        - type: queryUses
+          require: [set-ops]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih `INTERSECT`: ambil irisan dua daftar nomor."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT DISTINCT imei FROM perangkat_sim WHERE nomor IN (SELECT l.nomor_asal FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku WHERE k.bab >= 5 AND l.waktu < k.tanggal_kejadian AND l.waktu >= datetime(k.tanggal_kejadian, '-2 days') UNION SELECT l.nomor_tujuan FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku WHERE k.bab >= 5 AND l.waktu > k.tanggal_kejadian AND l.waktu <= datetime(k.tanggal_kejadian, '+2 hours'))"
+          message: "UNION mengambil nomor yang memenuhi SALAH SATU syarat, termasuk teman dan keluarga pelaku. Yang dicari nomor yang memenuhi KEDUANYA: `INTERSECT`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pola perintah-laporan dari langkah 3 juga berlaku di Bab 5-7, hanya saja nomornya lain. Buat dua daftar nomor: yang menelepon pelaku sebelum kejadian, dan yang ditelepon pelaku sesudahnya. Nomor pemberi tugas ada di kedua daftar."
+      - level: 2
+        kind: tables
+        body: "Daftar (a): `l.nomor_tujuan = k.nomor_hp_pelaku`, ambil `nomor_asal`, waktu di antara `datetime(k.tanggal_kejadian, '-2 days')` dan `k.tanggal_kejadian`. Daftar (b): kebalikannya, sampai `'+2 hours'`. `INTERSECT` di antara keduanya, lalu cari di `perangkat_sim`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT DISTINCT imei
+          FROM perangkat_sim
+          WHERE nomor IN (
+            SELECT l.nomor_asal
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku
+            WHERE k.bab >= 5 AND l.waktu < k.tanggal_kejadian
+              AND l.waktu >= datetime(k.tanggal_kejadian, '-2 days')
+            ____
+            SELECT l.nomor_tujuan
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku
+            WHERE k.bab >= 5 AND l.waktu > k.tanggal_kejadian
+              AND l.waktu <= datetime(k.tanggal_kejadian, '____')
+          );
+      - level: 4
+        kind: solution
+        body: |
+          - Dua SELECT nomor, digabung dengan `INTERSECT`.
+          - Hasil irisannya dipakai sebagai daftar `IN (...)` untuk mencari IMEI.
+        insertSql: |
+          SELECT DISTINCT imei
+          FROM perangkat_sim
+          WHERE nomor IN (
+            SELECT l.nomor_asal
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku
+            WHERE k.bab >= 5 AND l.waktu < k.tanggal_kejadian
+              AND l.waktu >= datetime(k.tanggal_kejadian, '-2 days')
+            INTERSECT
+            SELECT l.nomor_tujuan
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku
+            WHERE k.bab >= 5 AND l.waktu > k.tanggal_kejadian
+              AND l.waktu <= datetime(k.tanggal_kejadian, '+2 hours')
+          );
+    onComplete: "Satu ponsel: IMEI 352240628285672. Tiga nomornya terdaftar atas KTP curian Kos Mawar dan masing-masing mati setelah satu malam. Tapi riwayat SIM ponsel itu punya baris keempat: 087876792557, dipasang Jumat 24 Juli, dua hari sebelum Haryo meninggal."
+    suggestNote: { title: "Ponsel sekali pakai IMEI 352240628285672: nomor Bab 5, 6, 7 + 087876792557 (aktif 24 Juli)", tags: [bukti] }
+
+  # ───────────── 7 · SELF-JOIN ponsel kembar ─────────────
+  - id: bayangan-ponsel
+    title: "Bayangan yang selalu ikut"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Ponsel IMEI 352240628285672 selalu dibawa seseorang. Untuk setiap panggilan KELUAR dari nomor-
+      nomor yang pernah terpasang di ponsel itu, cari panggilan lain dari BTS yang SAMA, oleh
+      nomor_asal yang BERBEDA, dalam rentang 5 menit sebelum sampai 5 menit sesudahnya. Hitung
+      berapa panggilan ponsel itu yang ditemani tiap nomor, dan tampilkan nomor yang menemani
+      sedikitnya 5 kali. Kolom: nomor dan kali.
+    concepts: [self-join, cte, aggregate, having, date-time]
+    relatedTables: [log_telepon_besar, perangkat_sim, penduduk]
+    validator:
+      type: keyColumn
+      column: nomor
+      compare: set
+      solution: |
+        WITH ponsel AS (
+          SELECT l.*
+          FROM log_telepon_besar AS l
+          WHERE l.nomor_asal IN (SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672')
+        )
+        SELECT o.nomor_asal AS nomor, COUNT(DISTINCT b.id) AS kali
+        FROM ponsel AS b
+        JOIN log_telepon_besar AS o
+          ON o.bts_id = b.bts_id
+         AND o.nomor_asal <> b.nomor_asal
+         AND o.waktu BETWEEN datetime(b.waktu, '-5 minutes') AND datetime(b.waktu, '+5 minutes')
+        GROUP BY o.nomor_asal
+        HAVING COUNT(DISTINCT b.id) >= 5;
+    hints:
+      - level: 1
+        kind: direction
+        body: "Orang yang membawa ponsel sekali pakai biasanya juga membawa ponsel pribadinya. Setiap kali ponsel sekali pakai menelepon, ponsel pribadi itu berada di menara yang sama. Cari nomor yang terlalu sering 'kebetulan' ada di sana."
+      - level: 2
+        kind: tables
+        body: "Buat CTE berisi panggilan keluar nomor-nomor IMEI itu. JOIN lagi ke `log_telepon_besar o` dengan syarat `o.bts_id = b.bts_id`, `o.nomor_asal <> b.nomor_asal`, dan `o.waktu BETWEEN datetime(b.waktu, '-5 minutes') AND datetime(b.waktu, '+5 minutes')`. Hitung `COUNT(DISTINCT b.id)` per `o.nomor_asal`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH ponsel AS (
+            SELECT l.*
+            FROM log_telepon_besar AS l
+            WHERE l.nomor_asal IN (SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672')
+          )
+          SELECT o.nomor_asal AS nomor, COUNT(DISTINCT b.id) AS kali
+          FROM ponsel AS b
+          JOIN log_telepon_besar AS o
+            ON o.bts_id = ____
+           AND o.nomor_asal <> ____
+           AND o.waktu BETWEEN datetime(b.waktu, '-5 minutes') AND datetime(b.waktu, '+5 minutes')
+          GROUP BY o.nomor_asal
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: |
+          - CTE `ponsel` berisi semua panggilan keluar dari ponsel sekali pakai.
+          - Self-join ke log mencari panggilan lain di menara yang sama, ±5 menit.
+          - Nomor yang menemani hampir setiap panggilan adalah pembawa ponsel itu.
+        insertSql: |
+          WITH ponsel AS (
+            SELECT l.*
+            FROM log_telepon_besar AS l
+            WHERE l.nomor_asal IN (SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672')
+          )
+          SELECT o.nomor_asal AS nomor, COUNT(DISTINCT b.id) AS kali
+          FROM ponsel AS b
+          JOIN log_telepon_besar AS o
+            ON o.bts_id = b.bts_id
+           AND o.nomor_asal <> b.nomor_asal
+           AND o.waktu BETWEEN datetime(b.waktu, '-5 minutes') AND datetime(b.waktu, '+5 minutes')
+          GROUP BY o.nomor_asal
+          HAVING COUNT(DISTINCT b.id) >= 5;
+    onComplete: "Satu nomor menemani ketiga belas panggilan ponsel itu, di Wiyatapura, Pesisir Baruna, Niagaraya, dan Wiralaga Tengah: 085641891360, milik Rizal Hadinata, konsultan keamanan. Minggu malam pukul 22.24, nomor Rizal juga tercatat di BTS Jl. Cendana, menara terdekat dari rumah aman."
+    suggestNote: { title: "Rizal Hadinata selalu di menara yang sama dengan ponsel sekali pakai (13/13) → Perantara Bab 5-8", tags: [bukti] }
+
+  # ───────────── 8 · SELF-JOIN nomor kembar ─────────────
+  - id: nomor-kembar
+    title: "Di dua tempat sekaligus"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Satu nomor tidak bisa berada di dua distrik sekaligus. Cari nomor yang memulai dua panggilan
+      dari BTS di distrik BERBEDA dengan selang paling lama 3 menit (panggilan kedua sesudah yang
+      pertama). Self-join log_telepon_besar, lalu JOIN bts dua kali. Kolom: nomor.
+    concepts: [self-join, join, date-time]
+    relatedTables: [log_telepon_besar, bts, penduduk, perangkat_sim]
+    validator:
+      type: keyColumn
+      column: nomor
+      compare: set
+      solution: |
+        SELECT DISTINCT a.nomor_asal AS nomor
+        FROM log_telepon_besar AS a
+        JOIN log_telepon_besar AS b
+          ON b.nomor_asal = a.nomor_asal
+         AND b.waktu > a.waktu
+         AND b.waktu <= datetime(a.waktu, '+3 minutes')
+        JOIN bts AS ba ON ba.bts_id = a.bts_id
+        JOIN bts AS bb ON bb.bts_id = b.bts_id
+        WHERE ba.distrik <> bb.distrik;
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pasangkan setiap panggilan dengan panggilan berikutnya dari nomor yang SAMA dalam 3 menit. Lalu bandingkan distrik menara keduanya."
+      - level: 2
+        kind: tables
+        body: "`log_telepon_besar a` JOIN `log_telepon_besar b` dengan `b.nomor_asal = a.nomor_asal`, `b.waktu > a.waktu`, `b.waktu <= datetime(a.waktu, '+3 minutes')`. Distrik ada di tabel `bts`: JOIN dua kali, `ba` untuk a dan `bb` untuk b."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT DISTINCT a.nomor_asal AS nomor, a.waktu, ba.nama, b.waktu, bb.nama
+          FROM log_telepon_besar AS a
+          JOIN log_telepon_besar AS b
+            ON b.nomor_asal = a.nomor_asal
+           AND b.waktu > a.waktu
+           AND b.waktu <= datetime(a.waktu, '____')
+          JOIN bts AS ba ON ba.bts_id = a.bts_id
+          JOIN bts AS bb ON bb.bts_id = ____
+          WHERE ____ <> ____;
+      - level: 4
+        kind: solution
+        body: |
+          - Self-join pada nomor yang sama dengan selang ≤ 3 menit.
+          - JOIN `bts` dua kali untuk membandingkan distrik.
+        insertSql: |
+          SELECT DISTINCT a.nomor_asal AS nomor, a.waktu, ba.nama, b.waktu, bb.nama
+          FROM log_telepon_besar AS a
+          JOIN log_telepon_besar AS b
+            ON b.nomor_asal = a.nomor_asal
+           AND b.waktu > a.waktu
+           AND b.waktu <= datetime(a.waktu, '+3 minutes')
+          JOIN bts AS ba ON ba.bts_id = a.bts_id
+          JOIN bts AS bb ON bb.bts_id = b.bts_id
+          WHERE ba.distrik <> bb.distrik;
+    onComplete: "Hanya satu nomor di seluruh log: milik Gilang. Pukul 22.29 ia menelepon Bu Laras dari Sekar Melati, dari rumahnya. Dua setengah menit kemudian, nomor yang sama menelepon 087876792557 dari Jl. Cendana, 6 km jauhnya. Di perangkat_sim, nomor Gilang muncul di IMEI kedua sejak Jumat malam 24 Juli. SIM-nya dikloning. Gilang dijebak."
+    suggestNote: { title: "Nomor Gilang aktif di Sekar Melati dan Jl. Cendana dalam 2,5 menit → SIM dikloning, Gilang bersih", tags: [pengecoh] }
+
+  # ───────────── 9 · RECURSIVE CTE estafet ─────────────
+  - id: rantai-estafet
+    title: "Ke mana kabarnya bermuara"
+    story: { file: story/langkah-9.md }
+    objective: >
+      Mulai dari setiap telepon PELAKU ke 085300417726 atau ke nomor-nomor ponsel IMEI
+      352240628285672. Dengan WITH RECURSIVE, ikuti estafetnya: dari nomor penerima, telepon keluar
+      dalam 10 menit sesudahnya, lalu dari penerima berikutnya, dan seterusnya, paling banyak 6
+      lompatan. Tampilkan setiap nomor yang dicapai (selain titik awal, lompatan > 0) dengan
+      lompatan terkecilnya. Kolom: nomor dan lompatan.
+    concepts: [recursive-cte, join, date-time, aggregate]
+    relatedTables: [log_telepon_besar, arsip_kasus, perangkat_sim, kartu_sim]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nomor
+          compare: set
+          solution: |
+            WITH RECURSIVE estafet(nomor, waktu, lompatan) AS (
+              SELECT l.nomor_tujuan, l.waktu, 0
+              FROM log_telepon_besar AS l
+              JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku
+              WHERE l.nomor_tujuan = '085300417726'
+                 OR l.nomor_tujuan IN (SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672')
+              UNION
+              SELECT l.nomor_tujuan, l.waktu, e.lompatan + 1
+              FROM estafet AS e
+              JOIN log_telepon_besar AS l
+                ON l.nomor_asal = e.nomor
+               AND l.waktu > e.waktu
+               AND l.waktu <= datetime(e.waktu, '+10 minutes')
+              WHERE e.lompatan < 6
+            )
+            SELECT nomor, MIN(lompatan) AS lompatan
+            FROM estafet
+            WHERE lompatan > 0
+            GROUP BY nomor;
+        - type: queryUses
+          require: [recursive-cte]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih `WITH RECURSIVE`: biarkan query mengikuti estafet sendiri, berapa pun panjangnya."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH RECURSIVE estafet(nomor, waktu, lompatan) AS (SELECT l.nomor_tujuan, l.waktu, 0 FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku WHERE l.nomor_tujuan = '085300417726' OR l.nomor_tujuan IN (SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672') UNION SELECT l.nomor_tujuan, l.waktu, e.lompatan + 1 FROM estafet AS e JOIN log_telepon_besar AS l ON l.nomor_asal = e.nomor AND l.waktu > e.waktu AND l.waktu <= datetime(e.waktu, '+10 minutes') WHERE e.lompatan < 6) SELECT nomor, MIN(lompatan) AS lompatan FROM estafet GROUP BY nomor"
+          message: "Hampir. Baris berlompatan 0 adalah titik awal (nomor perintah itu sendiri). Yang dicari ke mana kabarnya PERGI: `WHERE lompatan > 0`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Langkah 4 mengikuti satu lompatan. Di sini lompatannya bisa dua, tiga, atau lebih. Recursive CTE punya dua bagian: titik awal (laporan pelaku), dan aturan melangkah (telepon keluar penerima dalam 10 menit). SQLite mengulang aturan itu sampai tidak ada baris baru."
+      - level: 2
+        kind: tables
+        body: "Bagian awal: telepon `arsip_kasus.nomor_hp_pelaku` → nomor perintah, simpan `(nomor_tujuan, waktu, 0)`. Bagian rekursif: `JOIN log_telepon_besar l ON l.nomor_asal = e.nomor AND l.waktu > e.waktu AND l.waktu <= datetime(e.waktu, '+10 minutes')`, simpan `(l.nomor_tujuan, l.waktu, e.lompatan + 1)`. Batasi `WHERE e.lompatan < 6`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH RECURSIVE estafet(nomor, waktu, lompatan) AS (
+            SELECT l.nomor_tujuan, l.waktu, 0
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku
+            WHERE l.nomor_tujuan = '085300417726'
+               OR l.nomor_tujuan IN (SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672')
+            UNION
+            SELECT l.nomor_tujuan, l.waktu, ____
+            FROM estafet AS e
+            JOIN log_telepon_besar AS l
+              ON l.nomor_asal = ____
+             AND l.waktu > e.waktu
+             AND l.waktu <= datetime(e.waktu, '+10 minutes')
+            WHERE e.lompatan < 6
+          )
+          SELECT nomor, MIN(lompatan) AS lompatan
+          FROM estafet
+          WHERE ____
+          GROUP BY nomor;
+      - level: 4
+        kind: solution
+        body: |
+          - Bagian awal: laporan pelaku ke nomor perintah (lompatan 0).
+          - Bagian rekursif: siapa pun yang menelepon keluar ≤ 10 menit setelah menerima kabar.
+          - `lompatan < 6` adalah pengaman, `lompatan > 0` membuang titik awal.
+        insertSql: |
+          WITH RECURSIVE estafet(nomor, waktu, lompatan) AS (
+            SELECT l.nomor_tujuan, l.waktu, 0
+            FROM log_telepon_besar AS l
+            JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku
+            WHERE l.nomor_tujuan = '085300417726'
+               OR l.nomor_tujuan IN (SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672')
+            UNION
+            SELECT l.nomor_tujuan, l.waktu, e.lompatan + 1
+            FROM estafet AS e
+            JOIN log_telepon_besar AS l
+              ON l.nomor_asal = e.nomor
+             AND l.waktu > e.waktu
+             AND l.waktu <= datetime(e.waktu, '+10 minutes')
+            WHERE e.lompatan < 6
+          )
+          SELECT nomor, MIN(lompatan) AS lompatan
+          FROM estafet
+          WHERE lompatan > 0
+          GROUP BY nomor;
+    onComplete: "Dua jalur, satu muara. Jalur Satria: 081376874016 lalu 088156972672. Jalur ponsel sekali pakai: 082106215585, lalu 085747888376, lalu 088156972672. Nomor terakhir itu menerima semua kabar dan tidak pernah sekali pun menelepon siapa pun. Minggu malam pukul 23.52 ia menerima kabar yang sama. Di kartu_sim, nomor itu bukan milik orang: pemegangnya PT Cahaya Arunika Sentosa."
+    suggestNote: { title: "Semua estafet bermuara di 088156972672 (tak pernah menelepon), milik PT Cahaya Arunika Sentosa", tags: [bukti] }
+
+  # ───────────── 10 · RECURSIVE CTE kepemilikan ─────────────
+  - id: pemilik-x
+    title: "Di balik akta"
+    story: { file: story/langkah-10.md }
+    objective: >
+      Nomor 088156972672 terdaftar atas sebuah perusahaan. Dengan WITH RECURSIVE, telusuri
+      pemiliknya: mulai dari pemegang saham MAYORITAS (persen > 50) perusahaan itu. Bila pemiliknya
+      perusahaan, naik lagi ke pemegang saham mayoritas perusahaan tersebut, dan seterusnya.
+      Tampilkan nama ORANG di ujung rantai. Kolom: nama.
+    concepts: [recursive-cte, join, subquery]
+    relatedTables: [kartu_sim, perusahaan, kepemilikan_perusahaan, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            WITH RECURSIVE rantai(pemilik_tipe, pemilik_id, tingkat) AS (
+              SELECT pemilik_tipe, pemilik_id, 1
+              FROM kepemilikan_perusahaan
+              WHERE perusahaan_id = (SELECT perusahaan_id FROM kartu_sim WHERE nomor = '088156972672')
+                AND persen > 50
+              UNION ALL
+              SELECT k.pemilik_tipe, k.pemilik_id, r.tingkat + 1
+              FROM rantai AS r
+              JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.pemilik_id
+              WHERE r.pemilik_tipe = 'perusahaan' AND k.persen > 50 AND r.tingkat < 10
+            )
+            SELECT p.nama, r.tingkat
+            FROM rantai AS r
+            JOIN penduduk AS p ON p.nik = r.pemilik_id
+            WHERE r.pemilik_tipe = 'orang';
+        - type: queryUses
+          require: [recursive-cte]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih `WITH RECURSIVE`: naik terus ke pemilik mayoritas sampai bertemu orang."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT p.nama FROM kartu_sim AS s JOIN perusahaan AS pr ON pr.id = s.perusahaan_id JOIN penduduk AS p ON p.nik = pr.nik_direktur WHERE s.nomor = '088156972672'"
+          message: "Itu direktur yang tercatat di akta. Direktur menandatangani surat, tapi belum tentu memiliki perusahaannya. Telusuri tabel `kepemilikan_perusahaan`."
+        - sql: "WITH RECURSIVE rantai(pemilik_tipe, pemilik_id) AS (SELECT pemilik_tipe, pemilik_id FROM kepemilikan_perusahaan WHERE perusahaan_id = (SELECT perusahaan_id FROM kartu_sim WHERE nomor = '088156972672') UNION SELECT k.pemilik_tipe, k.pemilik_id FROM rantai AS r JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.pemilik_id WHERE r.pemilik_tipe = 'perusahaan') SELECT p.nama FROM rantai AS r JOIN penduduk AS p ON p.nik = r.pemilik_id WHERE r.pemilik_tipe = 'orang'"
+          message: "Itu SEMUA orang yang memegang saham di mana pun di atas perusahaan itu, termasuk pemegang 10-30%. Yang mengendalikan perusahaan adalah pemegang MAYORITAS: tambahkan `persen > 50` di kedua bagian CTE."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pemilik sebuah PT bisa PT lain, yang dimiliki PT lain lagi. Naik selangkah demi selangkah, selalu ke pemegang saham terbesar (lebih dari 50%), sampai pemiliknya seorang manusia."
+      - level: 2
+        kind: tables
+        body: "`kartu_sim.perusahaan_id` memberi titik awal. Di `kepemilikan_perusahaan`, bila `pemilik_tipe = 'perusahaan'`, `pemilik_id` adalah id perusahaan berikutnya: JOIN lagi dengan `k.perusahaan_id = r.pemilik_id`. Hati-hati: ada dua CV yang saling memiliki 10%. Tanpa filter mayoritas atau batas tingkat, rekursinya bisa berputar terus."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH RECURSIVE rantai(pemilik_tipe, pemilik_id, tingkat) AS (
+            SELECT pemilik_tipe, pemilik_id, 1
+            FROM kepemilikan_perusahaan
+            WHERE perusahaan_id = (SELECT perusahaan_id FROM kartu_sim WHERE nomor = '088156972672')
+              AND persen > 50
+            UNION ALL
+            SELECT k.pemilik_tipe, k.pemilik_id, r.tingkat + 1
+            FROM rantai AS r
+            JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = ____
+            WHERE r.pemilik_tipe = 'perusahaan' AND ____ AND r.tingkat < 10
+          )
+          SELECT p.nama, r.tingkat
+          FROM rantai AS r
+          JOIN penduduk AS p ON p.nik = r.pemilik_id
+          WHERE r.pemilik_tipe = ____;
+      - level: 4
+        kind: solution
+        body: |
+          - Titik awal: pemegang mayoritas perusahaan pemilik nomor.
+          - Rekursi: bila pemiliknya perusahaan, ambil pemegang mayoritasnya.
+          - `tingkat < 10` adalah pengaman terhadap kepemilikan silang.
+        insertSql: |
+          WITH RECURSIVE rantai(pemilik_tipe, pemilik_id, tingkat) AS (
+            SELECT pemilik_tipe, pemilik_id, 1
+            FROM kepemilikan_perusahaan
+            WHERE perusahaan_id = (SELECT perusahaan_id FROM kartu_sim WHERE nomor = '088156972672')
+              AND persen > 50
+            UNION ALL
+            SELECT k.pemilik_tipe, k.pemilik_id, r.tingkat + 1
+            FROM rantai AS r
+            JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.pemilik_id
+            WHERE r.pemilik_tipe = 'perusahaan' AND k.persen > 50 AND r.tingkat < 10
+          )
+          SELECT p.nama, r.tingkat
+          FROM rantai AS r
+          JOIN penduduk AS p ON p.nik = r.pemilik_id
+          WHERE r.pemilik_tipe = 'orang';
+    onComplete: "PT Cahaya Arunika Sentosa dimiliki 70% oleh PT Pilar Tujuh Samudra, yang dimiliki 60% oleh PT Anggrek Delapan, yang dimiliki 80% oleh Anjani Rukmasari. Pemilik Galeri Sekar Arum, korban kasus pertamamu, donatur terbesar dana banjir. Direktur di akta, Wagino Prasetyo, adalah sopir galerinya dan tidak memegang satu lembar saham pun."
+    suggestNote: { title: "Rantai mayoritas nomor muara: PT Cahaya Arunika → Pilar Tujuh → Anggrek Delapan → Anjani Rukmasari", tags: [bukti] }
+
+  # ───────────── 11 · RECURSIVE + GROUP BY ─────────────
+  - id: irisan-cangkang
+    title: "Empat cangkang, satu tangan"
+    story: { file: story/langkah-11.md }
+    objective: >
+      Lakukan penelusuran rantai mayoritas untuk empat perusahaan sekaligus: PT Cahaya Arunika
+      Sentosa, CV Tirta Arunika, PT Lintas Baruna Logistik, dan PT Sekejap Dana Niaga. Kumpulkan
+      setiap perusahaan di rantai mayoritas masing-masing (termasuk perusahaan awalnya), lalu cari
+      ORANG yang memegang saham (berapa pun persennya) di perusahaan-perusahaan itu. Tampilkan orang
+      yang muncul di rantai sedikitnya 2 cangkang. Kolom: nama dan jumlah_cangkang.
+    concepts: [recursive-cte, join, aggregate, having]
+    relatedTables: [perusahaan, kepemilikan_perusahaan, penduduk]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            WITH RECURSIVE rantai(asal, perusahaan_id) AS (
+              SELECT nama, id
+              FROM perusahaan
+              WHERE nama IN ('PT Cahaya Arunika Sentosa', 'CV Tirta Arunika',
+                             'PT Lintas Baruna Logistik', 'PT Sekejap Dana Niaga')
+              UNION
+              SELECT r.asal, k.pemilik_id
+              FROM rantai AS r
+              JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.perusahaan_id
+              WHERE k.pemilik_tipe = 'perusahaan' AND k.persen > 50
+            )
+            SELECT p.nama, COUNT(DISTINCT r.asal) AS jumlah_cangkang
+            FROM rantai AS r
+            JOIN kepemilikan_perusahaan AS k
+              ON k.perusahaan_id = r.perusahaan_id AND k.pemilik_tipe = 'orang'
+            JOIN penduduk AS p ON p.nik = k.pemilik_id
+            GROUP BY p.nik, p.nama
+            HAVING COUNT(DISTINCT r.asal) >= 2;
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [recursive-cte]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih `WITH RECURSIVE` dengan beberapa titik awal sekaligus."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "WITH RECURSIVE rantai(asal, perusahaan_id) AS (SELECT nama, id FROM perusahaan WHERE nama IN ('PT Cahaya Arunika Sentosa', 'CV Tirta Arunika', 'PT Lintas Baruna Logistik', 'PT Sekejap Dana Niaga') UNION SELECT r.asal, k.pemilik_id FROM rantai AS r JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.perusahaan_id WHERE k.pemilik_tipe = 'perusahaan') SELECT p.nama, COUNT(DISTINCT r.asal) AS jumlah_cangkang FROM rantai AS r JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.perusahaan_id AND k.pemilik_tipe = 'orang' JOIN penduduk AS p ON p.nik = k.pemilik_id GROUP BY p.nik, p.nama HAVING COUNT(DISTINCT r.asal) >= 2"
+          message: "Tanpa `persen > 50`, rantaimu ikut masuk ke CV Mitra Arunika dan CV Sinar Arunika yang hanya pemegang saham minoritas, lalu menyeret pemilik-pemilik mereka. Ikuti hanya jalur mayoritas."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Sama seperti langkah 10, tapi titik awalnya empat perusahaan, dan kali ini kamu mengumpulkan semua perusahaan di sepanjang rantai mayoritas, bukan hanya ujungnya. Bawa nama perusahaan awal di setiap baris supaya tahu baris itu milik rantai yang mana."
+      - level: 2
+        kind: tables
+        body: "CTE `rantai(asal, perusahaan_id)`: awalnya `SELECT nama, id FROM perusahaan WHERE nama IN (...)`. Rekursi: `JOIN kepemilikan_perusahaan k ON k.perusahaan_id = r.perusahaan_id WHERE k.pemilik_tipe = 'perusahaan' AND k.persen > 50`, ambil `k.pemilik_id`. Setelah itu JOIN lagi ke `kepemilikan_perusahaan` untuk pemegang saham `'orang'`, dan hitung `COUNT(DISTINCT asal)` per orang."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH RECURSIVE rantai(asal, perusahaan_id) AS (
+            SELECT nama, id
+            FROM perusahaan
+            WHERE nama IN ('PT Cahaya Arunika Sentosa', 'CV Tirta Arunika',
+                           'PT Lintas Baruna Logistik', 'PT Sekejap Dana Niaga')
+            UNION
+            SELECT r.asal, ____
+            FROM rantai AS r
+            JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.perusahaan_id
+            WHERE k.pemilik_tipe = 'perusahaan' AND ____
+          )
+          SELECT p.nama, COUNT(DISTINCT r.asal) AS jumlah_cangkang
+          FROM rantai AS r
+          JOIN kepemilikan_perusahaan AS k
+            ON k.perusahaan_id = r.perusahaan_id AND k.pemilik_tipe = 'orang'
+          JOIN penduduk AS p ON p.nik = k.pemilik_id
+          GROUP BY p.nik, p.nama
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: |
+          - Rekursi mengumpulkan semua perusahaan di rantai mayoritas tiap cangkang.
+          - JOIN ke pemegang saham perorangan, lalu hitung berapa cangkang yang mereka sentuh.
+        insertSql: |
+          WITH RECURSIVE rantai(asal, perusahaan_id) AS (
+            SELECT nama, id
+            FROM perusahaan
+            WHERE nama IN ('PT Cahaya Arunika Sentosa', 'CV Tirta Arunika',
+                           'PT Lintas Baruna Logistik', 'PT Sekejap Dana Niaga')
+            UNION
+            SELECT r.asal, k.pemilik_id
+            FROM rantai AS r
+            JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.perusahaan_id
+            WHERE k.pemilik_tipe = 'perusahaan' AND k.persen > 50
+          )
+          SELECT p.nama, COUNT(DISTINCT r.asal) AS jumlah_cangkang
+          FROM rantai AS r
+          JOIN kepemilikan_perusahaan AS k
+            ON k.perusahaan_id = r.perusahaan_id AND k.pemilik_tipe = 'orang'
+          JOIN penduduk AS p ON p.nik = k.pemilik_id
+          GROUP BY p.nik, p.nama
+          HAVING COUNT(DISTINCT r.asal) >= 2
+          ORDER BY jumlah_cangkang DESC;
+    onComplete: "Tiga nama, tiga tingkat. Anjani Rukmasari ada di rantai keempat cangkang, selalu sebagai pemegang mayoritas. Rizal Hadinata memegang saham minoritas di tiga di antaranya, Satria Pranadipa di dua. Uang dana banjir, uang kargo curian, dan uang pinjol gelap mengalir ke satu orang, lewat dua orang kepercayaannya."
+    suggestNote: { title: "Anjani di rantai 4/4 cangkang (mayoritas); Rizal 3, Satria 2 (minoritas)", tags: [bukti] }
+
+  # ───────────── 12 · WINDOW ─────────────
+  - id: berkas-perkara
+    title: "Berkas perkara"
+    story: { file: story/langkah-12.md }
+    objective: >
+      Susun berkas untuk Bu Laras: bab, nama_pelaku, nilai_kerugian, dan kerugian_berjalan, yaitu
+      jumlah kumulatif nilai_kerugian dari Bab 1 sampai bab itu (SUM(...) OVER (ORDER BY bab)).
+      Urutkan menurut bab.
+    concepts: [window, order-by]
+    relatedTables: [arsip_kasus]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT bab, nama_pelaku, nilai_kerugian,
+                   SUM(nilai_kerugian) OVER (ORDER BY bab) AS kerugian_berjalan
+            FROM arsip_kasus
+            ORDER BY bab;
+          options: { rowOrder: exact, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Angkanya sudah benar, tapi langkah ini melatih window function: `SUM(nilai_kerugian) OVER (ORDER BY bab)`."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT bab, nama_pelaku, nilai_kerugian, SUM(nilai_kerugian) OVER () AS kerugian_berjalan FROM arsip_kasus ORDER BY bab"
+          message: "`OVER ()` tanpa ORDER BY menjumlahkan SEMUA baris sekaligus, jadi setiap bab mendapat total akhir. Tambahkan `ORDER BY bab` di dalam OVER supaya jumlahnya berjalan."
+        - sql: "SELECT bab, nama_pelaku, nilai_kerugian, SUM(nilai_kerugian) OVER (ORDER BY tanggal_kejadian) AS kerugian_berjalan FROM arsip_kasus ORDER BY bab"
+          message: "Itu kumulatif menurut urutan KEJADIAN. Berkas ini disusun per bab: `OVER (ORDER BY bab)`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Satu kolom tambahan yang menjumlahkan kerugian dari bab pertama sampai baris saat ini. Itu running total, tugas window function."
+      - level: 2
+        kind: tables
+        body: "Semua ada di `arsip_kasus`. `SUM(nilai_kerugian) OVER (ORDER BY bab)` menjumlahkan dari baris pertama sampai baris saat ini. NULL di Bab 5 dilewati SUM, jadi totalnya tidak berubah di sana."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT bab, nama_pelaku, nilai_kerugian,
+                 SUM(nilai_kerugian) OVER (____) AS kerugian_berjalan
+          FROM arsip_kasus
+          ORDER BY bab;
+      - level: 4
+        kind: solution
+        body: "`OVER (ORDER BY bab)` membuat SUM berjalan dari Bab 1 sampai baris saat ini."
+        insertSql: |
+          SELECT bab, nama_pelaku, nilai_kerugian,
+                 SUM(nilai_kerugian) OVER (ORDER BY bab) AS kerugian_berjalan
+          FROM arsip_kasus
+          ORDER BY bab;
+    onComplete: "Rp 14,1 miliar dalam enam minggu. Angka itu belum menghitung empat nyawa: Pak Harun di Kos Mawar, Hasan di pelabuhan, Fadli di Niagaraya, dan Haryo di rumah aman. Berkasnya lengkap. Saatnya menulis tiga nama."
+    suggestNote: { title: "Total kerugian Bab 1-7: Rp 14.106.100.000, ditambah empat nyawa", tags: [konteks] }
+
+report:
+  suspects:
+    - id: dalang
+      label: "Dalang"
+      answers: ["Anjani Rukmasari"]
+    - id: perantara-1
+      label: "Perantara 1"
+      group: perantara
+      answers: ["Satria Pranadipa"]
+    - id: perantara-2
+      label: "Perantara 2"
+      group: perantara
+      answers: ["Rizal Hadinata"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Satria Pranadipa", slot: dalang, note: "Satria memberi perintah ke pelaku Bab 1-4, tapi setiap laporan ia teruskan ke atas. Di perusahaan-perusahaan cangkang ia hanya pemegang saham minoritas." }
+    - { name: "Rizal Hadinata", slot: dalang, note: "Rizal membawa ponsel sekali pakai Bab 5-8, tapi kabarnya selalu diteruskan ke atas. Di perusahaan-perusahaan cangkang ia hanya pemegang saham minoritas." }
+    - { name: "Heru Gunadi", note: "Heru menyentuh ketujuh pelaku, tapi setiap kabar dari mereka ia teruskan ke hotline DID dalam hitungan menit. Ia informan Bu Laras." }
+    - { name: "Gilang Pradana", note: "Nomor Gilang aktif di Sekar Melati dan Jl. Cendana dalam selang 2,5 menit. SIM-nya dikloning sejak 24 Juli. Gilang sendiri sedang menelepon Bu Laras dari rumah." }
+    - { name: "Wagino Prasetyo", note: "Wagino tercatat sebagai direktur PT Cahaya Arunika Sentosa, tapi tidak memegang satu lembar saham pun. Direktur di atas kertas bukan pemilik." }
+    - { name: "Yuni Ramadhan", note: "KTP Yuni dipakai mendaftarkan 085300417726, tapi ponsel yang memakai nomor itu sebelumnya memuat SIM orang lain. Yuni korban data bocor." }
+    - { name: "Satria Pradipta", note: "Nama mirip, orang berbeda. Tidak satu pun warga bernama Satria Pradipta terhubung ke ponsel 085300417726." }
+    - { name: "Markus Mahendra", note: "KTP Markus ada di arsip Kos Mawar yang dicuri. Nomor atas namanya dipakai orang lain di ponsel sekali pakai." }
+    - { name: "Nanda Tarigan", note: "KTP Nanda ada di arsip Kos Mawar yang dicuri. Nomor atas namanya dipakai orang lain di ponsel sekali pakai." }
+    - { name: "Rendra Wibowo", note: "KTP Rendra ada di arsip Kos Mawar yang dicuri. Nomor atas namanya dipakai orang lain di ponsel sekali pakai." }
+    - { name: "Dedi Seran", note: "KTP Dedi ada di arsip Kos Mawar yang dicuri. Nomor atas namanya dipakai orang lain di ponsel sekali pakai." }
+    - { name: "Laras Wibisono", note: "Bu Laras menyimpan rahasia soal Heru, tapi nomornya tidak pernah ada di rantai estafet mana pun." }
+    - { name: "Haryo Wicaksono", note: "Haryo adalah korban." }
+    - { name: "Budi Santosa", note: "Budi pelaku Bab 1. Ia menerima perintah lewat telepon, bukan memberinya." }
+    - { name: "Rangga Pramudya", note: "Rangga pelaku Bab 2. Ia menerima perintah lewat telepon, bukan memberinya." }
+    - { name: "Ferdian Arsyad", note: "Ferdian pelaku Bab 3. Ia menerima perintah lewat telepon, bukan memberinya." }
+    - { name: "Bima Arkananta", note: "Bima pelaku Bab 5. Ia menerima perintah lewat telepon, bukan memberinya." }
+    - { name: "Ardian Saputro", note: "Ardian pelaku Bab 6. Ia menerima perintah lewat telepon, bukan memberinya." }
+    - { name: "Reza Adiwangsa", note: "Reza pelaku Bab 7. Ia menerima perintah lewat telepon, bukan memberinya." }
+    - { name: "Gunawan Sasongko", note: "Gunawan pernah ditelepon 085300417726 di Bab 3, tapi tidak pernah menelepon balik atau meneruskan apa pun." }
+  defaultWrongNote: "Orang ini tidak ada di rantai perintah yang menghubungkan ketujuh kasus: tidak di ponsel 085300417726, tidak di samping ponsel sekali pakai, dan tidak di rantai kepemilikan perusahaan cangkang."
+  misplacedNote: "Orang ini memang bagian dari jaringan, tapi perannya bukan yang kamu tulis. Siapa memberi perintah ke pelaku, dan siapa yang hanya menerima kabar di ujung rantai?"
+  arrest:
+    scene: penangkapan-galeri-pagi
+    subtitle: "Dalang tidak pernah menelepon siapa pun. Datanya tetap menemukannya. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

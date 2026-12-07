@@ -1,0 +1,124 @@
+# Uji konten Bab 8 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Nilai di bawah berasal dari scripts/seed/ch08.ts (deterministik):
+#   088198417340 = Heru (informan), 085300417726 = nomor perintah Bab 1-4,
+#   352240628285672 = ponsel sekali pakai Bab 5-8, 088156972672 = nomor muara (PT Cahaya Arunika Sentosa).
+steps:
+  arsip-tujuh-kasus:
+    pass:
+      - "SELECT bab, nama_pelaku, nomor_hp_pelaku, tanggal_kejadian FROM arsip_kasus ORDER BY tanggal_kejadian"
+      - "SELECT tanggal_kejadian, nomor_hp_pelaku, nama_pelaku, bab FROM arsip_kasus ORDER BY tanggal_kejadian ASC"
+    fail:
+      - "SELECT bab, nama_pelaku, nomor_hp_pelaku FROM arsip_kasus ORDER BY tanggal_kejadian"
+    expectMistake:
+      - { sql: "SELECT bab, nama_pelaku, nomor_hp_pelaku, tanggal_kejadian FROM arsip_kasus ORDER BY bab", mistake: 0 }
+      - { sql: "SELECT bab, nama_pelaku, nomor_hp_pelaku, tanggal_kejadian FROM arsip_kasus ORDER BY tanggal_kejadian DESC", mistake: 1 }
+
+  nomor-lintas-bab:
+    pass:
+      - "WITH kontak AS (SELECT l.nomor_asal AS nomor, k.bab FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku UNION SELECT l.nomor_tujuan, k.bab FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku) SELECT nomor, COUNT(DISTINCT bab) AS jumlah_bab FROM kontak GROUP BY nomor HAVING COUNT(DISTINCT bab) >= 3"
+      - "SELECT CASE WHEN l.nomor_asal = k.nomor_hp_pelaku THEN l.nomor_tujuan ELSE l.nomor_asal END AS nomor, COUNT(DISTINCT k.bab) AS n FROM log_telepon_besar l JOIN arsip_kasus k ON k.nomor_hp_pelaku IN (l.nomor_asal, l.nomor_tujuan) GROUP BY 1 HAVING n >= 3"
+    fail:
+      - "SELECT nomor_asal AS nomor FROM log_telepon_besar GROUP BY nomor_asal ORDER BY COUNT(*) DESC LIMIT 2"
+    expectMistake:
+      - { sql: "WITH kontak AS (SELECT l.nomor_asal AS nomor, k.bab FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku UNION ALL SELECT l.nomor_tujuan, k.bab FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku) SELECT nomor, COUNT(*) AS jumlah_bab FROM kontak GROUP BY nomor HAVING COUNT(*) >= 3", mistake: 0 }
+
+  pola-perintah:
+    pass:
+      - "WITH kontak AS (SELECT k.bab, l.waktu, k.tanggal_kejadian FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON k.nomor_hp_pelaku IN (l.nomor_asal, l.nomor_tujuan) WHERE '085300417726' IN (l.nomor_asal, l.nomor_tujuan)) SELECT bab, waktu, CASE WHEN waktu < tanggal_kejadian THEN 'sebelum' ELSE 'sesudah' END AS posisi FROM kontak ORDER BY waktu"
+      - "WITH a AS (SELECT * FROM log_telepon_besar WHERE nomor_asal = '085300417726' OR nomor_tujuan = '085300417726'), b AS (SELECT k.bab, a.waktu, k.tanggal_kejadian AS t FROM a JOIN arsip_kasus k ON k.nomor_hp_pelaku = a.nomor_asal OR k.nomor_hp_pelaku = a.nomor_tujuan) SELECT CASE WHEN julianday(waktu) < julianday(t) THEN 'sebelum' ELSE 'sesudah' END AS posisi, waktu, bab FROM b"
+    fail:
+      - "SELECT k.bab, l.waktu FROM log_telepon_besar l JOIN arsip_kasus k ON k.nomor_hp_pelaku IN (l.nomor_asal, l.nomor_tujuan) WHERE '085300417726' IN (l.nomor_asal, l.nomor_tujuan)"
+    expectMistake:
+      - { sql: "WITH kontak AS (SELECT k.bab, l.waktu, k.tanggal_kejadian FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku WHERE l.nomor_asal = '085300417726') SELECT bab, waktu, CASE WHEN waktu < tanggal_kejadian THEN 'sebelum' ELSE 'sesudah' END AS posisi FROM kontak", mistake: 0 }
+
+  estafet-kabar:
+    pass:
+      - "SELECT m.nomor_tujuan AS penerima, b.nomor_tujuan AS diteruskan_ke, b.waktu FROM log_telepon_besar AS m JOIN arsip_kasus AS k ON m.nomor_asal = k.nomor_hp_pelaku JOIN log_telepon_besar AS b ON b.nomor_asal = m.nomor_tujuan AND b.waktu > m.waktu AND b.waktu <= datetime(m.waktu, '+10 minutes') WHERE m.nomor_tujuan IN ('088198417340', '085300417726')"
+      - "SELECT DISTINCT b.nomor_tujuan AS diteruskan_ke FROM log_telepon_besar m JOIN log_telepon_besar b ON b.nomor_asal = m.nomor_tujuan AND (julianday(b.waktu) - julianday(m.waktu)) * 1440 BETWEEN 0.01 AND 10 WHERE m.nomor_tujuan IN ('088198417340', '085300417726') AND m.nomor_asal IN (SELECT nomor_hp_pelaku FROM arsip_kasus)"
+    fail:
+      - "SELECT nomor_tujuan AS diteruskan_ke FROM log_telepon_besar WHERE nomor_asal = '085300417726'"
+    expectMistake:
+      - { sql: "SELECT m.nomor_tujuan AS penerima, b.nomor_tujuan AS diteruskan_ke, b.waktu FROM log_telepon_besar AS m JOIN arsip_kasus AS k ON m.nomor_asal = k.nomor_hp_pelaku JOIN log_telepon_besar AS b ON b.nomor_asal = m.nomor_tujuan AND b.waktu <= datetime(m.waktu, '+10 minutes') WHERE m.nomor_tujuan IN ('088198417340', '085300417726')", mistake: 0 }
+
+  ponsel-n-b:
+    pass:
+      - "SELECT p.nama, b.nomor, b.waktu_pasang FROM perangkat_sim AS a JOIN perangkat_sim AS b ON b.imei = a.imei AND b.nomor <> a.nomor JOIN kartu_sim AS s ON s.nomor = b.nomor JOIN penduduk AS p ON p.nik = s.nik_terdaftar WHERE a.nomor = '085300417726'"
+      - "SELECT nama FROM penduduk WHERE nik IN (SELECT nik_terdaftar FROM kartu_sim WHERE nomor IN (SELECT nomor FROM perangkat_sim WHERE nomor <> '085300417726' AND imei IN (SELECT imei FROM perangkat_sim WHERE nomor = '085300417726')))"
+    fail:
+      - "SELECT p.nama FROM kartu_sim s JOIN penduduk p ON p.nik = s.nik_terdaftar WHERE s.nomor = '085300417726'"
+    expectMistake:
+      - { sql: "SELECT p.nama FROM perangkat_sim AS a JOIN perangkat_sim AS b ON b.imei = a.imei JOIN kartu_sim AS s ON s.nomor = b.nomor JOIN penduduk AS p ON p.nik = s.nik_terdaftar WHERE a.nomor = '085300417726'", mistake: 0 }
+
+  ponsel-sekali-pakai:
+    pass:
+      - "SELECT DISTINCT imei FROM perangkat_sim WHERE nomor IN (SELECT l.nomor_asal FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku WHERE k.bab >= 5 AND l.waktu < k.tanggal_kejadian AND l.waktu >= datetime(k.tanggal_kejadian, '-2 days') INTERSECT SELECT l.nomor_tujuan FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku WHERE k.bab >= 5 AND l.waktu > k.tanggal_kejadian AND l.waktu <= datetime(k.tanggal_kejadian, '+2 hours'))"
+      - "WITH a AS (SELECT l.nomor_asal AS nomor FROM log_telepon_besar l JOIN arsip_kasus k ON l.nomor_tujuan = k.nomor_hp_pelaku AND k.bab BETWEEN 5 AND 7 WHERE l.waktu BETWEEN datetime(k.tanggal_kejadian, '-2 days') AND k.tanggal_kejadian), b AS (SELECT l.nomor_tujuan AS nomor FROM log_telepon_besar l JOIN arsip_kasus k ON l.nomor_asal = k.nomor_hp_pelaku AND k.bab BETWEEN 5 AND 7 WHERE l.waktu BETWEEN k.tanggal_kejadian AND datetime(k.tanggal_kejadian, '+2 hours')), x AS (SELECT nomor FROM a INTERSECT SELECT nomor FROM b) SELECT ps.imei, ps.nomor FROM perangkat_sim ps JOIN x ON x.nomor = ps.nomor"
+    fail:
+      - "SELECT DISTINCT imei FROM perangkat_sim WHERE nomor IN (SELECT l.nomor_asal FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku WHERE k.bab >= 5 AND l.waktu < k.tanggal_kejadian AND l.waktu >= datetime(k.tanggal_kejadian, '-2 days'))"
+      - "SELECT '352240628285672' AS imei"
+    expectMistake:
+      - { sql: "SELECT DISTINCT imei FROM perangkat_sim WHERE nomor IN (SELECT l.nomor_asal FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_tujuan = k.nomor_hp_pelaku WHERE k.bab >= 5 AND l.waktu < k.tanggal_kejadian AND l.waktu >= datetime(k.tanggal_kejadian, '-2 days') UNION SELECT l.nomor_tujuan FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku WHERE k.bab >= 5 AND l.waktu > k.tanggal_kejadian AND l.waktu <= datetime(k.tanggal_kejadian, '+2 hours'))", mistake: 0 }
+
+  bayangan-ponsel:
+    pass:
+      - "WITH ponsel AS (SELECT l.* FROM log_telepon_besar AS l WHERE l.nomor_asal IN (SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672')) SELECT o.nomor_asal AS nomor, COUNT(DISTINCT b.id) AS kali FROM ponsel AS b JOIN log_telepon_besar AS o ON o.bts_id = b.bts_id AND o.nomor_asal <> b.nomor_asal AND o.waktu BETWEEN datetime(b.waktu, '-5 minutes') AND datetime(b.waktu, '+5 minutes') GROUP BY o.nomor_asal HAVING COUNT(DISTINCT b.id) >= 5"
+      - "SELECT o.nomor_asal AS nomor, COUNT(*) AS kali FROM log_telepon_besar b JOIN perangkat_sim ps ON ps.nomor = b.nomor_asal AND ps.imei = '352240628285672' JOIN log_telepon_besar o ON o.bts_id = b.bts_id AND o.nomor_asal <> b.nomor_asal AND abs(julianday(o.waktu) - julianday(b.waktu)) * 1440 <= 5 GROUP BY o.nomor_asal ORDER BY kali DESC LIMIT 1"
+    fail:
+      - "SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672'"
+
+  nomor-kembar:
+    pass:
+      - "SELECT DISTINCT a.nomor_asal AS nomor FROM log_telepon_besar AS a JOIN log_telepon_besar AS b ON b.nomor_asal = a.nomor_asal AND b.waktu > a.waktu AND b.waktu <= datetime(a.waktu, '+3 minutes') JOIN bts AS ba ON ba.bts_id = a.bts_id JOIN bts AS bb ON bb.bts_id = b.bts_id WHERE ba.distrik <> bb.distrik"
+      - "SELECT a.nomor_asal AS nomor, a.waktu, ba.nama, b.waktu, bb.nama FROM log_telepon_besar a JOIN log_telepon_besar b ON a.nomor_asal = b.nomor_asal AND a.id < b.id AND (julianday(b.waktu) - julianday(a.waktu)) * 1440 <= 3 JOIN bts ba ON ba.bts_id = a.bts_id JOIN bts bb ON bb.bts_id = b.bts_id WHERE ba.distrik <> bb.distrik"
+    fail:
+      - "SELECT nomor_asal AS nomor FROM log_telepon_besar WHERE bts_id = (SELECT bts_id FROM bts WHERE nama LIKE '%Cendana%') AND waktu BETWEEN '2026-07-26 22:00:00' AND '2026-07-26 23:30:00'"
+
+  rantai-estafet:
+    pass:
+      - "WITH RECURSIVE estafet(nomor, waktu, lompatan) AS (SELECT l.nomor_tujuan, l.waktu, 0 FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku WHERE l.nomor_tujuan = '085300417726' OR l.nomor_tujuan IN (SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672') UNION SELECT l.nomor_tujuan, l.waktu, e.lompatan + 1 FROM estafet AS e JOIN log_telepon_besar AS l ON l.nomor_asal = e.nomor AND l.waktu > e.waktu AND l.waktu <= datetime(e.waktu, '+10 minutes') WHERE e.lompatan < 6) SELECT nomor, MIN(lompatan) AS lompatan FROM estafet WHERE lompatan > 0 GROUP BY nomor"
+      - "WITH RECURSIVE r(nomor, waktu, lv) AS (SELECT nomor_tujuan, waktu, 0 FROM log_telepon_besar WHERE nomor_asal IN (SELECT nomor_hp_pelaku FROM arsip_kasus) AND nomor_tujuan IN ('085300417726', '081155830289', '081371124260', '081280501394', '087876792557') UNION ALL SELECT l.nomor_tujuan, l.waktu, r.lv + 1 FROM r JOIN log_telepon_besar l ON l.nomor_asal = r.nomor AND l.waktu > r.waktu AND l.waktu <= datetime(r.waktu, '+10 minutes') WHERE r.lv < 6) SELECT DISTINCT nomor FROM r WHERE lv >= 1"
+    fail:
+      - "WITH RECURSIVE estafet(nomor, waktu, lompatan) AS (SELECT l.nomor_tujuan, l.waktu, 0 FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku WHERE l.nomor_tujuan = '085300417726' UNION SELECT l.nomor_tujuan, l.waktu, e.lompatan + 1 FROM estafet AS e JOIN log_telepon_besar AS l ON l.nomor_asal = e.nomor AND l.waktu > e.waktu AND l.waktu <= datetime(e.waktu, '+10 minutes') WHERE e.lompatan < 6) SELECT nomor FROM estafet WHERE lompatan > 0"
+      - "SELECT nomor_tujuan AS nomor FROM log_telepon_besar WHERE nomor_asal = '081376874016'"
+    expectMistake:
+      - { sql: "WITH RECURSIVE estafet(nomor, waktu, lompatan) AS (SELECT l.nomor_tujuan, l.waktu, 0 FROM log_telepon_besar AS l JOIN arsip_kasus AS k ON l.nomor_asal = k.nomor_hp_pelaku WHERE l.nomor_tujuan = '085300417726' OR l.nomor_tujuan IN (SELECT nomor FROM perangkat_sim WHERE imei = '352240628285672') UNION SELECT l.nomor_tujuan, l.waktu, e.lompatan + 1 FROM estafet AS e JOIN log_telepon_besar AS l ON l.nomor_asal = e.nomor AND l.waktu > e.waktu AND l.waktu <= datetime(e.waktu, '+10 minutes') WHERE e.lompatan < 6) SELECT nomor, MIN(lompatan) AS lompatan FROM estafet GROUP BY nomor", mistake: 0 }
+
+  pemilik-x:
+    pass:
+      - "WITH RECURSIVE rantai(pemilik_tipe, pemilik_id, tingkat) AS (SELECT pemilik_tipe, pemilik_id, 1 FROM kepemilikan_perusahaan WHERE perusahaan_id = (SELECT perusahaan_id FROM kartu_sim WHERE nomor = '088156972672') AND persen > 50 UNION ALL SELECT k.pemilik_tipe, k.pemilik_id, r.tingkat + 1 FROM rantai AS r JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.pemilik_id WHERE r.pemilik_tipe = 'perusahaan' AND k.persen > 50 AND r.tingkat < 10) SELECT p.nama, r.tingkat FROM rantai AS r JOIN penduduk AS p ON p.nik = r.pemilik_id WHERE r.pemilik_tipe = 'orang'"
+      - "WITH RECURSIVE c(id) AS (SELECT perusahaan_id FROM kartu_sim WHERE nomor = '088156972672' UNION SELECT k.pemilik_id FROM c JOIN kepemilikan_perusahaan k ON k.perusahaan_id = c.id AND k.persen > 50 AND k.pemilik_tipe = 'perusahaan') SELECT p.nama FROM c JOIN kepemilikan_perusahaan k ON k.perusahaan_id = c.id AND k.pemilik_tipe = 'orang' AND k.persen > 50 JOIN penduduk p ON p.nik = k.pemilik_id"
+    fail:
+      - "SELECT p.nama FROM kepemilikan_perusahaan k JOIN penduduk p ON p.nik = k.pemilik_id WHERE k.perusahaan_id = (SELECT perusahaan_id FROM kartu_sim WHERE nomor = '088156972672')"
+    expectMistake:
+      - { sql: "SELECT p.nama FROM kartu_sim AS s JOIN perusahaan AS pr ON pr.id = s.perusahaan_id JOIN penduduk AS p ON p.nik = pr.nik_direktur WHERE s.nomor = '088156972672'", mistake: 0 }
+      - { sql: "WITH RECURSIVE rantai(pemilik_tipe, pemilik_id) AS (SELECT pemilik_tipe, pemilik_id FROM kepemilikan_perusahaan WHERE perusahaan_id = (SELECT perusahaan_id FROM kartu_sim WHERE nomor = '088156972672') UNION SELECT k.pemilik_tipe, k.pemilik_id FROM rantai AS r JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.pemilik_id WHERE r.pemilik_tipe = 'perusahaan') SELECT p.nama FROM rantai AS r JOIN penduduk AS p ON p.nik = r.pemilik_id WHERE r.pemilik_tipe = 'orang'", mistake: 1 }
+
+  irisan-cangkang:
+    pass:
+      - "WITH RECURSIVE rantai(asal, perusahaan_id) AS (SELECT nama, id FROM perusahaan WHERE nama IN ('PT Cahaya Arunika Sentosa', 'CV Tirta Arunika', 'PT Lintas Baruna Logistik', 'PT Sekejap Dana Niaga') UNION SELECT r.asal, k.pemilik_id FROM rantai AS r JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.perusahaan_id WHERE k.pemilik_tipe = 'perusahaan' AND k.persen > 50) SELECT p.nama, COUNT(DISTINCT r.asal) AS jumlah_cangkang FROM rantai AS r JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.perusahaan_id AND k.pemilik_tipe = 'orang' JOIN penduduk AS p ON p.nik = k.pemilik_id GROUP BY p.nik, p.nama HAVING COUNT(DISTINCT r.asal) >= 2"
+      - "WITH RECURSIVE r(asal, pid, lv) AS (SELECT id, id, 0 FROM perusahaan WHERE nama IN ('PT Cahaya Arunika Sentosa', 'CV Tirta Arunika', 'PT Lintas Baruna Logistik', 'PT Sekejap Dana Niaga') UNION ALL SELECT r.asal, k.pemilik_id, r.lv + 1 FROM r JOIN kepemilikan_perusahaan k ON k.perusahaan_id = r.pid AND k.pemilik_tipe = 'perusahaan' AND k.persen > 50 WHERE r.lv < 8) SELECT COUNT(DISTINCT r.asal) AS n, p.nama FROM r JOIN kepemilikan_perusahaan k ON k.perusahaan_id = r.pid AND k.pemilik_tipe = 'orang' JOIN penduduk p ON p.nik = k.pemilik_id GROUP BY p.nik HAVING n > 1"
+    fail:
+      - "SELECT 'Anjani Rukmasari' AS nama, 4 AS jumlah_cangkang"
+    expectMistake:
+      - { sql: "WITH RECURSIVE rantai(asal, perusahaan_id) AS (SELECT nama, id FROM perusahaan WHERE nama IN ('PT Cahaya Arunika Sentosa', 'CV Tirta Arunika', 'PT Lintas Baruna Logistik', 'PT Sekejap Dana Niaga') UNION SELECT r.asal, k.pemilik_id FROM rantai AS r JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.perusahaan_id WHERE k.pemilik_tipe = 'perusahaan') SELECT p.nama, COUNT(DISTINCT r.asal) AS jumlah_cangkang FROM rantai AS r JOIN kepemilikan_perusahaan AS k ON k.perusahaan_id = r.perusahaan_id AND k.pemilik_tipe = 'orang' JOIN penduduk AS p ON p.nik = k.pemilik_id GROUP BY p.nik, p.nama HAVING COUNT(DISTINCT r.asal) >= 2", mistake: 0 }
+
+  berkas-perkara:
+    pass:
+      - "SELECT bab, nama_pelaku, nilai_kerugian, SUM(nilai_kerugian) OVER (ORDER BY bab) AS kerugian_berjalan FROM arsip_kasus ORDER BY bab"
+      - "SELECT bab, nama_pelaku, nilai_kerugian, SUM(COALESCE(nilai_kerugian, 0)) OVER (ORDER BY bab ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS total FROM arsip_kasus"
+    fail:
+      - "SELECT bab, nama_pelaku, nilai_kerugian FROM arsip_kasus ORDER BY bab"
+    expectMistake:
+      - { sql: "SELECT bab, nama_pelaku, nilai_kerugian, SUM(nilai_kerugian) OVER () AS kerugian_berjalan FROM arsip_kasus ORDER BY bab", mistake: 0 }
+      - { sql: "SELECT bab, nama_pelaku, nilai_kerugian, SUM(nilai_kerugian) OVER (ORDER BY tanggal_kejadian) AS kerugian_berjalan FROM arsip_kasus ORDER BY bab", mistake: 1 }
+
+report:
+  pass:
+    - ["Anjani Rukmasari", "Satria Pranadipa", "Rizal Hadinata"]
+    - ["anjani rukmasari", "Rizal Hadinata", "satria pranadipa"]
+  fail:
+    - ["Satria Pranadipa", "Anjani Rukmasari", "Rizal Hadinata"]
+    - ["Anjani Rukmasari", "Satria Pranadipa", "Heru Gunadi"]
+    - ["Heru Gunadi", "Satria Pranadipa", "Rizal Hadinata"]
+    - ["Anjani Rukmasari", "Satria Pradipta", "Rizal Hadinata"]
+    - ["Wagino Prasetyo", "Satria Pranadipa", "Rizal Hadinata"]
