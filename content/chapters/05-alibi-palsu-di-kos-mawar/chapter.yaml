@@ -1,0 +1,836 @@
+formatVersion: 1
+id: ch05-alibi-palsu-di-kos-mawar
+slug: alibi-palsu-di-kos-mawar
+order: 5
+version: 1.0.0
+locale: id-ID
+title: "Alibi Palsu di Kos Mawar"
+tagline: "Sinyal HP bisa dititipkan. Kehadiran tidak."
+synopsis: >
+  Pak Harun Sasmita, pemilik Kos Mawar di Wiyatapura, ditemukan meninggal di kantornya.
+  Lima penghuni punya urusan dengannya malam itu, dan kelimanya mengaku berada di luar kos.
+  Setiap alibi meninggalkan jejak di data: WiFi, ojek daring, CCTV, dompet digital. Tugasmu
+  mencari jejak yang seharusnya ada tapi tidak ada.
+difficulty: menengah
+estimatedMinutes: 45
+concepts: [subquery, exists, left-join, set-ops, "null"]
+engine: sqlite
+violence: offscreen
+contentWarning: { label: "Tema Dewasa", note: "Mengandung pembunuhan." }
+# unlock: default (terbuka setelah Bab 4 selesai)
+setting: { city: Wiralaga, district: "Wiyatapura", date: "2026-07-21", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; menulis petunjuk di panel Bantuan" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch05.ts (npm run content:seed:ch05). Jangan diedit manual.
+  seed:
+    - seed/01_laporan_kejadian.sql
+    - seed/02_penduduk.sql
+    - seed/03_penghuni_kos.sql
+    - seed/04_keterangan_saksi.sql
+    - seed/05_akses_gerbang_kos.sql
+    - seed/06_login_wifi.sql
+    - seed/07_order_ojekkita.sql
+    - seed/08_cctv_wiyatapura.sql
+    - seed/09_transaksi_dompetria.sql
+  tables:
+    - name: laporan_kejadian
+      label: "Laporan Kejadian"
+      icon: dokumen
+      description: "Laporan yang masuk ke DID dari Distrik Wiyatapura, 19-21 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor laporan" }
+        - { name: tanggal, type: TEXT, description: "Tanggal laporan (YYYY-MM-DD)", example: "2026-07-21" }
+        - { name: distrik, type: TEXT, description: "Distrik di Wiralaga", example: "Wiyatapura" }
+        - { name: lokasi, type: TEXT, description: "Lokasi kejadian" }
+        - { name: jenis, type: TEXT, description: "Jenis laporan" }
+        - { name: keterangan, type: TEXT, description: "Uraian singkat" }
+    - name: keterangan_saksi
+      label: "Keterangan Saksi"
+      icon: dokumen
+      description: "Keterangan penghuni dan penjaga Kos Mawar yang diambil penyidik pada 21 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor keterangan" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK saksi" }
+        - { name: peran, type: TEXT, description: "'Penghuni' atau 'Penjaga kos'" }
+        - { name: urusan_malam_itu, type: TEXT, description: "Urusan saksi dengan Pak Harun malam itu. NULL bila tidak ada." }
+        - { name: keterangan, type: TEXT, description: "Pengakuan saksi tentang keberadaannya malam itu" }
+    - name: penghuni_kos
+      label: "Penghuni Kos Mawar"
+      icon: orang
+      description: "Enam puluh kamar Kos Mawar dan penghuninya. Lantai A adalah lantai dasar, tempat kantor Pak Harun."
+      columns:
+        - { name: nomor_kamar, type: TEXT, key: PK, description: "Nomor kamar", example: "A03" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK penghuni" }
+        - { name: tanggal_masuk, type: TEXT, description: "Tanggal mulai menyewa (YYYY-MM-DD)" }
+        - { name: sewa_bulanan, type: INTEGER, description: "Sewa per bulan (rupiah)" }
+        - { name: tunggakan, type: INTEGER, description: "Sewa yang belum dibayar (rupiah). 0 bila lunas." }
+    - name: akses_gerbang_kos
+      label: "Akses Gerbang Kos"
+      icon: buku
+      description: "Setiap tap kartu di gerbang depan Kos Mawar, 1-21 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor rekaman" }
+        - { name: waktu, type: TEXT, description: "Tanggal dan jam (YYYY-MM-DD HH:MM, WIB)", example: "2026-07-20 19:31" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemegang kartu" }
+        - { name: arah, type: TEXT, description: "'masuk' atau 'keluar'" }
+    - name: login_wifi
+      label: "Login WiFi Publik"
+      icon: telepon
+      description: "Sesi HP yang tersambung ke WiFi publik di Wiyatapura. WiFi mencatat HP-nya, bukan orangnya."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor sesi" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP yang tersambung" }
+        - { name: lokasi, type: TEXT, description: "Lokasi titik WiFi", example: "Ruang Kerja Nusa" }
+        - { name: waktu_mulai, type: TEXT, description: "Mulai tersambung (YYYY-MM-DD HH:MM)" }
+        - { name: waktu_selesai, type: TEXT, description: "Terputus (YYYY-MM-DD HH:MM)" }
+    - name: order_ojekkita
+      label: "Order OjekKita"
+      icon: kendaraan
+      description: "Order aplikasi ojek OjekKita (fiktif), 1-20 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor order" }
+        - { name: waktu_pesan, type: TEXT, description: "Waktu order dibuat (YYYY-MM-DD HH:MM)" }
+        - { name: nomor_hp_pemesan, type: TEXT, description: "Nomor HP akun pemesan" }
+        - { name: titik_jemput, type: TEXT, description: "Titik jemput", example: "Kos Mawar" }
+        - { name: titik_tujuan, type: TEXT, description: "Titik tujuan" }
+        - { name: status, type: TEXT, description: "'selesai' atau 'batal'" }
+    - name: cctv_wiyatapura
+      label: "CCTV Wiyatapura"
+      icon: kamera
+      description: "Rekaman CCTV jalan dan tempat usaha di Wiyatapura yang sudah ditandai petugas. Kos Mawar sendiri tidak punya CCTV."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor rekaman" }
+        - { name: waktu, type: TEXT, description: "Tanggal dan jam (YYYY-MM-DD HH:MM)" }
+        - { name: lokasi, type: TEXT, description: "Lokasi kamera", example: "Jl. Mawar Raya" }
+        - { name: nik_terlihat, type: TEXT, key: FK, references: penduduk.nik, description: "NIK orang yang dikenali. NULL bila wajah tidak dikenali." }
+    - name: transaksi_dompetria
+      label: "Transaksi DompetRia"
+      icon: bank
+      description: "Pembayaran dompet digital DompetRia (fiktif). Setiap pembayaran dikonfirmasi sidik jari pemilik akun."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor transaksi" }
+        - { name: waktu, type: TEXT, description: "Tanggal dan jam (YYYY-MM-DD HH:MM)" }
+        - { name: nomor_hp, type: TEXT, description: "Akun DompetRia (nomor HP pemilik)" }
+        - { name: merchant, type: TEXT, description: "Nama tempat usaha" }
+        - { name: lokasi, type: TEXT, description: "Lokasi tempat usaha" }
+        - { name: jumlah, type: INTEGER, description: "Nilai transaksi (rupiah)" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif). Alamat sesuai KTP."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat sesuai KTP" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+        - { name: no_kk, type: TEXT, description: "Nomor Kartu Keluarga" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP terdaftar. NULL bila tidak punya nomor terdaftar." }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · subquery dengan IN ─────────────
+  - id: lima-penghuni
+    title: "Lima urusan yang belum selesai"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Tampilkan nama penduduk yang keterangannya mencatat urusan dengan Pak Harun malam itu
+      (kolom urusan_malam_itu terisi). Ambil NIK-nya dari keterangan_saksi dengan subquery,
+      lalu cari namanya di penduduk.
+    concepts: [subquery, in, "null"]
+    relatedTables: [keterangan_saksi, penduduk]
+    starterSql: "SELECT * FROM keterangan_saksi LIMIT 10;"
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT nama FROM penduduk
+            WHERE nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL);
+        - type: queryUses
+          require: [subquery]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih subquery. Tulis query di dalam query: `WHERE nik IN (SELECT nik FROM keterangan_saksi WHERE ...)`."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi)"
+          message: "Itu semua yang memberi keterangan. Yang dicari hanya yang punya urusan dengan Pak Harun: saring subquery-nya dengan `urusan_malam_itu IS NOT NULL`."
+        - sql: "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NULL)"
+          message: "Terbalik: itu yang TIDAK punya urusan. Pakai `IS NOT NULL`."
+        - sql: "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu != NULL)"
+          message: "Hasilnya kosong. Perbandingan dengan NULL lewat `=` atau `!=` selalu gagal. Pakai `IS NOT NULL`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Nama ada di `penduduk`, urusan ada di `keterangan_saksi`. Selain JOIN, ada cara lain: hasil satu query bisa dipakai sebagai daftar di dalam query lain."
+      - level: 2
+        kind: tables
+        body: "Query dalam: `SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL` menghasilkan daftar NIK. Query luar: `SELECT nama FROM penduduk WHERE nik IN ( ...daftar itu... )`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT nama
+          FROM penduduk
+          WHERE nik IN (
+            SELECT ____ FROM keterangan_saksi
+            WHERE urusan_malam_itu ____
+          );
+      - level: 4
+        kind: solution
+        body: |
+          - Subquery di dalam kurung dijalankan dulu dan menghasilkan daftar NIK.
+          - `WHERE nik IN (...)` -> ambil penduduk yang NIK-nya ada di daftar itu.
+          - `IS NOT NULL` -> hanya yang kolom urusannya terisi.
+        insertSql: |
+          SELECT nama
+          FROM penduduk
+          WHERE nik IN (
+            SELECT nik FROM keterangan_saksi
+            WHERE urusan_malam_itu IS NOT NULL
+          );
+    onComplete: "Lima nama: Bima Arkananta, Joko Sumantri, Citra Lestiani, Fadli Rasyid, dan Winda Paramitha. Deposit yang ditahan, denda, kamera tanpa izin, tunggakan, arsip. Kelimanya bilang berada di luar kos antara 22.00 dan 23.30."
+    suggestNote: { title: "5 tersangka: Bima, Joko, Citra, Fadli, Winda", tags: [tersangka] }
+
+  # ───────────── 2 · subquery skalar ─────────────
+  - id: tunggakan-terbesar
+    title: "Utang paling besar"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Tampilkan nama, nomor_kamar, dan tunggakan penghuni yang tunggakannya PALING BESAR.
+      Bandingkan tunggakan dengan subquery yang menghitung MAX(tunggakan).
+    concepts: [subquery, aggregate, join]
+    relatedTables: [penghuni_kos, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT p.nama, k.nomor_kamar, k.tunggakan
+            FROM penghuni_kos AS k
+            JOIN penduduk AS p ON k.nik = p.nik
+            WHERE k.tunggakan = (SELECT MAX(tunggakan) FROM penghuni_kos);
+        - type: queryUses
+          require: [subquery]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih subquery skalar. Bandingkan dengan `(SELECT MAX(tunggakan) FROM penghuni_kos)`, bukan ORDER BY ... LIMIT."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT p.nama, k.nomor_kamar, k.tunggakan FROM penghuni_kos k JOIN penduduk p ON k.nik = p.nik WHERE k.tunggakan > (SELECT AVG(tunggakan) FROM penghuni_kos)"
+          message: "Itu semua yang tunggakannya di atas RATA-RATA. Yang dicari satu yang paling besar: pakai MAX."
+        - sql: "SELECT p.nama, k.nomor_kamar, k.tunggakan FROM penghuni_kos k JOIN penduduk p ON k.nik = p.nik WHERE k.tunggakan = (SELECT MIN(tunggakan) FROM penghuni_kos)"
+          message: "Itu penghuni yang lunas. Yang dicari tunggakan terbesar: MAX, bukan MIN."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Subquery yang menghasilkan SATU angka bisa dipakai seperti angka biasa, misalnya di sebelah kanan tanda `=`."
+      - level: 2
+        kind: tables
+        body: "`(SELECT MAX(tunggakan) FROM penghuni_kos)` menghasilkan satu angka. JOIN `penghuni_kos` ke `penduduk` untuk namanya, lalu `WHERE k.tunggakan = (subquery itu)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama, k.nomor_kamar, k.tunggakan
+          FROM penghuni_kos AS k
+          JOIN penduduk AS p ON k.nik = p.nik
+          WHERE k.tunggakan = (SELECT ____(tunggakan) FROM penghuni_kos);
+      - level: 4
+        kind: solution
+        body: |
+          - Subquery skalar `(SELECT MAX(tunggakan) FROM penghuni_kos)` menghasilkan satu angka: tunggakan terbesar.
+          - `WHERE k.tunggakan = ...` -> penghuni yang tunggakannya sama dengan angka itu.
+          - Bedanya dengan `ORDER BY ... LIMIT 1`: kalau ada dua orang yang sama besar, keduanya ikut tampil.
+        insertSql: |
+          SELECT p.nama, k.nomor_kamar, k.tunggakan
+          FROM penghuni_kos AS k
+          JOIN penduduk AS p ON k.nik = p.nik
+          WHERE k.tunggakan = (SELECT MAX(tunggakan) FROM penghuni_kos);
+    onComplete: "Joko Sumantri, kamar A15: tunggakan Rp 9,9 juta, sembilan bulan sewa. Malam itu Pak Harun mengancam mengeluarkan barang-barangnya. Joko mengaku berada di rumah teman di Candrawati, lalu pulang naik OjekKita."
+    suggestNote: { title: "Joko Sumantri: tunggakan Rp 9,9 juta, klaim pulang naik OjekKita", tags: [tersangka] }
+
+  # ───────────── 3 · LEFT JOIN ... IS NULL (anti-join) ─────────────
+  - id: ojek-yang-tak-pernah-dipesan
+    title: "Ojek yang tak pernah dipesan"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Dari kelima penghuni di langkah 1, siapa yang TIDAK punya satu pun order OjekKita pada
+      20 Juli 2026? Pakai LEFT JOIN ke order_ojekkita, lalu ambil baris yang tidak punya pasangan.
+      Tampilkan namanya.
+    concepts: [left-join, "null", subquery]
+    relatedTables: [penduduk, order_ojekkita, keterangan_saksi]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT p.nama
+            FROM penduduk AS p
+            LEFT JOIN order_ojekkita AS o
+              ON o.nomor_hp_pemesan = p.nomor_hp
+             AND o.waktu_pesan BETWEEN '2026-07-20 00:00' AND '2026-07-20 23:59'
+            WHERE p.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL)
+              AND o.id IS NULL;
+        - type: queryUses
+          require: [left-join]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih anti-join: `LEFT JOIN ... WHERE ... IS NULL`. Cara lain (NOT IN, NOT EXISTS) akan dilatih di langkah lain."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT p.nama FROM penduduk p LEFT JOIN order_ojekkita o ON o.nomor_hp_pemesan = p.nomor_hp WHERE p.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL) AND o.id IS NULL"
+          message: "Hasilnya kosong: kelimanya pernah memesan OjekKita di hari lain. Batasi pasangannya ke tanggal 20 Juli, dan taruh syarat tanggal itu di dalam ON. Kalau ditaruh di WHERE, baris tanpa pasangan (yang tanggalnya NULL) ikut terbuang."
+        - sql: "SELECT p.nama FROM penduduk p JOIN order_ojekkita o ON o.nomor_hp_pemesan = p.nomor_hp AND o.waktu_pesan BETWEEN '2026-07-20 00:00' AND '2026-07-20 23:59' WHERE p.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL)"
+          message: "Itu yang PUNYA order malam itu. INNER JOIN hanya menyisakan yang berpasangan. Yang dicari kebalikannya: LEFT JOIN, lalu `o.id IS NULL`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "INNER JOIN membuang baris yang tidak punya pasangan. LEFT JOIN mempertahankannya, dan kolom dari sheet kanan diisi NULL. Baris dengan NULL itulah yang 'tidak punya order'."
+      - level: 2
+        kind: tables
+        body: "`penduduk.nomor_hp` cocok dengan `order_ojekkita.nomor_hp_pemesan`. Syarat tanggal masuk ke ON, bukan WHERE. Kelima penghuni bisa disaring dengan subquery dari langkah 1."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama
+          FROM penduduk AS p
+          LEFT JOIN order_ojekkita AS o
+            ON o.nomor_hp_pemesan = p.nomor_hp
+           AND o.waktu_pesan BETWEEN '2026-07-20 00:00' AND '2026-07-20 23:59'
+          WHERE p.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL)
+            AND o.____ IS NULL;
+      - level: 4
+        kind: solution
+        body: |
+          - `LEFT JOIN ... ON ... AND tanggal` -> setiap penghuni dipasangkan dengan order-nya pada 20 Juli; yang tidak punya tetap muncul dengan kolom order NULL.
+          - `o.id IS NULL` -> hanya yang tidak punya pasangan.
+          - Syarat tanggal di ON, bukan di WHERE: di WHERE ia akan membuang baris NULL itu.
+        insertSql: |
+          SELECT p.nama
+          FROM penduduk AS p
+          LEFT JOIN order_ojekkita AS o
+            ON o.nomor_hp_pemesan = p.nomor_hp
+           AND o.waktu_pesan BETWEEN '2026-07-20 00:00' AND '2026-07-20 23:59'
+          WHERE p.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL)
+            AND o.id IS NULL;
+    onComplete: "Dua nama. Bima memang mengaku naik motor sendiri. Tapi Joko bilang pulang naik OjekKita, dan malam itu tidak ada satu pun order dari nomornya. Joko berbohong. Pertanyaannya: berbohong soal apa?"
+    suggestNote: { title: "Joko: klaim OjekKita, tapi tidak ada order 20 Juli", tags: [tersangka, bukti] }
+
+  # ───────────── 4 · UNION ─────────────
+  - id: semua-jejak-joko
+    title: "Di mana Joko sebenarnya"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Gabungkan semua jejak Joko Sumantri antara '2026-07-20 22:00' dan '2026-07-20 23:30' dari
+      tiga sumber: rekaman CCTV, transaksi DompetRia, dan login WiFi (pakai waktu_mulai).
+      Tampilkan kolom waktu, lokasi, dan sumber. Tulis bagian CCTV paling atas.
+    concepts: [set-ops, subquery]
+    relatedTables: [cctv_wiyatapura, transaksi_dompetria, login_wifi, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: waktu
+          compare: set
+          solution: |
+            SELECT waktu, lokasi, 'CCTV' AS sumber
+            FROM cctv_wiyatapura
+            WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Joko Sumantri')
+              AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+            UNION
+            SELECT waktu, lokasi, 'DompetRia'
+            FROM transaksi_dompetria
+            WHERE nomor_hp = (SELECT nomor_hp FROM penduduk WHERE nama = 'Joko Sumantri')
+              AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+            UNION
+            SELECT waktu_mulai, lokasi, 'WiFi'
+            FROM login_wifi
+            WHERE nomor_hp = (SELECT nomor_hp FROM penduduk WHERE nama = 'Joko Sumantri')
+              AND waktu_mulai BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30';
+        - type: queryUses
+          require: [set-ops]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih UNION: gabungkan ketiga sumber menjadi satu hasil."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT waktu, lokasi, 'CCTV' AS sumber FROM cctv_wiyatapura WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Joko Sumantri') AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'"
+          message: "Baru satu sumber. Sambung dengan UNION ke transaksi DompetRia dan login WiFi Joko. Jumlah dan urutan kolom di setiap bagian UNION harus sama."
+        - sql: "SELECT waktu, lokasi, 'CCTV' AS sumber FROM cctv_wiyatapura WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Joko Sumantri') UNION SELECT waktu, lokasi, 'DompetRia' FROM transaksi_dompetria WHERE nomor_hp = (SELECT nomor_hp FROM penduduk WHERE nama = 'Joko Sumantri') UNION SELECT waktu_mulai, lokasi, 'WiFi' FROM login_wifi WHERE nomor_hp = (SELECT nomor_hp FROM penduduk WHERE nama = 'Joko Sumantri')"
+          message: "Itu semua jejak Joko selama tiga minggu. Batasi setiap bagian ke jendela 22.00-23.30 tanggal 20 Juli."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Jejak seseorang tersebar di tiga sheet berbeda. UNION menumpuk hasil beberapa SELECT jadi satu daftar, asal jumlah kolomnya sama."
+      - level: 2
+        kind: tables
+        body: "CCTV mencatat NIK (`nik_terlihat`), DompetRia dan WiFi mencatat nomor HP. Ambil NIK dan nomor HP Joko dengan subquery: `(SELECT nik FROM penduduk WHERE nama = 'Joko Sumantri')`. Kolom ketiga bisa berupa teks tetap, mis. `'CCTV' AS sumber`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian kedua dan ketiga:"
+        insertSql: |
+          SELECT waktu, lokasi, 'CCTV' AS sumber
+          FROM cctv_wiyatapura
+          WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Joko Sumantri')
+            AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+          UNION
+          SELECT waktu, lokasi, 'DompetRia'
+          FROM transaksi_dompetria
+          WHERE nomor_hp = (SELECT ____ FROM penduduk WHERE nama = 'Joko Sumantri')
+            AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+          UNION
+          SELECT waktu_mulai, lokasi, 'WiFi'
+          FROM login_wifi
+          WHERE nomor_hp = (SELECT ____ FROM penduduk WHERE nama = 'Joko Sumantri')
+            AND waktu_mulai BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30';
+      - level: 4
+        kind: solution
+        body: |
+          - Tiga SELECT dengan tiga kolom yang sejajar: waktu, lokasi, sumber.
+          - `UNION` menumpuknya jadi satu hasil dan membuang baris yang persis sama.
+          - Nama kolom hasil diambil dari SELECT pertama, karena itu bagian CCTV ditulis paling atas.
+        insertSql: |
+          SELECT waktu, lokasi, 'CCTV' AS sumber
+          FROM cctv_wiyatapura
+          WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Joko Sumantri')
+            AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+          UNION
+          SELECT waktu, lokasi, 'DompetRia'
+          FROM transaksi_dompetria
+          WHERE nomor_hp = (SELECT nomor_hp FROM penduduk WHERE nama = 'Joko Sumantri')
+            AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+          UNION
+          SELECT waktu_mulai, lokasi, 'WiFi'
+          FROM login_wifi
+          WHERE nomor_hp = (SELECT nomor_hp FROM penduduk WHERE nama = 'Joko Sumantri')
+            AND waktu_mulai BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+          ORDER BY waktu;
+    onComplete: "Sepanjang jendela waktu, Joko ada di Minimarket Simpang Wiyata: wajahnya terekam empat kali, ia membeli rokok pukul 22.41, dan HP-nya tersambung WiFi minimarket. Di seberang minimarket itu ada pangkalan ojek. Joko diam-diam menarik ojek pangkalan, dan ia tidak mau Pak Harun tahu ia punya penghasilan. Ia berbohong, tapi ia tidak berada di kos."
+    suggestNote: { title: "Joko 22.00-23.30 di Minimarket Simpang Wiyata (3 sumber)", tags: [bukti] }
+
+  # ───────────── 5 · JOIN + syarat rentang ─────────────
+  - id: wifi-semalaman
+    title: "Alibi paling rapi"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Tampilkan nama pemilik HP yang tersambung WiFi 'Ruang Kerja Nusa' SEPANJANG jendela waktu:
+      sesinya mulai paling lambat '2026-07-20 22:00' dan selesai paling cepat '2026-07-20 23:30'.
+      Tampilkan nama, waktu_mulai, dan waktu_selesai.
+    concepts: [join, where]
+    relatedTables: [login_wifi, penduduk]
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |
+        SELECT p.nama, w.waktu_mulai, w.waktu_selesai
+        FROM login_wifi AS w
+        JOIN penduduk AS p ON w.nomor_hp = p.nomor_hp
+        WHERE w.lokasi = 'Ruang Kerja Nusa'
+          AND w.waktu_mulai <= '2026-07-20 22:00'
+          AND w.waktu_selesai >= '2026-07-20 23:30';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT p.nama, w.waktu_mulai, w.waktu_selesai FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 23:30' AND w.waktu_selesai >= '2026-07-20 22:00'"
+          message: "Itu semua sesi yang menyentuh jendela waktu, walau cuma sebentar. Yang dicari sesi yang menutupi SELURUH jendela: mulai sebelum 22.00 dan baru selesai setelah 23.30."
+        - sql: "SELECT p.nama, w.waktu_mulai, w.waktu_selesai FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'"
+          message: "Itu sesi yang BARU MULAI di dalam jendela. Pemilik HP yang sudah di sana sejak sore tidak ikut. Syaratnya: `waktu_mulai <= '2026-07-20 22:00' AND waktu_selesai >= '2026-07-20 23:30'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Bima mengaku di Ruang Kerja Nusa sepanjang malam. Kalau benar, sesi WiFi HP-nya harus mulai sebelum jendela dan selesai sesudahnya. Siapa lagi yang seperti itu?"
+      - level: 2
+        kind: tables
+        body: "`login_wifi.nomor_hp` cocok dengan `penduduk.nomor_hp`. Waktu berformat teks 'YYYY-MM-DD HH:MM', jadi bisa dibandingkan langsung dengan `<=` dan `>=`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama, w.waktu_mulai, w.waktu_selesai
+          FROM login_wifi AS w
+          JOIN penduduk AS p ON w.nomor_hp = p.nomor_hp
+          WHERE w.lokasi = 'Ruang Kerja Nusa'
+            AND w.waktu_mulai ____ '2026-07-20 22:00'
+            AND w.waktu_selesai ____ '2026-07-20 23:30';
+      - level: 4
+        kind: solution
+        body: |
+          - `waktu_mulai <= 22:00` -> sudah tersambung sebelum jendela dimulai.
+          - `waktu_selesai >= 23:30` -> masih tersambung sampai jendela berakhir.
+          - Dua syarat itu bersama-sama berarti sesinya menutupi seluruh jendela.
+        insertSql: |
+          SELECT p.nama, w.waktu_mulai, w.waktu_selesai
+          FROM login_wifi AS w
+          JOIN penduduk AS p ON w.nomor_hp = p.nomor_hp
+          WHERE w.lokasi = 'Ruang Kerja Nusa'
+            AND w.waktu_mulai <= '2026-07-20 22:00'
+            AND w.waktu_selesai >= '2026-07-20 23:30';
+    onComplete: "Enam HP tersambung sepanjang jendela, termasuk HP Bima, dari 19.42 sampai 00.37. Di atas kertas, alibinya paling rapi di antara kelimanya. Tapi WiFi mencatat HP, bukan orang."
+    suggestNote: { title: "6 HP di WiFi Ruang Kerja Nusa sepanjang jendela, termasuk Bima", tags: [bukti] }
+
+  # ───────────── 6 · subquery berkorelasi ─────────────
+  - id: kamera-coworking
+    title: "Setiap orang meninggalkan jejak"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Untuk keenam pemilik HP di langkah 5, hitung berapa kali WAJAH masing-masing terekam CCTV
+      'Ruang Kerja Nusa' antara '2026-07-20 22:00' dan '2026-07-20 23:30'. Pakai subquery
+      berkorelasi di SELECT. Tampilkan nama dan jumlah rekamannya.
+    concepts: [subquery, aggregate]
+    relatedTables: [login_wifi, penduduk, cctv_wiyatapura]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT p.nama,
+                   (SELECT COUNT(*) FROM cctv_wiyatapura AS c
+                    WHERE c.nik_terlihat = p.nik
+                      AND c.lokasi = 'Ruang Kerja Nusa'
+                      AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30') AS rekaman
+            FROM login_wifi AS w
+            JOIN penduduk AS p ON w.nomor_hp = p.nomor_hp
+            WHERE w.lokasi = 'Ruang Kerja Nusa'
+              AND w.waktu_mulai <= '2026-07-20 22:00'
+              AND w.waktu_selesai >= '2026-07-20 23:30';
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [subquery]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih subquery berkorelasi: `(SELECT COUNT(*) FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik ...)` di dalam SELECT."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT p.nama, (SELECT COUNT(*) FROM cctv_wiyatapura c WHERE c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30') FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30'"
+          message: "Semua orang mendapat angka yang sama, karena subquery-nya menghitung SEMUA rekaman di sana. Kaitkan subquery dengan baris luar: tambahkan `c.nik_terlihat = p.nik`. Itulah yang membuatnya 'berkorelasi'."
+        - sql: "SELECT p.nama, (SELECT COUNT(*) FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa') FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30'"
+          message: "Itu rekaman selama tiga minggu. Batasi subquery ke jendela 22.00-23.30 tanggal 20 Juli."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Subquery tidak harus berdiri sendiri. Kalau ia menyebut kolom dari query luar, ia dijalankan ulang untuk setiap baris luar, menghitung sesuatu khusus untuk orang di baris itu."
+      - level: 2
+        kind: tables
+        body: "Pakai FROM dan WHERE dari langkah 5. Di SELECT tambahkan `(SELECT COUNT(*) FROM cctv_wiyatapura AS c WHERE c.nik_terlihat = p.nik AND ...)`. `p.nik` berasal dari baris luar."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi subquery-nya:"
+        insertSql: |
+          SELECT p.nama,
+                 (SELECT COUNT(*) FROM cctv_wiyatapura AS c
+                  WHERE c.nik_terlihat = p.____
+                    AND c.lokasi = 'Ruang Kerja Nusa'
+                    AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30') AS rekaman
+          FROM login_wifi AS w
+          JOIN penduduk AS p ON w.nomor_hp = p.nomor_hp
+          WHERE w.lokasi = 'Ruang Kerja Nusa'
+            AND w.waktu_mulai <= '2026-07-20 22:00'
+            AND w.waktu_selesai >= '2026-07-20 23:30';
+      - level: 4
+        kind: solution
+        body: |
+          - Query luar: keenam pemilik HP dari langkah 5.
+          - Subquery berkorelasi: untuk SETIAP orang, hitung rekaman CCTV yang `nik_terlihat`-nya sama dengan NIK orang itu.
+          - Orang tanpa rekaman tetap muncul dengan angka 0.
+        insertSql: |
+          SELECT p.nama,
+                 (SELECT COUNT(*) FROM cctv_wiyatapura AS c
+                  WHERE c.nik_terlihat = p.nik
+                    AND c.lokasi = 'Ruang Kerja Nusa'
+                    AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30') AS rekaman
+          FROM login_wifi AS w
+          JOIN penduduk AS p ON w.nomor_hp = p.nomor_hp
+          WHERE w.lokasi = 'Ruang Kerja Nusa'
+            AND w.waktu_mulai <= '2026-07-20 22:00'
+            AND w.waktu_selesai >= '2026-07-20 23:30';
+    onComplete: "Empat orang terekam dua sampai tiga kali. Dua orang nol: Bima dan Hana Hidayat. Gilang mengingatkan, kamera Ruang Kerja Nusa tidak menjangkau semua sudut. Nol rekaman belum berarti tidak ada di sana."
+    suggestNote: { title: "CCTV Ruang Kerja Nusa 22.00-23.30: Bima 0, Hana 0", tags: [bukti] }
+
+  # ───────────── 7 · NOT EXISTS ─────────────
+  - id: tanpa-jejak
+    title: "HP yang ditinggal"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Dari keenam pemilik HP di langkah 5, cari yang TIDAK terekam CCTV 'Ruang Kerja Nusa'
+      DAN TIDAK punya transaksi DompetRia di 'Ruang Kerja Nusa' selama jendela
+      22.00-23.30. Pakai NOT EXISTS. Tampilkan namanya.
+    concepts: [exists, subquery]
+    relatedTables: [login_wifi, penduduk, cctv_wiyatapura, transaksi_dompetria]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT p.nama
+            FROM login_wifi AS w
+            JOIN penduduk AS p ON w.nomor_hp = p.nomor_hp
+            WHERE w.lokasi = 'Ruang Kerja Nusa'
+              AND w.waktu_mulai <= '2026-07-20 22:00'
+              AND w.waktu_selesai >= '2026-07-20 23:30'
+              AND NOT EXISTS (
+                SELECT 1 FROM cctv_wiyatapura AS c
+                WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa'
+                  AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')
+              AND NOT EXISTS (
+                SELECT 1 FROM transaksi_dompetria AS t
+                WHERE t.nomor_hp = p.nomor_hp AND t.lokasi = 'Ruang Kerja Nusa'
+                  AND t.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30');
+        - type: queryUses
+          require: [exists]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih NOT EXISTS. Periksa ketiadaan rekaman dan transaksi dengan `NOT EXISTS (SELECT 1 FROM ... WHERE ...)`."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT p.nama FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30' AND NOT EXISTS (SELECT 1 FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')"
+          message: "Dua nama, sama seperti langkah 6. Satu di antaranya membeli kopi di sana; kamera tidak menangkapnya, tapi sidik jarinya ada di transaksi DompetRia. Tambahkan NOT EXISTS kedua untuk transaksi."
+        - sql: "SELECT p.nama FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30' AND EXISTS (SELECT 1 FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')"
+          message: "Itu yang PUNYA rekaman. Yang dicari kebalikannya: NOT EXISTS."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Orang yang benar-benar duduk empat jam di coworking hampir pasti meninggalkan jejak lain: wajah di kamera atau bayar kopi. Cari yang tidak meninggalkan keduanya."
+      - level: 2
+        kind: tables
+        body: "`NOT EXISTS (subquery)` bernilai benar bila subquery tidak menghasilkan satu baris pun. Isi SELECT-nya tidak penting; biasanya ditulis `SELECT 1`. Pakai dua NOT EXISTS digabung AND: satu untuk `cctv_wiyatapura` (lewat NIK), satu untuk `transaksi_dompetria` (lewat nomor HP)."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi kedua NOT EXISTS:"
+        insertSql: |
+          SELECT p.nama
+          FROM login_wifi AS w
+          JOIN penduduk AS p ON w.nomor_hp = p.nomor_hp
+          WHERE w.lokasi = 'Ruang Kerja Nusa'
+            AND w.waktu_mulai <= '2026-07-20 22:00'
+            AND w.waktu_selesai >= '2026-07-20 23:30'
+            AND NOT EXISTS (
+              SELECT 1 FROM cctv_wiyatapura AS c
+              WHERE c.nik_terlihat = p.____ AND c.lokasi = 'Ruang Kerja Nusa'
+                AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')
+            AND NOT EXISTS (
+              SELECT 1 FROM transaksi_dompetria AS t
+              WHERE t.nomor_hp = p.____ AND t.lokasi = 'Ruang Kerja Nusa'
+                AND t.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30');
+      - level: 4
+        kind: solution
+        body: |
+          - Query luar: keenam pemilik HP sepanjang jendela.
+          - NOT EXISTS pertama: tidak ada wajahnya di kamera Ruang Kerja Nusa.
+          - NOT EXISTS kedua: tidak ada transaksinya di sana.
+          - Keduanya berkorelasi ke baris luar lewat `p.nik` dan `p.nomor_hp`.
+        insertSql: |
+          SELECT p.nama
+          FROM login_wifi AS w
+          JOIN penduduk AS p ON w.nomor_hp = p.nomor_hp
+          WHERE w.lokasi = 'Ruang Kerja Nusa'
+            AND w.waktu_mulai <= '2026-07-20 22:00'
+            AND w.waktu_selesai >= '2026-07-20 23:30'
+            AND NOT EXISTS (
+              SELECT 1 FROM cctv_wiyatapura AS c
+              WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa'
+                AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')
+            AND NOT EXISTS (
+              SELECT 1 FROM transaksi_dompetria AS t
+              WHERE t.nomor_hp = p.nomor_hp AND t.lokasi = 'Ruang Kerja Nusa'
+                AND t.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30');
+    onComplete: "Hanya Bima. Hana membeli kopi pukul 22.40; Bima tidak meninggalkan apa pun selama empat jam. Kamera memang merekam wajahnya pukul 19.44 saat datang, dan sekali lagi pukul 00.31, enam menit sebelum HP-nya terputus. Seolah ia kembali hanya untuk mengambil HP."
+    suggestNote: { title: "Bima: HP di Ruang Kerja Nusa, orangnya tidak terekam 22.00-23.30", tags: [tersangka, bukti] }
+
+  # ───────────── 8 · EXCEPT + INTERSECT ─────────────
+  - id: alibi-dua-sumber
+    title: "Alibi yang tidak bisa dipinjamkan"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Ambil NIK kelima tersangka, lalu KURANGI (EXCEPT) NIK siapa pun yang selama jendela
+      22.00-23.30 terekam CCTV di mana pun DAN punya transaksi DompetRia. Tampilkan kolom nik
+      yang tersisa.
+    concepts: [set-ops, subquery]
+    relatedTables: [keterangan_saksi, cctv_wiyatapura, transaksi_dompetria, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nik
+          compare: set
+          solution: |
+            SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL
+            EXCEPT
+            SELECT nik FROM (
+              SELECT nik_terlihat AS nik FROM cctv_wiyatapura
+              WHERE waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+              INTERSECT
+              SELECT p.nik FROM transaksi_dompetria AS t
+              JOIN penduduk AS p ON t.nomor_hp = p.nomor_hp
+              WHERE t.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+            );
+        - type: queryUses
+          require: [set-ops]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih EXCEPT: daftar tersangka DIKURANGI daftar yang alibinya terbukti."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL EXCEPT SELECT nik_terlihat FROM cctv_wiyatapura"
+          message: "Hasilnya kosong: kelimanya pernah terekam CCTV entah kapan. Batasi ke jendela 22.00-23.30 tanggal 20 Juli."
+        - sql: "SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL INTERSECT SELECT nik_terlihat FROM cctv_wiyatapura WHERE waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'"
+          message: "INTERSECT mengambil yang ADA di kedua daftar: itu yang alibinya terbukti. Yang dicari sisanya: EXCEPT."
+    hints:
+      - level: 1
+        kind: direction
+        body: "HP bisa dititipkan, tapi wajah di kamera dan sidik jari di DompetRia tidak. Mulai dari lima tersangka, lalu coret yang keberadaannya dibuktikan kedua sumber itu."
+      - level: 2
+        kind: tables
+        body: "`A EXCEPT B` = baris di A yang tidak ada di B. `B INTERSECT C` = baris yang ada di B dan C. Karena compound SELECT dibaca dari kiri ke kanan, bungkus `B INTERSECT C` dalam subquery: `EXCEPT SELECT nik FROM (... INTERSECT ...)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL
+          ____
+          SELECT nik FROM (
+            SELECT nik_terlihat AS nik FROM cctv_wiyatapura
+            WHERE waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+            ____
+            SELECT p.nik FROM transaksi_dompetria AS t
+            JOIN penduduk AS p ON t.nomor_hp = p.nomor_hp
+            WHERE t.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+          );
+      - level: 4
+        kind: solution
+        body: |
+          - Bagian pertama: NIK kelima tersangka.
+          - Subquery: NIK yang terekam CCTV DAN (INTERSECT) bertransaksi selama jendela, yaitu alibi dari dua sumber.
+          - `EXCEPT`: tersangka dikurangi yang alibinya terbukti.
+        insertSql: |
+          SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL
+          EXCEPT
+          SELECT nik FROM (
+            SELECT nik_terlihat AS nik FROM cctv_wiyatapura
+            WHERE waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+            INTERSECT
+            SELECT p.nik FROM transaksi_dompetria AS t
+            JOIN penduduk AS p ON t.nomor_hp = p.nomor_hp
+            WHERE t.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'
+          );
+    onComplete: "Satu NIK tersisa: 9971020304983763, milik Bima Arkananta. Joko di minimarket, Citra di kafe, Fadli di pusat kebugaran, Winda di Candrawati; keempatnya dibuktikan wajah DAN transaksi. Satu-satunya bukti keberadaan Bima adalah HP yang bisa ditinggal."
+    suggestNote: { title: "EXCEPT: hanya Bima tanpa alibi dua sumber", tags: [tersangka] }
+
+  # ───────────── 9 · NOT IN ─────────────
+  - id: pintu-samping
+    title: "Pulang tanpa lewat gerbang"
+    story: { file: story/langkah-9.md }
+    objective: >
+      Tampilkan waktu dan nama PENGHUNI kos yang terekam kamera 'Jl. Mawar Raya' antara
+      '2026-07-20 21:30' dan '2026-07-21 00:00', tapi TIDAK pernah tap 'masuk' di gerbang kos
+      dalam rentang yang sama. Pakai subquery IN dan NOT IN.
+    concepts: [subquery, in, join]
+    relatedTables: [cctv_wiyatapura, penduduk, penghuni_kos, akses_gerbang_kos]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT c.waktu, p.nama
+            FROM cctv_wiyatapura AS c
+            JOIN penduduk AS p ON c.nik_terlihat = p.nik
+            WHERE c.lokasi = 'Jl. Mawar Raya'
+              AND c.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00'
+              AND c.nik_terlihat IN (SELECT nik FROM penghuni_kos)
+              AND c.nik_terlihat NOT IN (
+                SELECT nik FROM akses_gerbang_kos
+                WHERE arah = 'masuk'
+                  AND waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00');
+        - type: queryUses
+          require: [subquery]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih subquery dengan IN dan NOT IN."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT c.waktu, p.nama FROM cctv_wiyatapura c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE c.lokasi = 'Jl. Mawar Raya' AND c.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00' AND c.nik_terlihat IN (SELECT nik FROM penghuni_kos)"
+          message: "Itu semua penghuni yang lewat Jl. Mawar Raya malam itu. Kebanyakan langsung tap kartu di gerbang dua menit kemudian. Coret mereka dengan `NOT IN (SELECT nik FROM akses_gerbang_kos WHERE arah = 'masuk' AND ...)`."
+        - sql: "SELECT c.waktu, p.nama FROM cctv_wiyatapura c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE c.lokasi = 'Jl. Mawar Raya' AND c.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00' AND c.nik_terlihat NOT IN (SELECT nik FROM akses_gerbang_kos WHERE arah = 'masuk' AND waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00')"
+          message: "Ada orang yang bukan penghuni; mereka memang tidak punya kartu gerbang. Batasi ke penghuni dengan `IN (SELECT nik FROM penghuni_kos)`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kos Mawar tidak punya CCTV, tapi Jl. Mawar Raya punya. Penghuni yang pulang lewat jalan itu biasanya tap kartu di gerbang beberapa menit kemudian. Siapa yang lewat, tapi tidak pernah tap?"
+      - level: 2
+        kind: tables
+        body: "Dua subquery sekaligus: `c.nik_terlihat IN (SELECT nik FROM penghuni_kos)` dan `c.nik_terlihat NOT IN (SELECT nik FROM akses_gerbang_kos WHERE arah = 'masuk' AND waktu BETWEEN ...)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT c.waktu, p.nama
+          FROM cctv_wiyatapura AS c
+          JOIN penduduk AS p ON c.nik_terlihat = p.nik
+          WHERE c.lokasi = 'Jl. Mawar Raya'
+            AND c.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00'
+            AND c.nik_terlihat IN (SELECT nik FROM ____)
+            AND c.nik_terlihat ____ (
+              SELECT nik FROM akses_gerbang_kos
+              WHERE arah = 'masuk'
+                AND waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00');
+      - level: 4
+        kind: solution
+        body: |
+          - `IN (SELECT nik FROM penghuni_kos)` -> hanya penghuni.
+          - `NOT IN (... tap masuk malam itu ...)` -> yang tidak pernah masuk lewat gerbang.
+          - Hati-hati: NOT IN gagal total bila subquery-nya mengandung NULL. Kolom `akses_gerbang_kos.nik` tidak pernah NULL, jadi aman di sini.
+        insertSql: |
+          SELECT c.waktu, p.nama
+          FROM cctv_wiyatapura AS c
+          JOIN penduduk AS p ON c.nik_terlihat = p.nik
+          WHERE c.lokasi = 'Jl. Mawar Raya'
+            AND c.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00'
+            AND c.nik_terlihat IN (SELECT nik FROM penghuni_kos)
+            AND c.nik_terlihat NOT IN (
+              SELECT nik FROM akses_gerbang_kos
+              WHERE arah = 'masuk'
+                AND waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00');
+    onComplete: "Bima Arkananta, pukul 21.52 menuju kos dan pukul 23.41 meninggalkannya, tanpa satu pun tap di gerbang. Kamarnya A03, di lantai dasar, beberapa langkah dari pintu samping kantor yang menghadap gang, satu-satunya pintu tanpa kartu. HP-nya duduk manis di Ruang Kerja Nusa sepanjang waktu itu."
+    suggestNote: { title: "Bima di Jl. Mawar Raya 21.52 & 23.41, tanpa tap gerbang", tags: [tersangka, bukti] }
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Bima Arkananta"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Joko Sumantri", note: "Joko memang berbohong soal OjekKita, tapi sepanjang 22.00-23.30 wajahnya terekam di Minimarket Simpang Wiyata dan ia bertransaksi di sana. Berbohong tidak sama dengan membunuh." }
+    - { name: "Citra Lestiani", note: "Citra terekam CCTV Kafe Senja Wiyata dan membayar di sana pukul 22.20." }
+    - { name: "Fadli Rasyid", note: "Fadli terekam di Pusat Kebugaran Atlas dan bertransaksi di sana. Ia baru lewat Jl. Mawar Raya pukul 23.46 dan tap gerbang dua menit kemudian." }
+    - { name: "Winda Paramitha", note: "Winda terekam di Jl. Candrawati Raya dan membeli martabak pukul 22.30, jauh dari Wiyatapura." }
+    - { name: "Sugeng Riyadi", note: "Sugeng penjaga kos yang menemukan Pak Harun pagi harinya. Ia tidak punya urusan dengan korban malam itu." }
+    - { name: "Harun Sasmita", note: "Pak Harun adalah korban." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: HP yang tertinggal di WiFi Ruang Kerja Nusa tanpa jejak lain, alibi yang tidak dibuktikan dua sumber, dan rekaman Jl. Mawar Raya tanpa tap gerbang."
+  arrest:
+    scene: penangkapan-kos-malam
+    subtitle: "Sinyal HP bisa dititipkan, tapi kehadiran tidak. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

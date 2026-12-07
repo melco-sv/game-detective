@@ -1,0 +1,107 @@
+# Uji konten Bab 5 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Nilai di bawah berasal dari scripts/seed/ch05.ts (deterministik):
+#   9971020304983763 = NIK Bima (pelaku), 9971042111938561 = NIK Joko, 087737429785 = HP Joko.
+steps:
+  lima-penghuni:
+    pass:
+      - "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL)"
+      - "select p.nama, p.nik from penduduk p where p.nik in (select k.nik from keterangan_saksi k where k.urusan_malam_itu is not null) order by p.nama"
+    fail:
+      - "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi)"
+      - "SELECT p.nama FROM penduduk p JOIN keterangan_saksi k ON k.nik = p.nik WHERE k.urusan_malam_itu IS NOT NULL"
+      - "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL) AND nama <> 'Bima Arkananta'"
+    expectMistake:
+      - { sql: "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi)", mistake: 0 }
+      - { sql: "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NULL)", mistake: 1 }
+      - { sql: "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu != NULL)", mistake: 2 }
+
+  tunggakan-terbesar:
+    pass:
+      - "SELECT p.nama, k.nomor_kamar, k.tunggakan FROM penghuni_kos k JOIN penduduk p ON k.nik = p.nik WHERE k.tunggakan = (SELECT MAX(tunggakan) FROM penghuni_kos)"
+      - "SELECT nama FROM penduduk WHERE nik = (SELECT nik FROM penghuni_kos WHERE tunggakan = (SELECT MAX(tunggakan) FROM penghuni_kos))"
+    fail:
+      - "SELECT p.nama, k.tunggakan FROM penghuni_kos k JOIN penduduk p ON k.nik = p.nik ORDER BY k.tunggakan DESC LIMIT 1"
+      - "SELECT p.nama, k.nomor_kamar, k.tunggakan FROM penghuni_kos k JOIN penduduk p ON k.nik = p.nik WHERE k.tunggakan > (SELECT AVG(tunggakan) FROM penghuni_kos)"
+    expectMistake:
+      - { sql: "SELECT p.nama, k.nomor_kamar, k.tunggakan FROM penghuni_kos k JOIN penduduk p ON k.nik = p.nik WHERE k.tunggakan > (SELECT AVG(tunggakan) FROM penghuni_kos)", mistake: 0 }
+      - { sql: "SELECT p.nama, k.nomor_kamar, k.tunggakan FROM penghuni_kos k JOIN penduduk p ON k.nik = p.nik WHERE k.tunggakan = (SELECT MIN(tunggakan) FROM penghuni_kos)", mistake: 1 }
+
+  ojek-yang-tak-pernah-dipesan:
+    pass:
+      - "SELECT p.nama FROM penduduk p LEFT JOIN order_ojekkita o ON o.nomor_hp_pemesan = p.nomor_hp AND o.waktu_pesan BETWEEN '2026-07-20 00:00' AND '2026-07-20 23:59' WHERE p.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL) AND o.id IS NULL"
+      - "SELECT p.nama FROM keterangan_saksi k JOIN penduduk p ON p.nik = k.nik LEFT JOIN order_ojekkita o ON o.nomor_hp_pemesan = p.nomor_hp AND o.waktu_pesan LIKE '2026-07-20%' WHERE k.urusan_malam_itu IS NOT NULL AND o.nomor_hp_pemesan IS NULL"
+    fail:
+      - "SELECT p.nama FROM penduduk p LEFT JOIN order_ojekkita o ON o.nomor_hp_pemesan = p.nomor_hp WHERE p.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL) AND o.id IS NULL"
+      - "SELECT p.nama FROM penduduk p LEFT JOIN order_ojekkita o ON o.nomor_hp_pemesan = p.nomor_hp WHERE p.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL) AND o.waktu_pesan LIKE '2026-07-20%' AND o.id IS NULL"
+      - "SELECT nama FROM penduduk WHERE nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL) AND nomor_hp NOT IN (SELECT nomor_hp_pemesan FROM order_ojekkita WHERE waktu_pesan LIKE '2026-07-20%')"
+    expectMistake:
+      - { sql: "SELECT p.nama FROM penduduk p LEFT JOIN order_ojekkita o ON o.nomor_hp_pemesan = p.nomor_hp WHERE p.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL) AND o.id IS NULL", mistake: 0 }
+      - { sql: "SELECT p.nama FROM penduduk p JOIN order_ojekkita o ON o.nomor_hp_pemesan = p.nomor_hp AND o.waktu_pesan BETWEEN '2026-07-20 00:00' AND '2026-07-20 23:59' WHERE p.nik IN (SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL)", mistake: 1 }
+
+  semua-jejak-joko:
+    pass:
+      - "SELECT waktu, lokasi, 'CCTV' AS sumber FROM cctv_wiyatapura WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Joko Sumantri') AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30' UNION SELECT waktu, lokasi, 'DompetRia' FROM transaksi_dompetria WHERE nomor_hp = (SELECT nomor_hp FROM penduduk WHERE nama = 'Joko Sumantri') AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30' UNION SELECT waktu_mulai, lokasi, 'WiFi' FROM login_wifi WHERE nomor_hp = (SELECT nomor_hp FROM penduduk WHERE nama = 'Joko Sumantri') AND waktu_mulai BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30' ORDER BY waktu"
+      - "SELECT waktu, lokasi FROM cctv_wiyatapura WHERE nik_terlihat = '9971042111938561' AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30' UNION ALL SELECT waktu, merchant FROM transaksi_dompetria WHERE nomor_hp = '087737429785' AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30' UNION ALL SELECT waktu_mulai, lokasi FROM login_wifi WHERE nomor_hp = '087737429785' AND waktu_mulai BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'"
+    fail:
+      - "SELECT waktu, lokasi, 'CCTV' AS sumber FROM cctv_wiyatapura WHERE nik_terlihat = '9971042111938561' AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'"
+      - "SELECT waktu, lokasi FROM cctv_wiyatapura WHERE nik_terlihat = '9971042111938561' AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30' UNION SELECT waktu, lokasi FROM transaksi_dompetria WHERE nomor_hp = '087737429785' AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'"
+      - "SELECT waktu, lokasi FROM cctv_wiyatapura WHERE nik_terlihat = '9971042111938561' AND waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00' UNION SELECT waktu, lokasi FROM transaksi_dompetria WHERE nomor_hp = '087737429785' AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30' UNION SELECT waktu_mulai, lokasi FROM login_wifi WHERE nomor_hp = '087737429785' AND waktu_mulai BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'"
+    expectMistake:
+      - { sql: "SELECT waktu, lokasi, 'CCTV' AS sumber FROM cctv_wiyatapura WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Joko Sumantri') AND waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'", mistake: 0 }
+      - { sql: "SELECT waktu, lokasi, 'CCTV' AS sumber FROM cctv_wiyatapura WHERE nik_terlihat = (SELECT nik FROM penduduk WHERE nama = 'Joko Sumantri') UNION SELECT waktu, lokasi, 'DompetRia' FROM transaksi_dompetria WHERE nomor_hp = (SELECT nomor_hp FROM penduduk WHERE nama = 'Joko Sumantri') UNION SELECT waktu_mulai, lokasi, 'WiFi' FROM login_wifi WHERE nomor_hp = (SELECT nomor_hp FROM penduduk WHERE nama = 'Joko Sumantri')", mistake: 1 }
+
+  wifi-semalaman:
+    pass:
+      - "SELECT p.nama, w.waktu_mulai, w.waktu_selesai FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30'"
+      - "SELECT nama FROM penduduk WHERE nomor_hp IN (SELECT nomor_hp FROM login_wifi WHERE lokasi = 'Ruang Kerja Nusa' AND waktu_mulai <= '2026-07-20 22:00' AND waktu_selesai >= '2026-07-20 23:30')"
+    fail:
+      - "SELECT p.nama FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 23:30' AND w.waktu_selesai >= '2026-07-20 22:00'"
+      - "SELECT p.nama FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30'"
+    expectMistake:
+      - { sql: "SELECT p.nama, w.waktu_mulai, w.waktu_selesai FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 23:30' AND w.waktu_selesai >= '2026-07-20 22:00'", mistake: 0 }
+      - { sql: "SELECT p.nama, w.waktu_mulai, w.waktu_selesai FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'", mistake: 1 }
+
+  kamera-coworking:
+    pass:
+      - "SELECT p.nama, (SELECT COUNT(*) FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30') AS rekaman FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30'"
+      - "SELECT (SELECT COUNT(id) FROM cctv_wiyatapura WHERE nik_terlihat = penduduk.nik AND lokasi = 'Ruang Kerja Nusa' AND waktu >= '2026-07-20 22:00' AND waktu <= '2026-07-20 23:30') AS n, nama FROM penduduk WHERE nomor_hp IN (SELECT nomor_hp FROM login_wifi WHERE lokasi = 'Ruang Kerja Nusa' AND waktu_mulai <= '2026-07-20 22:00' AND waktu_selesai >= '2026-07-20 23:30') ORDER BY n DESC"
+    fail:
+      - "SELECT p.nama, COUNT(c.id) FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp LEFT JOIN cctv_wiyatapura c ON c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30' WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30' GROUP BY p.nik"
+      - "SELECT p.nama FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30'"
+    expectMistake:
+      - { sql: "SELECT p.nama, (SELECT COUNT(*) FROM cctv_wiyatapura c WHERE c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30') FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30'", mistake: 0 }
+      - { sql: "SELECT p.nama, (SELECT COUNT(*) FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa') FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30'", mistake: 1 }
+
+  tanpa-jejak:
+    pass:
+      - "SELECT p.nama FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30' AND NOT EXISTS (SELECT 1 FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30') AND NOT EXISTS (SELECT 1 FROM transaksi_dompetria t WHERE t.nomor_hp = p.nomor_hp AND t.lokasi = 'Ruang Kerja Nusa' AND t.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')"
+      - "SELECT nama, nik FROM penduduk p WHERE EXISTS (SELECT 1 FROM login_wifi w WHERE w.nomor_hp = p.nomor_hp AND w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30') AND NOT EXISTS (SELECT * FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30') AND NOT EXISTS (SELECT * FROM transaksi_dompetria t WHERE t.nomor_hp = p.nomor_hp AND t.lokasi = 'Ruang Kerja Nusa' AND t.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')"
+    fail:
+      - "SELECT p.nama FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30' AND NOT EXISTS (SELECT 1 FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')"
+      - "SELECT nama FROM penduduk WHERE nama = 'Bima Arkananta'"
+    expectMistake:
+      - { sql: "SELECT p.nama FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30' AND NOT EXISTS (SELECT 1 FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')", mistake: 0 }
+      - { sql: "SELECT p.nama FROM login_wifi w JOIN penduduk p ON w.nomor_hp = p.nomor_hp WHERE w.lokasi = 'Ruang Kerja Nusa' AND w.waktu_mulai <= '2026-07-20 22:00' AND w.waktu_selesai >= '2026-07-20 23:30' AND EXISTS (SELECT 1 FROM cctv_wiyatapura c WHERE c.nik_terlihat = p.nik AND c.lokasi = 'Ruang Kerja Nusa' AND c.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')", mistake: 1 }
+
+  alibi-dua-sumber:
+    pass:
+      - "SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL EXCEPT SELECT nik FROM (SELECT nik_terlihat AS nik FROM cctv_wiyatapura WHERE waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30' INTERSECT SELECT p.nik FROM transaksi_dompetria t JOIN penduduk p ON t.nomor_hp = p.nomor_hp WHERE t.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')"
+      - "SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL EXCEPT SELECT nik_terlihat FROM cctv_wiyatapura WHERE waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30' AND nik_terlihat IN (SELECT p.nik FROM transaksi_dompetria t JOIN penduduk p ON p.nomor_hp = t.nomor_hp WHERE t.waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30')"
+    fail:
+      - "SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL EXCEPT SELECT nik_terlihat FROM cctv_wiyatapura"
+      - "SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL INTERSECT SELECT nik_terlihat FROM cctv_wiyatapura WHERE waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'"
+      - "SELECT nik FROM penduduk WHERE nama = 'Bima Arkananta'"
+    expectMistake:
+      - { sql: "SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL EXCEPT SELECT nik_terlihat FROM cctv_wiyatapura", mistake: 0 }
+      - { sql: "SELECT nik FROM keterangan_saksi WHERE urusan_malam_itu IS NOT NULL INTERSECT SELECT nik_terlihat FROM cctv_wiyatapura WHERE waktu BETWEEN '2026-07-20 22:00' AND '2026-07-20 23:30'", mistake: 1 }
+
+  pintu-samping:
+    pass:
+      - "SELECT c.waktu, p.nama FROM cctv_wiyatapura c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE c.lokasi = 'Jl. Mawar Raya' AND c.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00' AND c.nik_terlihat IN (SELECT nik FROM penghuni_kos) AND c.nik_terlihat NOT IN (SELECT nik FROM akses_gerbang_kos WHERE arah = 'masuk' AND waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00')"
+      - "SELECT DISTINCT p.nama FROM cctv_wiyatapura c JOIN penduduk p ON c.nik_terlihat = p.nik JOIN penghuni_kos k ON k.nik = p.nik WHERE c.lokasi = 'Jl. Mawar Raya' AND c.waktu >= '2026-07-20 21:30' AND c.waktu <= '2026-07-21 00:00' AND NOT EXISTS (SELECT 1 FROM akses_gerbang_kos g WHERE g.nik = p.nik AND g.arah = 'masuk' AND g.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00')"
+    fail:
+      - "SELECT c.waktu, p.nama FROM cctv_wiyatapura c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE c.lokasi = 'Jl. Mawar Raya' AND c.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00' AND c.nik_terlihat IN (SELECT nik FROM penghuni_kos)"
+      - "SELECT c.waktu, p.nama FROM cctv_wiyatapura c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE c.lokasi = 'Jl. Mawar Raya' AND c.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00' AND c.nik_terlihat IN (SELECT nik FROM penghuni_kos) AND c.nik_terlihat NOT IN (SELECT nik FROM akses_gerbang_kos WHERE arah = 'masuk')"
+    expectMistake:
+      - { sql: "SELECT c.waktu, p.nama FROM cctv_wiyatapura c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE c.lokasi = 'Jl. Mawar Raya' AND c.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00' AND c.nik_terlihat IN (SELECT nik FROM penghuni_kos)", mistake: 0 }
+      - { sql: "SELECT c.waktu, p.nama FROM cctv_wiyatapura c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE c.lokasi = 'Jl. Mawar Raya' AND c.waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00' AND c.nik_terlihat NOT IN (SELECT nik FROM akses_gerbang_kos WHERE arah = 'masuk' AND waktu BETWEEN '2026-07-20 21:30' AND '2026-07-21 00:00')", mistake: 1 }
