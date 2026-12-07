@@ -4,4 +4,4 @@ Delapan ratus ponsel ditemukan di gudang sewaan dekat dermaga. Sisanya sudah ber
 
 Gilang menutup arsip kiriman, lalu membukanya lagi. "Bu, dari semua pengirim yang barangnya ikut raib malam itu, cuma satu yang belum mengajukan klaim."
 
-Bu Laras melirik layar sebentar. "Catat saja. Tidak semua yang janggal itu kejahatan." Ia menyerahkan map berikutnya. "Festival Kuliner Wiralaga dimulai lusa. Panitia bilang resep sambal juara mereka bocor sebelum final."
+Bu Laras melirik layar sebentar. "Catat saja. Tidak semua yang janggal itu kejahatan." Ia menyerahkan map berikutnya. "Festival Kuliner Wiralaga di Candrawati. Panitia bilang resep sambal juara mereka bocor sehari sebelum final."

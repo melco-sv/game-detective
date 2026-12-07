@@ -1,0 +1,110 @@
+# Uji konten Bab 3 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Nilai di bawah berasal dari scripts/seed/ch03.ts (deterministik):
+#   085285194475 = HP Ferdian (pelaku), 9971031609164370 = no_kk keluarga Kusnadi.
+steps:
+  laporan-festival:
+    pass:
+      - "SELECT * FROM laporan_kejadian WHERE tanggal = '2026-07-18' AND distrik = 'Candrawati'"
+      - "select keterangan, jenis, lokasi, distrik, tanggal, id from laporan_kejadian where distrik = 'Candrawati' and tanggal = '2026-07-18' order by id desc"
+    fail:
+      - "SELECT * FROM laporan_kejadian WHERE tanggal = '2026-07-18'"
+      - "SELECT * FROM laporan_kejadian WHERE distrik = 'Candrawati'"
+      - "SELECT * FROM laporan_kejadian WHERE distrik = 'Candrawati' AND tanggal = '2026-07-18' AND jenis = 'Pencurian Resep'"
+    expectMistake:
+      - { sql: "SELECT * FROM laporan_kejadian WHERE tanggal = '2026-07-18'", mistake: 0 }
+      - { sql: "SELECT * FROM laporan_kejadian WHERE distrik = 'Candrawati'", mistake: 1 }
+
+  tap-ruang-bumbu:
+    pass:
+      - "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'"
+      - "SELECT log_akses_dapur.waktu, log_akses_dapur.kartu_id, log_akses_dapur.hasil, kartu_akses.peran FROM log_akses_dapur INNER JOIN kartu_akses ON kartu_akses.kartu_id = log_akses_dapur.kartu_id WHERE log_akses_dapur.pintu = 'Ruang Bumbu' AND log_akses_dapur.waktu >= '2026-07-17 18:00' AND log_akses_dapur.waktu <= '2026-07-18 07:00' ORDER BY log_akses_dapur.waktu"
+      - "SELECT k.peran, a.hasil, a.kartu_id, a.waktu FROM kartu_akses k JOIN log_akses_dapur a ON a.kartu_id = k.kartu_id WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'"
+    fail:
+      - "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id WHERE a.pintu = 'Ruang Bumbu'"
+      - "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'"
+      - "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id WHERE a.pintu = 'Ruang Bumbu' AND a.hasil = 'diterima' AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'"
+      - "SELECT waktu, kartu_id, hasil FROM log_akses_dapur WHERE pintu = 'Ruang Bumbu' AND waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'"
+    expectMistake:
+      - { sql: "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id WHERE a.pintu = 'Ruang Bumbu'", mistake: 0 }
+      - { sql: "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id WHERE a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'", mistake: 1 }
+      - { sql: "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '18:00' AND '07:00'", mistake: 2 }
+      - { sql: "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'", mistake: 3 }
+
+  nama-pemegang:
+    pass:
+      - "SELECT a.waktu, a.hasil, k.peran, p.nama FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id JOIN penduduk p ON k.nik_pemegang = p.nik WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'"
+      - "SELECT p.nama, k.peran, a.hasil, a.waktu FROM penduduk p JOIN kartu_akses k ON p.nik = k.nik_pemegang JOIN log_akses_dapur a ON k.kartu_id = a.kartu_id WHERE a.pintu = 'Ruang Bumbu' AND a.waktu >= '2026-07-17 18:00' AND a.waktu <= '2026-07-18 07:00' ORDER BY a.waktu DESC"
+    fail:
+      - "SELECT a.waktu, a.hasil, k.peran, p.nama FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id JOIN penduduk p ON k.nik_pemegang = p.nik WHERE a.pintu = 'Ruang Bumbu'"
+      - "SELECT a.waktu, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'"
+    expectMistake:
+      - { sql: "SELECT a.waktu, a.hasil, k.peran, p.nama FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id JOIN penduduk p ON k.kartu_id = p.nik WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'", mistake: 0 }
+      - { sql: "SELECT a.waktu, a.hasil, k.peran, p.nama FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id JOIN penduduk p ON k.nik_pemegang = p.nik WHERE a.pintu = 'Ruang Bumbu'", mistake: 1 }
+
+  satu-keluarga:
+    pass:
+      - "SELECT ps.nama_stan, ps.status, p.nama FROM peserta_lomba ps JOIN penduduk p ON ps.nik_pemilik = p.nik WHERE p.no_kk = '9971031609164370'"
+      - "SELECT * FROM peserta_lomba JOIN penduduk ON peserta_lomba.nik_pemilik = penduduk.nik WHERE penduduk.no_kk = '9971031609164370'"
+      - "SELECT ps.nama_stan FROM peserta_lomba ps JOIN penduduk p ON p.nik = ps.nik_pemilik WHERE p.no_kk = (SELECT no_kk FROM penduduk WHERE nama = 'Darmawan Kusnadi')"
+    fail:
+      - "SELECT ps.nama_stan, ps.status, p.nama FROM peserta_lomba ps JOIN penduduk p ON ps.nik_pemilik = p.nik"
+      - "SELECT ps.nama_stan, ps.status, p.nama FROM peserta_lomba ps JOIN penduduk p ON ps.nik_pemilik = p.nik WHERE p.nama = 'Darmawan Kusnadi'"
+      - "SELECT nama_stan, status FROM peserta_lomba WHERE nik_pemilik IN (SELECT nik FROM penduduk WHERE no_kk = '9971031609164370')"
+    expectMistake:
+      - { sql: "SELECT ps.nama_stan, ps.status, p.nama FROM peserta_lomba ps JOIN penduduk p ON ps.nik_pemilik = p.nik", mistake: 0 }
+      - { sql: "SELECT ps.nama_stan, ps.status, p.nama FROM peserta_lomba ps JOIN penduduk p ON ps.nik_pemilik = p.nik WHERE p.nama = 'Darmawan Kusnadi'", mistake: 1 }
+
+  alibi-panggung:
+    pass:
+      - "SELECT c.waktu, c.lokasi, p.nama FROM cctv_dapur c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE p.nama IN ('Darmawan Kusnadi', 'Nadia Kusnadi') AND c.waktu BETWEEN '2026-07-17 20:30' AND '2026-07-17 21:15'"
+      - "SELECT p.nama, c.lokasi, c.waktu FROM penduduk p JOIN cctv_dapur c ON p.nik = c.nik_terlihat WHERE (p.nama = 'Darmawan Kusnadi' OR p.nama = 'Nadia Kusnadi') AND c.waktu >= '2026-07-17 20:30' AND c.waktu <= '2026-07-17 21:15' ORDER BY c.waktu"
+    fail:
+      - "SELECT c.waktu, c.lokasi, p.nama FROM cctv_dapur c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE p.nama = 'Darmawan Kusnadi' AND c.waktu BETWEEN '2026-07-17 20:30' AND '2026-07-17 21:15'"
+      - "SELECT c.waktu, c.lokasi, p.nama FROM cctv_dapur c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE p.nama IN ('Darmawan Kusnadi', 'Nadia Kusnadi')"
+      - "SELECT c.waktu, c.lokasi, p.nama FROM cctv_dapur c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE p.nama IN ('Darmawan Kusnadi', 'Nadia Kusnadi') AND c.waktu BETWEEN '2026-07-17 20:30' AND '2026-07-17 21:00'"
+    expectMistake:
+      - { sql: "SELECT c.waktu, c.lokasi, p.nama FROM cctv_dapur c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE p.nama = 'Darmawan Kusnadi' AND c.waktu BETWEEN '2026-07-17 20:30' AND '2026-07-17 21:15'", mistake: 0 }
+      - { sql: "SELECT c.waktu, c.lokasi, p.nama FROM cctv_dapur c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE p.nama IN ('Darmawan Kusnadi', 'Nadia Kusnadi')", mistake: 1 }
+      - { sql: "SELECT c.waktu, c.lokasi, p.nama FROM cctv_dapur c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE p.nama IN ('Darmawan Kusnadi', 'Nadia Kusnadi') AND c.waktu BETWEEN '20:30' AND '21:15'", mistake: 2 }
+
+  kamera-pintu:
+    pass:
+      - "SELECT a.waktu, a.pintu, p.nama FROM log_akses_dapur a JOIN cctv_dapur c ON c.lokasi = a.pintu AND c.waktu = a.waktu JOIN penduduk p ON c.nik_terlihat = p.nik WHERE a.kartu_id = 'KJ-03'"
+      - "SELECT p.nama, a.pintu, a.waktu FROM cctv_dapur c JOIN log_akses_dapur a ON a.waktu = c.waktu AND a.pintu = c.lokasi JOIN penduduk p ON p.nik = c.nik_terlihat WHERE a.kartu_id = 'KJ-03' ORDER BY a.waktu"
+    fail:
+      - "SELECT a.waktu, a.pintu, p.nama FROM log_akses_dapur a JOIN cctv_dapur c ON c.waktu = a.waktu JOIN penduduk p ON c.nik_terlihat = p.nik WHERE a.kartu_id = 'KJ-03'"
+      - "SELECT a.waktu, a.pintu, p.nama FROM log_akses_dapur a JOIN cctv_dapur c ON c.lokasi = a.pintu JOIN penduduk p ON c.nik_terlihat = p.nik WHERE a.kartu_id = 'KJ-03'"
+      - "SELECT a.waktu, a.pintu, p.nama FROM log_akses_dapur a JOIN cctv_dapur c ON c.lokasi = a.pintu AND c.waktu = a.waktu JOIN penduduk p ON c.nik_terlihat = p.nik WHERE a.kartu_id = 'KJ-03' AND a.pintu = 'Ruang Bumbu'"
+    expectMistake:
+      - { sql: "SELECT a.waktu, a.pintu, p.nama FROM log_akses_dapur a JOIN cctv_dapur c ON c.waktu = a.waktu JOIN penduduk p ON c.nik_terlihat = p.nik WHERE a.kartu_id = 'KJ-03'", mistake: 0 }
+      - { sql: "SELECT a.waktu, a.pintu, p.nama FROM log_akses_dapur a JOIN cctv_dapur c ON c.lokasi = a.pintu JOIN penduduk p ON c.nik_terlihat = p.nik WHERE a.kartu_id = 'KJ-03'", mistake: 1 }
+      - { sql: "SELECT a.waktu, a.pintu, p.nama FROM log_akses_dapur a JOIN cctv_dapur c ON c.lokasi = a.pintu AND c.waktu = a.waktu JOIN penduduk p ON c.nik_terlihat = p.nik WHERE a.pintu = 'Ruang Bumbu'", mistake: 2 }
+
+  telepon-malam-itu:
+    pass:
+      - "SELECT t.waktu, t.nomor_tujuan, p.nama FROM log_telepon t JOIN penduduk p ON t.nomor_tujuan = p.nomor_hp WHERE t.nomor_asal = '085285194475' AND t.waktu BETWEEN '2026-07-17 00:00' AND '2026-07-18 23:59'"
+      - "SELECT t.waktu, t.nomor_tujuan, pt.nama FROM log_telepon t JOIN penduduk pa ON pa.nomor_hp = t.nomor_asal JOIN penduduk pt ON pt.nomor_hp = t.nomor_tujuan WHERE pa.nama = 'Ferdian Arsyad' AND t.waktu >= '2026-07-17' AND t.waktu < '2026-07-19'"
+    fail:
+      - "SELECT t.waktu, t.nomor_tujuan, p.nama FROM log_telepon t JOIN penduduk p ON t.nomor_asal = p.nomor_hp WHERE t.nomor_asal = '085285194475' AND t.waktu BETWEEN '2026-07-17 00:00' AND '2026-07-18 23:59'"
+      - "SELECT t.waktu, t.nomor_tujuan, p.nama FROM log_telepon t JOIN penduduk p ON t.nomor_tujuan = p.nomor_hp WHERE t.nomor_asal = '085285194475'"
+      - "SELECT t.waktu, t.nomor_tujuan, p.nama FROM log_telepon t JOIN penduduk p ON t.nomor_tujuan = p.nomor_hp WHERE t.nomor_asal = '085285194475' AND t.waktu BETWEEN '2026-07-17 00:00' AND '2026-07-17 23:59'"
+    expectMistake:
+      - { sql: "SELECT t.waktu, t.nomor_tujuan, p.nama FROM log_telepon t JOIN penduduk p ON t.nomor_asal = p.nomor_hp WHERE t.nomor_asal = '085285194475' AND t.waktu BETWEEN '2026-07-17 00:00' AND '2026-07-18 23:59'", mistake: 0 }
+      - { sql: "SELECT t.waktu, t.nomor_tujuan, p.nama FROM log_telepon t JOIN penduduk p ON t.nomor_tujuan = p.nomor_hp WHERE t.nomor_asal = '085285194475'", mistake: 1 }
+
+  pesaing-di-ujung-telepon:
+    pass:
+      - "SELECT DISTINCT p.nama, ps.nama_stan, ps.status FROM log_telepon t JOIN penduduk p ON t.nomor_tujuan = p.nomor_hp JOIN peserta_lomba ps ON ps.nik_pemilik = p.nik WHERE t.nomor_asal = '085285194475'"
+      - "SELECT p.nama, ps.nama_stan, ps.status FROM log_telepon t JOIN penduduk p ON t.nomor_tujuan = p.nomor_hp JOIN peserta_lomba ps ON ps.nik_pemilik = p.nik WHERE t.nomor_asal = '085285194475'"
+      - "SELECT ps.* FROM peserta_lomba ps JOIN penduduk p ON p.nik = ps.nik_pemilik JOIN log_telepon t ON t.nomor_tujuan = p.nomor_hp JOIN penduduk f ON f.nomor_hp = t.nomor_asal WHERE f.nama = 'Ferdian Arsyad'"
+    fail:
+      - "SELECT DISTINCT p.nama, ps.nama_stan, ps.status FROM log_telepon t JOIN penduduk p ON t.nomor_tujuan = p.nomor_hp JOIN peserta_lomba ps ON ps.nik_pemilik = p.nik"
+      - "SELECT DISTINCT p.nama, ps.nama_stan, ps.status FROM log_telepon t JOIN penduduk p ON t.nomor_asal = p.nomor_hp JOIN peserta_lomba ps ON ps.nik_pemilik = p.nik WHERE t.nomor_asal = '085285194475'"
+      - "SELECT nama_stan FROM peserta_lomba WHERE nama_stan = 'Dapur Sasongko'"
+    expectMistake:
+      - { sql: "SELECT DISTINCT p.nama, ps.nama_stan, ps.status FROM log_telepon t JOIN penduduk p ON t.nomor_asal = p.nomor_hp JOIN peserta_lomba ps ON ps.nik_pemilik = p.nik WHERE t.nomor_asal = '085285194475'", mistake: 0 }
+      - { sql: "SELECT DISTINCT p.nama, ps.nama_stan, ps.status FROM log_telepon t JOIN penduduk p ON t.nomor_tujuan = p.nomor_hp JOIN peserta_lomba ps ON ps.nik_pemilik = p.nik", mistake: 1 }
+
+report:
+  pass: ["Ferdian Arsyad", "  ferdian   ARSYAD ", "Sdr. Ferdian Arsyad", "Ferdian Arsyad."]
+  fail: ["Darmawan Kusnadi", "Nadia Kusnadi", "Gunawan Sasongko", "Ferdian", "Arsyad", "Sumarni Arsyad", "Satria Pranadipa"]

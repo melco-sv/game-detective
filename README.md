@@ -23,12 +23,13 @@ npm run dev
 Perintah lain:
 
 ```bash
-npm test              # Vitest — domain/engine (261 test saat ini)
+npm test              # Vitest — domain/engine (262 test saat ini)
 npm run typecheck      # tsc --noEmit
 npm run lint            # ESLint (batas lapisan engine/ ditegakkan)
 npm run content:build   # bangun content/chapters/* -> public/generated/
 npm run content:verify  # sama, tanpa menulis berkas (dipakai CI)
 npm run content:seed:ch02  # bangkitkan ulang seed SQL Bab 2 (deterministik, scripts/seed/ch02.ts)
+npm run content:seed:ch03  # bangkitkan ulang seed SQL Bab 3 (deterministik, scripts/seed/ch03.ts)
 npm run build            # next build (output: 'export')
 ```
 
@@ -42,7 +43,8 @@ Mengikuti roadmap MVP di [docs/02-arsitektur.md §13.1](docs/02-arsitektur.md#13
 - **`scripts/build-content.ts`**: pipeline build konten penuh (parse+validasi Zod, bangun DB dengan `node:sqlite`, introspeksi skema, hitung fingerprint, jalankan `tests.yaml`, uji keunikan pelaku B2/B7, aturan label konten B6, kompresi gzip) → `public/generated/chapters/`.
 - **`content/chapters/01-raibnya-batik-tulis-sang-maestro/`**: konten Bab 1 versi mini (4 step) dari 02-arsitektur §4.5, berhasil dibangun dan lolos semua `tests.yaml`.
 - **`content/chapters/02-kurir-hantu-di-gerbang-tol/`**: Bab 2 lengkap (8 step: LIKE, IN, BETWEEN, IS NULL, DISTINCT, UPPER/REPLACE), ±13.000 baris data dari generator ber-seed `scripts/seed/ch02.ts`, lolos semua `tests.yaml`.
-- Beranda (`/`, statistik bab & tantangan dihitung dari katalog hasil build) dan Papan Kasus minimal (`/kasus`, membaca katalog hasil build) — `next build` menghasilkan situs statis yang benar-benar memuat data Bab 1-2 dari pipeline konten.
+- **`content/chapters/03-sambal-juara-yang-dicuri/`**: Bab 3 lengkap (8 step: INNER JOIN dua dan tiga sheet, alias, JOIN dengan dua syarat), ±21.000 baris data dari generator ber-seed `scripts/seed/ch03.ts`, lolos semua `tests.yaml`.
+- Beranda (`/`, statistik bab & tantangan dihitung dari katalog hasil build) dan Papan Kasus minimal (`/kasus`, membaca katalog hasil build) — `next build` menghasilkan situs statis yang benar-benar memuat data Bab 1-3 dari pipeline konten.
 
 **Deviasi yang disengaja dari dokumen** (dicatat di komentar kode):
 - `scripts/build-content.ts` memakai `node:sqlite` (bawaan Node) untuk membangun DB saat build, bukan `@sqlite.org/sqlite-wasm` seperti runtime browser (ADR-02 aslinya minta mesin yang sama persis). Keduanya SQLite standar; risikonya ada di perilaku sangat spesifik-implementasi.
@@ -52,5 +54,5 @@ Mengikuti roadmap MVP di [docs/02-arsitektur.md §13.1](docs/02-arsitektur.md#13
 - Mesin SQL di Web Worker (`@sqlite.org/sqlite-wasm` + Comlink + authorizer + watchdog) — lapisan sandbox 2-6.
 - Penyimpanan Dexie/IndexedDB (progres, catatan, riwayat, draf).
 - Halaman Briefing, Ruang Investigasi (editor CodeMirror, tabel hasil, panel Bantuan/Buku Saku), Buku Catatan, Formulir Laporan, Animasi Penangkapan, Ringkasan, Pengaturan, `DesktopGate`.
-- Bab 3 (untuk melengkapi MVP) dan konten penuh Bab 1 (7 step, bukan versi mini 4 step).
+- Konten penuh Bab 1 (7 step, bukan versi mini 4 step).
 - v1 (akun, sinkronisasi, leaderboard) — memang dijadwalkan setelah MVP.

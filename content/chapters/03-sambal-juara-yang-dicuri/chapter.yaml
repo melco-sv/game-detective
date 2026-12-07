@@ -1,0 +1,641 @@
+formatVersion: 1
+id: ch03-sambal-juara-yang-dicuri
+slug: sambal-juara-yang-dicuri
+order: 3
+version: 1.0.0
+locale: id-ID
+title: "Sambal Juara yang Dicuri"
+tagline: "Kartu bisa dipinjam. Kamera tidak."
+synopsis: >
+  Sehari sebelum final Festival Kuliner Wiralaga, racikan rahasia Sambal Bakar Nyai Lastri,
+  peserta favorit, muncul di meja pesaing. Amplop resepnya disimpan di Ruang Bumbu yang hanya
+  bisa dibuka dengan kartu akses. Datanya tersebar di lima sheet berbeda; untuk pertama kalinya
+  kamu harus menyambungkan sheet satu dengan yang lain.
+difficulty: menengah
+estimatedMinutes: 35
+concepts: [join, where, in, between, distinct]
+engine: sqlite
+violence: none
+# unlock: default (terbuka setelah Bab 2 selesai)
+setting: { city: Wiralaga, district: "Candrawati", date: "2026-07-18", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; menulis petunjuk di panel Bantuan" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch03.ts (npm run content:seed:ch03). Jangan diedit manual.
+  seed:
+    - seed/01_laporan_kejadian.sql
+    - seed/02_penduduk.sql
+    - seed/03_peserta_lomba.sql
+    - seed/04_kartu_akses.sql
+    - seed/05_log_akses_dapur.sql
+    - seed/06_cctv_dapur.sql
+    - seed/07_log_telepon.sql
+  tables:
+    - name: laporan_kejadian
+      label: "Laporan Kejadian"
+      icon: dokumen
+      description: "Semua laporan yang masuk ke DID, 10-18 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor laporan" }
+        - { name: tanggal, type: TEXT, description: "Tanggal kejadian (YYYY-MM-DD)", example: "2026-07-18" }
+        - { name: distrik, type: TEXT, description: "Distrik di Wiralaga", example: "Candrawati" }
+        - { name: lokasi, type: TEXT, description: "Lokasi kejadian" }
+        - { name: jenis, type: TEXT, description: "Jenis kejadian" }
+        - { name: keterangan, type: TEXT, description: "Uraian singkat kejadian" }
+    - name: log_akses_dapur
+      label: "Log Kartu Akses Dapur"
+      icon: buku
+      description: "Setiap tap kartu di pintu-pintu dapur festival, 11-18 Juli 2026. Tap yang ditolak tetap tercatat."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor rekaman" }
+        - { name: waktu, type: TEXT, description: "Tanggal dan jam (YYYY-MM-DD HH:MM, WIB)", example: "2026-07-17 18:04" }
+        - { name: pintu, type: TEXT, description: "Pintu yang di-tap", example: "Ruang Bumbu" }
+        - { name: kartu_id, type: TEXT, key: FK, references: kartu_akses.kartu_id, description: "Kartu yang di-tap" }
+        - { name: hasil, type: TEXT, description: "'diterima' atau 'ditolak'" }
+    - name: kartu_akses
+      label: "Kartu Akses Festival"
+      icon: orang
+      description: "Daftar kartu akses dapur festival dan pemegangnya."
+      columns:
+        - { name: kartu_id, type: TEXT, key: PK, description: "Nomor kartu", example: "KJ-01" }
+        - { name: nik_pemegang, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemegang kartu" }
+        - { name: peran, type: TEXT, description: "Peran di festival", example: "Juri" }
+        - { name: area_akses, type: TEXT, description: "Pintu yang boleh dibuka kartu ini" }
+    - name: cctv_dapur
+      label: "Rekaman CCTV"
+      icon: kamera
+      description: "Rekaman CCTV festival yang sudah ditandai petugas. Kamera di pintu dinamai sama dengan pintunya."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor rekaman" }
+        - { name: waktu, type: TEXT, description: "Tanggal dan jam (YYYY-MM-DD HH:MM, WIB)" }
+        - { name: lokasi, type: TEXT, description: "Lokasi kamera", example: "Panggung Utama" }
+        - { name: nik_terlihat, type: TEXT, key: FK, references: penduduk.nik, description: "NIK orang yang dikenali di rekaman. NULL bila wajahnya tidak dikenali." }
+    - name: peserta_lomba
+      label: "Peserta Lomba Sambal"
+      icon: dokumen
+      description: "Enam puluh stan peserta lomba sambal Festival Kuliner Wiralaga."
+      columns:
+        - { name: id_peserta, type: INTEGER, key: PK, description: "Nomor peserta" }
+        - { name: nama_stan, type: TEXT, description: "Nama stan" }
+        - { name: kategori, type: TEXT, description: "Kategori lomba" }
+        - { name: nik_pemilik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemilik stan" }
+        - { name: nomor_meja, type: TEXT, description: "Nomor meja di area lomba", example: "A-07" }
+        - { name: status, type: TEXT, description: "'Finalis', 'Gugur', atau 'Didiskualifikasi'" }
+    - name: log_telepon
+      label: "Log Telepon"
+      icon: telepon
+      description: "Catatan panggilan telepon di sekitar festival, 11-18 Juli 2026 (dari operator seluler fiktif)."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor rekaman" }
+        - { name: waktu, type: TEXT, description: "Tanggal dan jam (YYYY-MM-DD HH:MM, WIB)" }
+        - { name: nomor_asal, type: TEXT, description: "Nomor yang menelepon", example: "081234567890" }
+        - { name: nomor_tujuan, type: TEXT, description: "Nomor yang ditelepon" }
+        - { name: durasi_detik, type: INTEGER, description: "Lama panggilan (detik)" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+        - { name: no_kk, type: TEXT, description: "Nomor Kartu Keluarga. Anggota satu keluarga punya no_kk yang sama." }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP terdaftar. NULL bila tidak punya nomor terdaftar." }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · pemanasan (WHERE + AND) ─────────────
+  - id: laporan-festival
+    title: "Amplop yang dilem ulang"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Tampilkan SEMUA kolom laporan kejadian di distrik 'Candrawati'
+      pada tanggal 18 Juli 2026.
+    concepts: [select, where]
+    relatedTables: [laporan_kejadian]
+    starterSql: "SELECT * FROM laporan_kejadian LIMIT 10;"
+    validator:
+      type: resultEquals
+      solution: |
+        SELECT * FROM laporan_kejadian
+        WHERE distrik = 'Candrawati' AND tanggal = '2026-07-18';
+      options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT * FROM laporan_kejadian WHERE tanggal = '2026-07-18'"
+          message: "Ada laporan dari distrik lain yang ikut tampil. Tambahkan syarat distrik dengan AND."
+        - sql: "SELECT * FROM laporan_kejadian WHERE distrik = 'Candrawati'"
+          message: "Ada laporan Candrawati dari hari lain. Saring juga tanggalnya."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pemanasan dulu, sama seperti dua kasus sebelumnya: satu sheet, dua syarat sekaligus."
+      - level: 2
+        kind: tables
+        body: "Sheet `laporan_kejadian`, kolom `distrik` dan `tanggal`. Format tanggal: `'YYYY-MM-DD'`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |
+          SELECT *
+          FROM laporan_kejadian
+          WHERE distrik = '____'
+            AND tanggal = '____';
+      - level: 4
+        kind: solution
+        body: |
+          - `SELECT *` -> ambil semua kolom.
+          - `WHERE distrik = 'Candrawati'` -> hanya distrik tempat festival.
+          - `AND tanggal = '2026-07-18'` -> dan hanya hari resep ketahuan bocor.
+        insertSql: |
+          SELECT *
+          FROM laporan_kejadian
+          WHERE distrik = 'Candrawati'
+            AND tanggal = '2026-07-18';
+    onComplete: "Empat laporan. Amplop resep disimpan di Ruang Bumbu dari Jumat 18.00 sampai Sabtu 07.00, dan pintunya hanya terbuka dengan kartu. Stan Dapur Sasongko menyajikan racikan yang identik pada Sabtu pagi. Jumat malam pukul 20.30-21.15 semua juri ada di Panggung Utama, sementara jaket dan tas mereka dititipkan di Belakang Panggung."
+    suggestNote: { title: "Ruang Bumbu, Jum 18.00 - Sab 07.00", tags: [laporan, bukti] }
+
+  # ───────────── 2 · INNER JOIN dua tabel ─────────────
+  - id: tap-ruang-bumbu
+    title: "Siapa yang membuka Ruang Bumbu"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Tampilkan semua tap kartu di pintu 'Ruang Bumbu' antara '2026-07-17 18:00' dan
+      '2026-07-18 07:00' (kedua batas ikut), lengkap dengan PERAN pemegang kartunya.
+      Kolom: waktu, kartu_id, hasil, peran.
+    concepts: [join]
+    relatedTables: [log_akses_dapur, kartu_akses]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT a.waktu, a.kartu_id, a.hasil, k.peran
+            FROM log_akses_dapur AS a
+            JOIN kartu_akses AS k ON a.kartu_id = k.kartu_id
+            WHERE a.pintu = 'Ruang Bumbu'
+              AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00';
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [join]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih JOIN. Sambungkan `log_akses_dapur` dengan `kartu_akses` dalam satu query, bukan menyalin peran dari query terpisah."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id WHERE a.pintu = 'Ruang Bumbu'"
+          message: "Itu semua tap Ruang Bumbu selama festival. Batasi ke jendela saat amplop disimpan: Jumat 18.00 sampai Sabtu 07.00."
+        - sql: "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id WHERE a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'"
+          message: "Tap dari semua pintu ikut tampil. Saring juga `pintu = 'Ruang Bumbu'`."
+        - sql: "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '18:00' AND '07:00'"
+          message: "Hasilnya kosong. Kolom `waktu` berisi tanggal DAN jam, mis. '2026-07-17 18:04'. Tulis batas BETWEEN lengkap dengan tanggal. Kalau masih kosong, periksa kolom yang dipasangkan di ON: keduanya harus berisi nomor kartu."
+        - sql: "SELECT a.waktu, a.kartu_id, a.hasil, k.peran FROM log_akses_dapur a JOIN kartu_akses k WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'"
+          message: "Ratusan baris! Tanpa `ON`, setiap tap dipasangkan dengan SEMUA kartu. Tambahkan `ON a.kartu_id = k.kartu_id` supaya tiap tap hanya disambung ke kartunya sendiri."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Log akses hanya mencatat nomor kartu. Peran pemegangnya ada di sheet lain. JOIN menyambungkan dua sheet lewat kolom yang isinya sama."
+      - level: 2
+        kind: tables
+        body: "`log_akses_dapur.kartu_id` berisi nomor kartu yang sama dengan `kartu_akses.kartu_id`. Alias membuat query pendek: `FROM log_akses_dapur AS a JOIN kartu_akses AS k ON ...`, lalu tulis kolomnya sebagai `a.waktu`, `k.peran`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT a.waktu, a.kartu_id, a.hasil, k.peran
+          FROM log_akses_dapur AS a
+          JOIN kartu_akses AS k ON a.____ = k.____
+          WHERE a.pintu = '____'
+            AND a.waktu BETWEEN '____' AND '____';
+      - level: 4
+        kind: solution
+        body: |
+          - `FROM log_akses_dapur AS a` -> sheet utama, diberi nama pendek `a`.
+          - `JOIN kartu_akses AS k ON a.kartu_id = k.kartu_id` -> setiap tap disambung ke baris kartunya.
+          - `k.peran` -> kolom dari sheet kedua kini bisa ikut ditampilkan.
+          - `WHERE` -> hanya pintu Ruang Bumbu, hanya saat amplop disimpan.
+        insertSql: |
+          SELECT a.waktu, a.kartu_id, a.hasil, k.peran
+          FROM log_akses_dapur AS a
+          JOIN kartu_akses AS k ON a.kartu_id = k.kartu_id
+          WHERE a.pintu = 'Ruang Bumbu'
+            AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00';
+    onComplete: "Enam tap. Panitia logistik menyimpan dan mengambil amplop, satpam berpatroli pukul 23.15, dan sebuah kartu peserta DITOLAK pukul 19.50. Lalu pukul 20.47 kartu JURI membuka pintu, padahal saat itu semua juri sedang di panggung."
+    suggestNote: { title: "Kartu juri KJ-03 buka Ruang Bumbu 20:47", tags: [bukti, tersangka] }
+
+  # ───────────── 3 · JOIN tiga tabel + alias ─────────────
+  - id: nama-pemegang
+    title: "Tiga sheet, satu baris"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Ulangi langkah 2, tapi tampilkan juga NAMA pemegang kartu dari sheet penduduk.
+      Kolom: waktu, hasil, peran, nama.
+    concepts: [join]
+    relatedTables: [log_akses_dapur, kartu_akses, penduduk]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT a.waktu, a.hasil, k.peran, p.nama
+            FROM log_akses_dapur AS a
+            JOIN kartu_akses AS k ON a.kartu_id = k.kartu_id
+            JOIN penduduk AS p ON k.nik_pemegang = p.nik
+            WHERE a.pintu = 'Ruang Bumbu'
+              AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00';
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [join]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih JOIN tiga sheet. Sambungkan log akses, kartu, dan penduduk dalam satu query."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT a.waktu, a.hasil, k.peran, p.nama FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id JOIN penduduk p ON k.kartu_id = p.nik WHERE a.pintu = 'Ruang Bumbu' AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00'"
+          message: "Hasilnya kosong. JOIN ke penduduk harus lewat NIK: `k.nik_pemegang = p.nik`. Nomor kartu tidak pernah sama dengan NIK."
+        - sql: "SELECT a.waktu, a.hasil, k.peran, p.nama FROM log_akses_dapur a JOIN kartu_akses k ON a.kartu_id = k.kartu_id JOIN penduduk p ON k.nik_pemegang = p.nik WHERE a.pintu = 'Ruang Bumbu'"
+          message: "Itu semua tap Ruang Bumbu selama festival. Pasang lagi batas waktu dari langkah 2."
+    hints:
+      - level: 1
+        kind: direction
+        body: "JOIN bisa disambung lagi. Setelah tap disambung ke kartu, sambung kartu ke orangnya."
+      - level: 2
+        kind: tables
+        body: "`kartu_akses.nik_pemegang` cocok dengan `penduduk.nik`. Tambahkan baris `JOIN penduduk AS p ON ...` di bawah JOIN yang sudah ada."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT a.waktu, a.hasil, k.peran, p.nama
+          FROM log_akses_dapur AS a
+          JOIN kartu_akses AS k ON a.kartu_id = k.kartu_id
+          JOIN penduduk AS p ON k.____ = p.____
+          WHERE a.pintu = 'Ruang Bumbu'
+            AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00';
+      - level: 4
+        kind: solution
+        body: |
+          - JOIN pertama: tap -> kartu (lewat `kartu_id`).
+          - JOIN kedua: kartu -> orang (lewat `nik_pemegang = nik`).
+          - Alias `a`, `k`, `p` menjaga query tetap terbaca; tanpa alias, setiap kolom harus ditulis dengan nama sheet lengkap.
+        insertSql: |
+          SELECT a.waktu, a.hasil, k.peran, p.nama
+          FROM log_akses_dapur AS a
+          JOIN kartu_akses AS k ON a.kartu_id = k.kartu_id
+          JOIN penduduk AS p ON k.nik_pemegang = p.nik
+          WHERE a.pintu = 'Ruang Bumbu'
+            AND a.waktu BETWEEN '2026-07-17 18:00' AND '2026-07-18 07:00';
+    onComplete: "Kartu KJ-03 milik juri Darmawan Kusnadi. Dan tap yang ditolak pukul 19.50 milik peserta bernama Nadia Kusnadi. Nama belakang yang sama."
+    suggestNote: { title: "KJ-03 = Darmawan Kusnadi; ditolak 19:50 = Nadia Kusnadi", tags: [tersangka] }
+
+  # ───────────── 4 · JOIN + WHERE (motif) ─────────────
+  - id: satu-keluarga
+    title: "Satu Kartu Keluarga"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Cari peserta lomba yang pemiliknya satu Kartu Keluarga (no_kk) dengan Darmawan Kusnadi.
+      Kolom: nama_stan, status, nama (pemilik stan).
+    concepts: [join, where]
+    relatedTables: [peserta_lomba, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama_stan
+          compare: set
+          solution: |
+            SELECT ps.nama_stan, ps.status, p.nama
+            FROM peserta_lomba AS ps
+            JOIN penduduk AS p ON ps.nik_pemilik = p.nik
+            WHERE p.no_kk = '9971031609164370';
+        - type: queryUses
+          require: [join]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih JOIN. Sambungkan `peserta_lomba` ke `penduduk` supaya nama dan no_kk pemilik stan bisa dibaca dalam satu query."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT ps.nama_stan, ps.status, p.nama FROM peserta_lomba ps JOIN penduduk p ON ps.nik_pemilik = p.nik"
+          message: "Itu semua enam puluh peserta. Saring dengan no_kk milik Darmawan."
+        - sql: "SELECT ps.nama_stan, ps.status, p.nama FROM peserta_lomba ps JOIN penduduk p ON ps.nik_pemilik = p.nik WHERE p.nama = 'Darmawan Kusnadi'"
+          message: "Hasilnya kosong: Darmawan sendiri tidak ikut lomba. Yang dicari anggota keluarganya. Cari dulu no_kk Darmawan di sheet penduduk, lalu pakai sebagai syarat."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Juri yang keluarganya ikut lomba punya alasan kuat untuk mencuri resep saingan. Keluarga di data kependudukan ditandai dengan nomor Kartu Keluarga yang sama."
+      - level: 2
+        kind: tables
+        body: "Dua langkah kecil. (1) `SELECT no_kk FROM penduduk WHERE nama = 'Darmawan Kusnadi';` (2) JOIN `peserta_lomba` ke `penduduk` lewat `nik_pemilik = nik`, lalu saring `p.no_kk`."
+      - level: 3
+        kind: skeleton
+        body: "Isi no_kk Darmawan dari query pertama:"
+        insertSql: |
+          SELECT ps.nama_stan, ps.status, p.nama
+          FROM peserta_lomba AS ps
+          JOIN penduduk AS p ON ps.nik_pemilik = p.nik
+          WHERE p.no_kk = '____';
+      - level: 4
+        kind: solution
+        body: |
+          - `JOIN penduduk AS p ON ps.nik_pemilik = p.nik` -> setiap stan disambung ke data pemiliknya.
+          - `WHERE p.no_kk = '9971031609164370'` -> hanya pemilik yang satu KK dengan Darmawan.
+        insertSql: |
+          SELECT ps.nama_stan, ps.status, p.nama
+          FROM peserta_lomba AS ps
+          JOIN penduduk AS p ON ps.nik_pemilik = p.nik
+          WHERE p.no_kk = '9971031609164370';
+    onComplete: "Nadia Kusnadi, putri Darmawan, finalis dengan Sambal Andaliman Nadia. Kalau Sambal Bakar Nyai Lastri tumbang, peluang Nadia naik. Juri yang anaknya bertanding, kartu juri di Ruang Bumbu, dan si anak sempat mencoba membuka pintu yang sama. Motifnya terlalu rapi."
+    suggestNote: { title: "Motif: Nadia (putri Darmawan) finalis", tags: [tersangka] }
+
+  # ───────────── 5 · JOIN + IN + BETWEEN (alibi) ─────────────
+  - id: alibi-panggung
+    title: "Di mana mereka pukul 20.47"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Tampilkan rekaman CCTV yang memperlihatkan Darmawan Kusnadi atau Nadia Kusnadi
+      antara '2026-07-17 20:30' dan '2026-07-17 21:15'. Kolom: waktu, lokasi, nama.
+    concepts: [join, in, between]
+    relatedTables: [cctv_dapur, penduduk]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT c.waktu, c.lokasi, p.nama
+            FROM cctv_dapur AS c
+            JOIN penduduk AS p ON c.nik_terlihat = p.nik
+            WHERE p.nama IN ('Darmawan Kusnadi', 'Nadia Kusnadi')
+              AND c.waktu BETWEEN '2026-07-17 20:30' AND '2026-07-17 21:15';
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [join]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih JOIN. Sambungkan CCTV ke penduduk supaya nama orang di rekaman terbaca langsung."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT c.waktu, c.lokasi, p.nama FROM cctv_dapur c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE p.nama = 'Darmawan Kusnadi' AND c.waktu BETWEEN '2026-07-17 20:30' AND '2026-07-17 21:15'"
+          message: "Baru Darmawan. Periksa juga Nadia: pakai IN untuk dua nama sekaligus."
+        - sql: "SELECT c.waktu, c.lokasi, p.nama FROM cctv_dapur c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE p.nama IN ('Darmawan Kusnadi', 'Nadia Kusnadi')"
+          message: "Itu semua rekaman mereka selama festival. Batasi ke jam demo masak, 20.30 sampai 21.15 pada 17 Juli."
+        - sql: "SELECT c.waktu, c.lokasi, p.nama FROM cctv_dapur c JOIN penduduk p ON c.nik_terlihat = p.nik WHERE p.nama IN ('Darmawan Kusnadi', 'Nadia Kusnadi') AND c.waktu BETWEEN '20:30' AND '21:15'"
+          message: "Hasilnya kosong. Batas waktu harus lengkap dengan tanggal: '2026-07-17 20:30'."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kartu boleh berpindah tangan, wajah tidak. Cek di mana Darmawan dan Nadia terekam selama demo masak juri."
+      - level: 2
+        kind: tables
+        body: "`cctv_dapur.nik_terlihat` cocok dengan `penduduk.nik`. Rekaman yang wajahnya tidak dikenali berisi NULL dan otomatis gugur dalam INNER JOIN."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT c.waktu, c.lokasi, p.nama
+          FROM cctv_dapur AS c
+          JOIN penduduk AS p ON c.____ = p.____
+          WHERE p.nama IN ('____', '____')
+            AND c.waktu BETWEEN '____' AND '____';
+      - level: 4
+        kind: solution
+        body: |
+          - `JOIN penduduk AS p ON c.nik_terlihat = p.nik` -> setiap rekaman disambung ke orangnya.
+          - `p.nama IN (...)` -> dua orang sekaligus.
+          - `BETWEEN '2026-07-17 20:30' AND '2026-07-17 21:15'` -> selama demo masak juri.
+        insertSql: |
+          SELECT c.waktu, c.lokasi, p.nama
+          FROM cctv_dapur AS c
+          JOIN penduduk AS p ON c.nik_terlihat = p.nik
+          WHERE p.nama IN ('Darmawan Kusnadi', 'Nadia Kusnadi')
+            AND c.waktu BETWEEN '2026-07-17 20:30' AND '2026-07-17 21:15';
+    onComplete: "Pada menit 20.47, saat kartunya membuka Ruang Bumbu, Darmawan terekam di Panggung Utama dan Nadia di Area Penonton. Tidak ada dari mereka yang di dapur. Kartu itu dibawa orang lain."
+    suggestNote: { title: "Alibi: Darmawan di panggung, Nadia di penonton (20:47)", tags: [bukti] }
+
+  # ───────────── 6 · JOIN dengan dua syarat ─────────────
+  - id: kamera-pintu
+    title: "Wajah di balik kartu"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Untuk SETIAP tap kartu 'KJ-03' selama festival, tampilkan siapa yang terekam kamera
+      di pintu yang sama pada menit yang sama. Kolom: waktu, pintu, nama.
+    concepts: [join]
+    relatedTables: [log_akses_dapur, cctv_dapur, penduduk]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT a.waktu, a.pintu, p.nama
+            FROM log_akses_dapur AS a
+            JOIN cctv_dapur AS c ON c.lokasi = a.pintu AND c.waktu = a.waktu
+            JOIN penduduk AS p ON c.nik_terlihat = p.nik
+            WHERE a.kartu_id = 'KJ-03';
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [join]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih JOIN dengan dua syarat. Sambungkan log akses dan CCTV dalam satu query."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT a.waktu, a.pintu, p.nama FROM log_akses_dapur a JOIN cctv_dapur c ON c.waktu = a.waktu JOIN penduduk p ON c.nik_terlihat = p.nik WHERE a.kartu_id = 'KJ-03'"
+          message: "Lima orang sekaligus di depan Ruang Bumbu pukul 20.47, termasuk Darmawan yang sedang di panggung? Syarat ON baru menyamakan waktu, jadi rekaman kamera di mana pun pada menit itu ikut tersambung. Tambahkan syarat kedua dengan AND: lokasi kamera = pintu."
+        - sql: "SELECT a.waktu, a.pintu, p.nama FROM log_akses_dapur a JOIN cctv_dapur c ON c.lokasi = a.pintu JOIN penduduk p ON c.nik_terlihat = p.nik WHERE a.kartu_id = 'KJ-03'"
+          message: "Terlalu banyak baris. Syarat ON baru menyamakan tempat, jadi semua rekaman di pintu itu dari jam berapa pun ikut tersambung. Tambahkan syarat waktu yang sama dengan AND."
+        - sql: "SELECT a.waktu, a.pintu, p.nama FROM log_akses_dapur a JOIN cctv_dapur c ON c.lokasi = a.pintu AND c.waktu = a.waktu JOIN penduduk p ON c.nik_terlihat = p.nik WHERE a.pintu = 'Ruang Bumbu'"
+          message: "Itu semua orang yang terekam saat kartu siapa pun membuka Ruang Bumbu. Yang dicari hanya tap kartu 'KJ-03', di pintu mana pun."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kamera di setiap pintu dinamai sama dengan pintunya. Satu tap kartu dan satu rekaman kamera adalah kejadian yang sama bila TEMPAT dan WAKTUNYA sama."
+      - level: 2
+        kind: tables
+        body: "Syarat ON boleh lebih dari satu, digabung dengan AND: `ON c.lokasi = a.pintu AND c.waktu = a.waktu`. Setelah itu sambung `c.nik_terlihat` ke `penduduk`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT a.waktu, a.pintu, p.nama
+          FROM log_akses_dapur AS a
+          JOIN cctv_dapur AS c ON c.lokasi = a.____ AND c.waktu = a.____
+          JOIN penduduk AS p ON c.nik_terlihat = p.nik
+          WHERE a.kartu_id = '____';
+      - level: 4
+        kind: solution
+        body: |
+          - `ON c.lokasi = a.pintu AND c.waktu = a.waktu` -> rekaman yang tempat DAN menitnya sama dengan tap.
+          - `JOIN penduduk` -> ubah NIK di rekaman jadi nama.
+          - `WHERE a.kartu_id = 'KJ-03'` -> semua tap kartu Darmawan selama festival.
+        insertSql: |
+          SELECT a.waktu, a.pintu, p.nama
+          FROM log_akses_dapur AS a
+          JOIN cctv_dapur AS c ON c.lokasi = a.pintu AND c.waktu = a.waktu
+          JOIN penduduk AS p ON c.nik_terlihat = p.nik
+          WHERE a.kartu_id = 'KJ-03';
+    onComplete: "Lima kali kartu KJ-03 dipakai, lima kali wajah Darmawan sendiri di depan pintu. Sekali saja berbeda: pukul 20.47, di depan Ruang Bumbu, yang terekam adalah Ferdian Arsyad, relawan asisten juri yang malam itu menjaga jaket para juri di Belakang Panggung."
+    suggestNote: { title: "20:47 di pintu Ruang Bumbu: Ferdian Arsyad", tags: [tersangka, bukti] }
+
+  # ───────────── 7 · JOIN ke log telepon ─────────────
+  - id: telepon-malam-itu
+    title: "Panggilan setelah pintu tertutup"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Tampilkan panggilan KELUAR dari nomor HP Ferdian Arsyad pada 17-18 Juli 2026
+      (dari '2026-07-17 00:00' sampai '2026-07-18 23:59'), lengkap dengan nama pemilik nomor tujuan.
+      Kolom: waktu, nomor_tujuan, nama.
+    concepts: [join, between]
+    relatedTables: [log_telepon, penduduk]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT t.waktu, t.nomor_tujuan, p.nama
+            FROM log_telepon AS t
+            JOIN penduduk AS p ON t.nomor_tujuan = p.nomor_hp
+            WHERE t.nomor_asal = '085285194475'
+              AND t.waktu BETWEEN '2026-07-17 00:00' AND '2026-07-18 23:59';
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [join]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih JOIN. Sambungkan log telepon ke penduduk supaya nama penerima terbaca langsung."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT t.waktu, t.nomor_tujuan, p.nama FROM log_telepon t JOIN penduduk p ON t.nomor_asal = p.nomor_hp WHERE t.nomor_asal = '085285194475' AND t.waktu BETWEEN '2026-07-17 00:00' AND '2026-07-18 23:59'"
+          message: "Semua nama di hasil adalah Ferdian sendiri. JOIN-nya memasangkan nomor ASAL. Yang dicari pemilik nomor TUJUAN."
+        - sql: "SELECT t.waktu, t.nomor_tujuan, p.nama FROM log_telepon t JOIN penduduk p ON t.nomor_tujuan = p.nomor_hp WHERE t.nomor_asal = '085285194475'"
+          message: "Itu semua panggilan Ferdian selama festival. Batasi ke 17-18 Juli."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Cari dulu nomor HP Ferdian di sheet penduduk. Lalu lihat siapa saja yang ia telepon malam itu dan keesokan harinya."
+      - level: 2
+        kind: tables
+        body: "(1) `SELECT nomor_hp FROM penduduk WHERE nama = 'Ferdian Arsyad';` (2) Di `log_telepon`, saring `nomor_asal`, lalu JOIN `nomor_tujuan` ke `penduduk.nomor_hp`."
+      - level: 3
+        kind: skeleton
+        body: "Isi nomor Ferdian dari query pertama:"
+        insertSql: |
+          SELECT t.waktu, t.nomor_tujuan, p.nama
+          FROM log_telepon AS t
+          JOIN penduduk AS p ON t.nomor_tujuan = p.____
+          WHERE t.nomor_asal = '____'
+            AND t.waktu BETWEEN '2026-07-17 00:00' AND '2026-07-18 23:59';
+      - level: 4
+        kind: solution
+        body: |
+          - `JOIN penduduk AS p ON t.nomor_tujuan = p.nomor_hp` -> siapa pemilik nomor yang ditelepon.
+          - `WHERE t.nomor_asal = '085285194475'` -> hanya panggilan dari HP Ferdian.
+          - Panggilan ke nomor yang tidak terdaftar di penduduk tidak punya pasangan, jadi INNER JOIN membuangnya.
+        insertSql: |
+          SELECT t.waktu, t.nomor_tujuan, p.nama
+          FROM log_telepon AS t
+          JOIN penduduk AS p ON t.nomor_tujuan = p.nomor_hp
+          WHERE t.nomor_asal = '085285194475'
+            AND t.waktu BETWEEN '2026-07-17 00:00' AND '2026-07-18 23:59';
+    onComplete: "Enam belas menit setelah pintu Ruang Bumbu terbuka, Ferdian menelepon Gunawan Sasongko, lalu sekali lagi pukul 21.40 selama lima menit. Gilang mengerutkan dahi: log telepon mencatat satu panggilan lagi dari Ferdian pukul 22.05, tapi nomor tujuannya tidak terdaftar atas nama siapa pun, jadi INNER JOIN membuangnya dari hasil."
+    suggestNote: { title: "Ferdian telepon Gunawan Sasongko 21:03 & 21:40", tags: [tersangka, bukti] }
+
+  # ───────────── 8 · JOIN tiga tabel (konfirmasi) ─────────────
+  - id: pesaing-di-ujung-telepon
+    title: "Stan di ujung telepon"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Dari SEMUA panggilan keluar nomor Ferdian selama festival, cari pemilik nomor tujuan
+      yang juga punya stan di lomba. Tampilkan nama, nama_stan, dan status; setiap stan satu kali.
+    concepts: [join, distinct]
+    relatedTables: [log_telepon, penduduk, peserta_lomba]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama_stan
+          compare: set
+          solution: |
+            SELECT DISTINCT p.nama, ps.nama_stan, ps.status
+            FROM log_telepon AS t
+            JOIN penduduk AS p ON t.nomor_tujuan = p.nomor_hp
+            JOIN peserta_lomba AS ps ON ps.nik_pemilik = p.nik
+            WHERE t.nomor_asal = '085285194475';
+        - type: queryUses
+          require: [join]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih JOIN tiga sheet. Sambungkan telepon, penduduk, dan peserta lomba dalam satu query."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT DISTINCT p.nama, ps.nama_stan, ps.status FROM log_telepon t JOIN penduduk p ON t.nomor_asal = p.nomor_hp JOIN peserta_lomba ps ON ps.nik_pemilik = p.nik WHERE t.nomor_asal = '085285194475'"
+          message: "Hasilnya kosong, karena Ferdian sendiri tidak punya stan. JOIN ke penduduk harus lewat nomor TUJUAN."
+        - sql: "SELECT DISTINCT p.nama, ps.nama_stan, ps.status FROM log_telepon t JOIN penduduk p ON t.nomor_tujuan = p.nomor_hp JOIN peserta_lomba ps ON ps.nik_pemilik = p.nik"
+          message: "Itu semua pemilik stan yang pernah ditelepon siapa pun. Saring hanya panggilan dari nomor Ferdian."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Satu sambungan lagi dari langkah 7: dari penerima telepon ke stan yang ia miliki. Lepas batas tanggalnya, periksa seluruh festival."
+      - level: 2
+        kind: tables
+        body: "Telepon -> penduduk lewat `nomor_tujuan = nomor_hp`, lalu penduduk -> `peserta_lomba` lewat `nik = nik_pemilik`. Orang yang ditelepon berkali-kali akan muncul berulang; DISTINCT merapikannya."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi JOIN ketiga:"
+        insertSql: |
+          SELECT DISTINCT p.nama, ps.nama_stan, ps.status
+          FROM log_telepon AS t
+          JOIN penduduk AS p ON t.nomor_tujuan = p.nomor_hp
+          JOIN peserta_lomba AS ps ON ps.____ = p.____
+          WHERE t.nomor_asal = '085285194475';
+      - level: 4
+        kind: solution
+        body: |
+          - Tiga sheet, dua JOIN: telepon -> penerima -> stan milik penerima.
+          - INNER JOIN hanya menyisakan penerima yang benar-benar punya stan.
+          - `DISTINCT` -> satu baris per orang dan stan.
+        insertSql: |
+          SELECT DISTINCT p.nama, ps.nama_stan, ps.status
+          FROM log_telepon AS t
+          JOIN penduduk AS p ON t.nomor_tujuan = p.nomor_hp
+          JOIN peserta_lomba AS ps ON ps.nik_pemilik = p.nik
+          WHERE t.nomor_asal = '085285194475';
+    onComplete: "Hanya satu: Gunawan Sasongko, pemilik Dapur Sasongko, stan yang menyajikan racikan curian dan kini didiskualifikasi. Rantainya lengkap: kartu juri yang dipinjam, wajah di kamera pintu, dan telepon ke pesaing beberapa menit kemudian."
+    suggestNote: { title: "Penerima resep: Gunawan Sasongko (Dapur Sasongko)", tags: [bukti] }
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Ferdian Arsyad"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Darmawan Kusnadi", note: "Kartunya memang dipakai, tapi pada menit itu Darmawan terekam di Panggung Utama sedang demo masak." }
+    - { name: "Nadia Kusnadi", note: "Tap Nadia pukul 19.50 ditolak, dan saat pintu terbuka pukul 20.47 ia terekam di Area Penonton." }
+    - { name: "Gunawan Sasongko", note: "Gunawan memakai resep curian, tapi ia tidak pernah masuk Ruang Bumbu. Pukul 20.47 ia terekam di Gerbang Festival. Yang dicari adalah orang yang membuka pintu itu." }
+    - { name: "Wening Larasati", note: "Wening panitia logistik yang menyimpan dan mengambil amplop sesuai jadwal. Kamera mencatat wajahnya sendiri di pintu." }
+    - { name: "Yosua Tanamal", note: "Yosua masuk pukul 18.31 untuk menyusun amplop, dua jam sebelum pintu dibuka dengan kartu juri." }
+    - { name: "Supardi Wiyono", note: "Supardi satpam yang berpatroli pukul 23.15. Ia memakai kartunya sendiri dan wajahnya terekam di pintu." }
+    - { name: "Lastri Purnamasari", note: "Lastri pemilik resep yang dicuri." }
+    - { name: "Satria Pranadipa", note: "Tidak ada jejaknya di log akses maupun kamera dapur malam itu." }
+    - { name: "Anjani Rukmasari", note: "Anjani hadir sebagai sponsor dan hanya terekam di Panggung Utama. Kartunya tidak bisa membuka dapur." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: kartu juri yang dipinjam, wajah di kamera pintu Ruang Bumbu pukul 20.47, dan telepon ke pesaing setelahnya."
+  arrest:
+    scene: penangkapan-festival-malam
+    subtitle: "Kartu akses boleh dipinjam, tapi kamera tidak bisa dibohongi. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }
