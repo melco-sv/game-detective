@@ -43,12 +43,17 @@ function useTypewriter(text: string, active: boolean, charMs: number): string {
   return shown;
 }
 
+/** Dipakai bila bab tidak mengisi `report.arrest.subtitle`. */
+export const DEFAULT_CAPTURE_SUBTITLE = "Data tidak pernah berbohong soal siapa ada di mana. Kerja bagus, Penyidik.";
+
 export interface CaptureSceneProps {
   suspectNames: string[];
+  /** Kalimat di bawah judul hasil, per bab (docs/03-design.md §4.7 F6). */
+  subtitle?: string;
   onViewSummary: () => void;
 }
 
-export function CaptureScene({ suspectNames, onViewSummary }: CaptureSceneProps) {
+export function CaptureScene({ suspectNames, subtitle, onViewSummary }: CaptureSceneProps) {
   const prefersReducedMotion = useReducedMotion();
   const [phase, setPhase] = useState<Phase>(prefersReducedMotion ? "result" : "form");
   const [canSkip, setCanSkip] = useState(prefersReducedMotion === true);
@@ -205,7 +210,7 @@ export function CaptureScene({ suspectNames, onViewSummary }: CaptureSceneProps)
           <div>
             <h1 className="font-display text-3xl font-extrabold text-text-primary">Tersangka Berhasil Ditangkap!</h1>
             <p className="mx-auto mt-2 max-w-md text-sm text-text-secondary">
-              Kartu akses boleh dipinjam, tapi kamera tidak bisa dibohongi. Kerja bagus, Penyidik.
+              {subtitle ?? DEFAULT_CAPTURE_SUBTITLE}
             </p>
           </div>
           <div className="flex gap-3">

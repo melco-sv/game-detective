@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { RingkasanData } from "@/engine/progress/ringkasan";
+import { StoryMarkdown } from "@/components/story-markdown";
 
 // Ringkasan Chapter — "Kasus Ditutup" (docs/03-design.md §4.9). Sistem
 // "pangkat" (lencana "Detektif Senior" dst.) sengaja belum dibuat: itu butuh
-// progres LINTAS BAB yang belum ada model datanya (baru 1 bab di MVP). Kutip
-// Bu Laras memakai teks generik non-spoiler karena skema konten belum punya
-// field "kutipan penutup" per bab.
+// progres LINTAS BAB yang belum ada model datanya. Epilog bab (report.arrest.
+// epilogue) tampil di bagian "Epilog"; kutipan generik Bu Laras hanya dipakai
+// bila bab tidak punya epilog.
 
 function formatDuration(ms: number | undefined): string {
   if (!ms || ms <= 0) return "–";
@@ -27,10 +28,12 @@ export interface RingkasanViewProps {
   data: RingkasanData;
   slug: string;
   nextChapterHref?: string;
+  /** Epilog bab dalam Markdown, sudah dibuka samarannya. */
+  epilogue?: string;
   onRestart: () => void;
 }
 
-export function RingkasanView({ data, slug, nextChapterHref, onRestart }: RingkasanViewProps) {
+export function RingkasanView({ data, slug, nextChapterHref, epilogue, onRestart }: RingkasanViewProps) {
   const [copied, setCopied] = useState(false);
 
   const shareText = `Aku menutup Bab ${data.chapterOrder} Detektif SQL dalam ${formatDuration(data.timeSpentMs)} dengan skor ${data.total}. Berani coba?`;
@@ -164,11 +167,20 @@ export function RingkasanView({ data, slug, nextChapterHref, onRestart }: Ringka
         </div>
       ) : null}
 
-      {/* Kutipan */}
-      <blockquote className="mt-6 rounded-md border-l-4 border-primary bg-surface-1 p-4 text-sm italic text-text-secondary">
-        &ldquo;Kerja rapi, Penyidik. Satu berkas lagi selesai — masih banyak arsip menunggu di meja.&rdquo;
-        <footer className="mt-1 not-italic text-xs text-text-muted">— Bu Laras, Kepala Unit</footer>
-      </blockquote>
+      {/* Epilog bab, atau kutipan generik bila bab tidak punya epilog */}
+      {epilogue ? (
+        <section className="mt-6 rounded-md border-l-4 border-primary bg-surface-1 p-5" aria-labelledby="epilog-heading">
+          <h2 id="epilog-heading" className="font-display text-sm font-bold uppercase tracking-wide text-text-secondary">
+            Epilog
+          </h2>
+          <StoryMarkdown text={epilogue} className="mt-3 space-y-3 text-sm leading-relaxed text-text-secondary" />
+        </section>
+      ) : (
+        <blockquote className="mt-6 rounded-md border-l-4 border-primary bg-surface-1 p-4 text-sm italic text-text-secondary">
+          &ldquo;Kerja rapi, Penyidik. Satu berkas lagi selesai — masih banyak arsip menunggu di meja.&rdquo;
+          <footer className="mt-1 not-italic text-xs text-text-muted">— Bu Laras, Kepala Unit</footer>
+        </blockquote>
+      )}
 
       {/* CTA */}
       <div className="mt-8 flex flex-wrap items-center gap-3">

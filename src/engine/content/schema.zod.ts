@@ -162,6 +162,7 @@ const reportSpecSchema = z
     misplacedNote: z.string().optional(),
     arrest: z.object({
       scene: z.string(),
+      subtitle: z.string().min(1).optional(),
       suspectPortrait: z.string().optional(),
       epilogue: richTextSchema,
     }),

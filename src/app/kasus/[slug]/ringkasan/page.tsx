@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { buildRingkasan, type RingkasanData } from "@/engine/progress/ringkasan";
 import { nextUnlockedChapter, solvedChapterIdsFrom } from "@/engine/progress/chapter-status";
 import { resetForReplay } from "@/engine/progress/snapshot";
+import { deobfuscateText } from "@/engine/content/obfuscate";
 import { staticContentSource } from "@/infra/content/static-content-source";
 import { progressRepository } from "@/infra/storage/progress-repository";
 import { clearDraftsForChapter } from "@/infra/storage/drafts";
@@ -22,6 +23,7 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
   const [nextChapterHref, setNextChapterHref] = useState<string>();
   const [notSolved, setNotSolved] = useState(false);
   const [chapterId, setChapterId] = useState<string>();
+  const [epilogue, setEpilogue] = useState<string>();
 
   useEffect(() => {
     let cancelled = false;
@@ -37,6 +39,11 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
         return;
       }
       setChapterId(manifest.id);
+      // Epilog disamarkan di manifest (menyebut pelaku); buka hanya setelah solved.
+      const epilogueText = manifest.report.arrest.epilogue
+        ? deobfuscateText(manifest.report.arrest.epilogue, manifest.build.salt).trim()
+        : "";
+      setEpilogue(epilogueText || undefined);
       setData(
         buildRingkasan(
           {
@@ -82,5 +89,5 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
     return <div className="flex min-h-screen items-center justify-center bg-bg-base text-text-secondary">Memuat ringkasan…</div>;
   }
 
-  return <RingkasanView data={data} slug={slug} nextChapterHref={nextChapterHref} onRestart={handleRestart} />;
+  return <RingkasanView data={data} slug={slug} nextChapterHref={nextChapterHref} epilogue={epilogue} onRestart={handleRestart} />;
 }

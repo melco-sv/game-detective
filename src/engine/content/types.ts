@@ -216,7 +216,8 @@ export interface ReportSpec {
   defaultWrongNote: string;
   /** Wajib bila > 1 slot: catatan umum untuk nama jawaban yang ditulis di slot yang keliru. */
   misplacedNote?: string;
-  arrest: { scene: string; suspectPortrait?: string; epilogue: RichText };
+  /** `subtitle`: kalimat di bawah "Tersangka Berhasil Ditangkap!" (docs/03-design.md §4.7 F6). */
+  arrest: { scene: string; subtitle?: string; suspectPortrait?: string; epilogue: RichText };
 }
 
 export interface SuspectSlot {

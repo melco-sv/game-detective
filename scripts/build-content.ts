@@ -342,6 +342,7 @@ async function compileStep(
 async function compileReport(
   chapterId: string,
   chapterDir: string,
+  salt: string,
   report: Chapter["report"]
 ): Promise<CompiledReport> {
   const suspects = [];
@@ -365,8 +366,10 @@ async function compileReport(
     misplacedNote: report.misplacedNote,
     arrest: {
       scene: report.arrest.scene,
+      subtitle: report.arrest.subtitle,
       suspectPortrait: report.arrest.suspectPortrait,
-      epilogue: resolveRichText(report.arrest.epilogue, chapterDir),
+      // Epilog menyebut nama pelaku: samarkan seperti petunjuk level 4 (§6.5).
+      epilogue: obfuscateText(resolveRichText(report.arrest.epilogue, chapterDir), salt),
     },
   };
 }
@@ -612,7 +615,7 @@ async function buildOneChapter(
     steps.push(await compileStep(db, chapterDir, salt, DEFAULT_SCORING, step, basePoints[i] as number));
   }
 
-  const report = await compileReport(source.id, chapterDir, source.report);
+  const report = await compileReport(source.id, chapterDir, salt, source.report);
 
   // Tahap 5: jalankan tests.yaml bila ada.
   const testsPath = path.join(chapterDir, "tests.yaml");

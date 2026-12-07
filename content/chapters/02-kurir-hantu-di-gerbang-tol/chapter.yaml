@@ -665,4 +665,5 @@ report:
   defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: plat van curian, KTP di parkir Dermaga Baruna, dan kedekatan dengan rute truk."
   arrest:
     scene: penangkapan-dermaga-malam
+    subtitle: "Plat bisa ditulis seribu cara dan KTP bisa dicuri, tapi jejak di gerbang tol tetap jujur. Kerja bagus, Penyidik."
     epilogue: { file: story/epilog.md }

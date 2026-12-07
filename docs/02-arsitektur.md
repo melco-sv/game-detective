@@ -796,7 +796,7 @@ export interface ReportSpec {
   defaultWrongNote: string;
   /** Wajib bila > 1 slot: catatan umum untuk nama jawaban yang ditulis di slot yang keliru. */
   misplacedNote?: string;
-  arrest: { scene: string; suspectPortrait?: string; epilogue: RichText };
+  arrest: { scene: string; subtitle?: string; suspectPortrait?: string; epilogue: RichText };
 }
 
 export interface SuspectSlot {
@@ -885,7 +885,7 @@ export interface CompiledReport {
   wrongNotes: Record<string, string /* petunjuk evaluatif */>;
   defaultWrongNote: string;
   misplacedNote?: string;           // ada bila > 1 slot
-  arrest: { scene: string; suspectPortrait?: string; epilogue: string };
+  arrest: { scene: string; subtitle?: string; suspectPortrait?: string; epilogue: string }; // epilogue disamarkan (salt bab)
 }
 // Sengaja TIDAK ada field jumlah-benar atau mode umpan balik parsial (B7).
 ```

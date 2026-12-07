@@ -308,5 +308,6 @@ report:
   defaultWrongNote: "Orang ini tidak cocok dengan fakta kunci: pintu samping, pukul 21:00-21:40, dan akses ke ruang koleksi."
   arrest:
     scene: penangkapan-galeri-malam
+    subtitle: "Jadwal libur bisa jadi alibi, tapi buku tamu tidak pernah lupa. Kerja bagus, Penyidik."
     suspectPortrait: assets/tersangka.webp
     epilogue: { file: story/epilog.md }

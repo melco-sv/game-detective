@@ -112,7 +112,8 @@ export interface CompiledReport {
   wrongNotes: Record<string, string /* petunjuk evaluatif */>;
   defaultWrongNote: string;
   misplacedNote?: string; // ada bila > 1 slot
-  arrest: { scene: string; suspectPortrait?: string; epilogue: string };
+  /** `epilogue` selalu disamarkan dengan salt bab (deobfuscateText) karena menyebut nama pelaku (§6.5). */
+  arrest: { scene: string; subtitle?: string; suspectPortrait?: string; epilogue: string };
 }
 // Sengaja TIDAK ada field jumlah-benar atau mode umpan balik parsial (B7).
 

@@ -15,6 +15,7 @@ export default function PenangkapanPage({ params }: { params: Promise<{ slug: st
   const { slug } = use(params);
   const router = useRouter();
   const [suspectNames, setSuspectNames] = useState<string[]>();
+  const [subtitle, setSubtitle] = useState<string>();
   const [notSolved, setNotSolved] = useState(false);
 
   useEffect(() => {
@@ -29,6 +30,7 @@ export default function PenangkapanPage({ params }: { params: Promise<{ slug: st
           return;
         }
         const names = progress.report.log.find((l) => l.correct)?.names ?? [];
+        setSubtitle(manifest.report.arrest.subtitle);
         setSuspectNames(names);
       })
       .catch(() => {
@@ -47,5 +49,5 @@ export default function PenangkapanPage({ params }: { params: Promise<{ slug: st
     return <div className="flex min-h-screen items-center justify-center bg-bg-base text-text-secondary">Memuat…</div>;
   }
 
-  return <CaptureScene suspectNames={suspectNames} onViewSummary={() => router.push(`/kasus/${slug}/ringkasan`)} />;
+  return <CaptureScene suspectNames={suspectNames} subtitle={subtitle} onViewSummary={() => router.push(`/kasus/${slug}/ringkasan`)} />;
 }
