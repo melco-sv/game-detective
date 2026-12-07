@@ -47,7 +47,7 @@ import type {
 } from "../src/engine/content/manifest";
 import { canonicalColumn, canonicalResult } from "../src/engine/validation/canonical";
 import { fingerprintOf, keyColumnFingerprintKey } from "../src/engine/validation/fingerprint";
-import { evaluateValidator } from "../src/engine/validation/validators";
+import { evaluateValidator, resolveFingerprintOptions } from "../src/engine/validation/validators";
 import { hashSuspectName, normalizeName, verifySuspectsLocal } from "../src/engine/validation/suspect";
 import { basePointsPerStep } from "../src/engine/scoring/score";
 import { obfuscateText } from "../src/engine/content/obfuscate";
@@ -488,8 +488,8 @@ async function runStepTests(
   spec: StepTestSpec,
   salt: string
 ): Promise<void> {
-  const options =
-    compiledStep.validator.type === "resultEquals" ? compiledStep.validator.options : DEFAULT_NORMALIZE_OPTIONS;
+  // Opsi yang sama dengan yang dipakai game saat menghitung fingerprint pemain.
+  const options = resolveFingerprintOptions(compiledStep.validator);
 
   async function fingerprintsFor(sql: string) {
     const { columns, rows } = runQuery(db, sql);
