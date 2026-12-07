@@ -1,0 +1,938 @@
+formatVersion: 1
+id: ch07-rekening-bayangan-pinjol-gelap
+slug: rekening-bayangan-pinjol-gelap
+order: 7
+version: 1.0.0
+locale: id-ID
+title: "Rekening Bayangan Pinjol Gelap"
+tagline: "Uang yang datang dan pergi dalam hitungan menit selalu meninggalkan jejak."
+synopsis: >
+  Ratusan warga Niagaraya ditagih aplikasi PinjamSekejap untuk pinjaman yang tidak pernah mereka
+  ajukan, lalu seluruh kontak mereka diteror. Fadli Ramelan, mantan penagih yang kini analis data
+  di perusahaan itu, berjanji menyerahkan bukti kepada DID. Ia tidak pernah datang: Rabu pagi ia
+  ditemukan tewas di mobilnya. Di data yang tersisa, urutan kejadian adalah segalanya, dan window
+  function adalah cara membacanya.
+difficulty: mahir
+estimatedMinutes: 60
+concepts: [window, cte, subquery]
+engine: sqlite
+violence: offscreen
+contentWarning: { label: "Tema Dewasa", note: "Mengandung pembunuhan dan teror penagihan utang." }
+# unlock: default (terbuka setelah Bab 6 selesai)
+setting: { city: Wiralaga, district: "Niagaraya", date: "2026-07-23", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; menulis petunjuk di panel Bantuan" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch07.ts (npm run content:seed:ch07). Jangan diedit manual.
+  seed:
+    - seed/01_laporan_kejadian.sql
+    - seed/02_penduduk.sql
+    - seed/03_keterangan_saksi.sql
+    - seed/04_aduan_warga.sql
+    - seed/05_pegawai.sql
+    - seed/06_perangkat.sql
+    - seed/07_kartu_sim.sql
+    - seed/08_rekening.sql
+    - seed/09_aplikasi_pinjaman.sql
+    - seed/10_transaksi.sql
+    - seed/11_log_login.sql
+  tables:
+    - name: laporan_kejadian
+      label: "Laporan Kejadian"
+      icon: dokumen
+      description: "Laporan yang masuk ke DID dari Distrik Niagaraya, 20-23 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor laporan" }
+        - { name: tanggal, type: TEXT, description: "Tanggal laporan (YYYY-MM-DD)", example: "2026-07-22" }
+        - { name: distrik, type: TEXT, description: "Distrik di Wiralaga", example: "Niagaraya" }
+        - { name: lokasi, type: TEXT, description: "Lokasi kejadian" }
+        - { name: jenis, type: TEXT, description: "Jenis laporan" }
+        - { name: keterangan, type: TEXT, description: "Uraian singkat" }
+    - name: keterangan_saksi
+      label: "Keterangan Saksi"
+      icon: dokumen
+      description: "Keterangan rekan kerja, keluarga, dan pihak terkait yang diambil penyidik pada 22-23 Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor keterangan" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK saksi" }
+        - { name: peran, type: TEXT, description: "Jabatan atau hubungan saksi dengan kasus" }
+        - { name: urusan_dengan_korban, type: TEXT, description: "Urusan saksi dengan Fadli menjelang kematiannya. NULL bila tidak ada." }
+        - { name: keterangan, type: TEXT, description: "Pengakuan saksi tentang keberadaannya" }
+    - name: aduan_warga
+      label: "Aduan Warga"
+      icon: dokumen
+      description: "Aduan warga soal PinjamSekejap, 4-22 Juli 2026. Ringkasan ditulis petugas penerima aduan."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor aduan" }
+        - { name: tanggal, type: TEXT, description: "Tanggal aduan (YYYY-MM-DD)" }
+        - { name: nik_pelapor, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pelapor" }
+        - { name: kategori, type: TEXT, description: "'tagihan fiktif', 'teror kontak', atau 'data bocor'" }
+        - { name: kerugian_rp, type: INTEGER, description: "Uang yang sudah terlanjur dibayar pelapor (rupiah)" }
+        - { name: ringkasan, type: TEXT, description: "Ringkasan aduan" }
+    - name: pegawai
+      label: "Pegawai PinjamSekejap"
+      icon: orang
+      description: "Daftar pegawai PinjamSekejap dan akun kerja mereka di dasbor internal."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "NIK pegawai" }
+        - { name: akun_kerja, type: TEXT, description: "Nama akun dasbor; sama dengan log_login.akun untuk jenis_akun 'staf'", example: "fadli.ramelan" }
+        - { name: divisi, type: TEXT, description: "Divisi" }
+        - { name: jabatan, type: TEXT, description: "Jabatan" }
+        - { name: tanggal_masuk, type: TEXT, description: "Tanggal mulai bekerja (YYYY-MM-DD)" }
+    - name: perangkat
+      label: "Perangkat"
+      icon: telepon
+      description: "Perangkat yang tercatat di log PinjamSekejap, bank, dan operator seluler."
+      columns:
+        - { name: device_id, type: TEXT, key: PK, description: "ID perangkat", example: "DV-7K2MQX" }
+        - { name: jenis, type: TEXT, description: "'ponsel', 'laptop', 'PC', atau 'tablet'" }
+        - { name: merek, type: TEXT, description: "Merek" }
+        - { name: model, type: TEXT, description: "Model" }
+        - { name: pertama_terlihat, type: TEXT, description: "Tanggal perangkat pertama kali tercatat (YYYY-MM-DD)" }
+    - name: kartu_sim
+      label: "Kartu SIM"
+      icon: telepon
+      description: "Riwayat pemasangan kartu SIM ke perangkat, dari operator seluler. Satu perangkat bisa memuat beberapa SIM bergantian."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor catatan" }
+        - { name: nomor, type: TEXT, description: "Nomor kartu SIM" }
+        - { name: nik_terdaftar, type: TEXT, key: FK, references: penduduk.nik, description: "NIK yang dipakai untuk registrasi SIM (belum tentu pemakainya)" }
+        - { name: operator_seluler, type: TEXT, description: "Operator seluler" }
+        - { name: device_id, type: TEXT, key: FK, references: perangkat.device_id, description: "Perangkat tempat SIM dipasang" }
+        - { name: waktu_pasang, type: TEXT, description: "Waktu SIM pertama aktif di perangkat itu (YYYY-MM-DD HH:MM:SS)" }
+    - name: rekening
+      label: "Rekening Bank"
+      icon: bank
+      description: "Rekening di empat bank Wiralaga yang terkait dengan warga dan PinjamSekejap."
+      columns:
+        - { name: nomor_rekening, type: TEXT, key: PK, description: "Nomor rekening" }
+        - { name: bank, type: TEXT, description: "Nama bank" }
+        - { name: nik_pemilik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemilik (KTP yang dipakai membuka rekening). NULL untuk badan usaha." }
+        - { name: nama_pemilik, type: TEXT, description: "Nama pemilik rekening" }
+        - { name: jenis, type: TEXT, description: "'pribadi', 'usaha', atau 'badan usaha'" }
+        - { name: tanggal_buka, type: TEXT, description: "Tanggal pembukaan (YYYY-MM-DD)" }
+    - name: aplikasi_pinjaman
+      label: "Pengajuan Pinjaman"
+      icon: dokumen
+      description: "Pengajuan pinjaman di aplikasi PinjamSekejap, Januari-Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor pengajuan" }
+        - { name: nik_pemohon, type: TEXT, key: FK, references: penduduk.nik, description: "NIK yang dipakai mengajukan" }
+        - { name: waktu_pengajuan, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: nominal, type: INTEGER, description: "Pokok pinjaman (rupiah)" }
+        - { name: tenor_hari, type: INTEGER, description: "Jangka waktu pinjaman (hari)" }
+        - { name: status, type: TEXT, description: "'cair' atau 'ditolak'" }
+        - { name: rekening_tujuan, type: TEXT, key: FK, references: rekening.nomor_rekening, description: "Rekening tujuan pencairan. NULL bila ditolak." }
+        - { name: device_id, type: TEXT, key: FK, references: perangkat.device_id, description: "Perangkat yang dipakai mengajukan" }
+    - name: transaksi
+      label: "Transaksi Rekening"
+      icon: bank
+      description: "Mutasi rekening 1-22 Juli 2026. Setiap transfer antarrekening tercatat dua kali: 'keluar' di pengirim dan 'masuk' di penerima."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor mutasi" }
+        - { name: nomor_rekening, type: TEXT, key: FK, references: rekening.nomor_rekening, description: "Rekening yang mencatat mutasi ini" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: jenis, type: TEXT, description: "'masuk' atau 'keluar'" }
+        - { name: nominal, type: INTEGER, description: "Jumlah (rupiah), selalu positif" }
+        - { name: rekening_lawan, type: TEXT, description: "Rekening pengirim (untuk 'masuk') atau penerima (untuk 'keluar'). NULL bila tidak tercatat." }
+        - { name: keterangan, type: TEXT, description: "Keterangan mutasi" }
+    - name: log_login
+      label: "Log Login"
+      icon: kamera
+      description: "Log server audit gabungan: dasbor internal PinjamSekejap (jenis_akun 'staf', akun = akun_kerja) dan mobile banking (jenis_akun 'rekening', akun = nomor_rekening). Tidak bisa dihapus pengguna."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor log" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: akun, type: TEXT, description: "Akun kerja atau nomor rekening", example: "fadli.ramelan" }
+        - { name: jenis_akun, type: TEXT, description: "'staf' atau 'rekening'" }
+        - { name: device_id, type: TEXT, key: FK, references: perangkat.device_id, description: "Perangkat yang dipakai" }
+        - { name: lokasi_ip, type: TEXT, description: "Perkiraan distrik dari alamat IP" }
+        - { name: aktivitas, type: TEXT, description: "Mis. 'login', 'lihat data', 'ekspor data', 'hapus log', 'transfer', 'logout'" }
+        - { name: jumlah_baris, type: INTEGER, description: "Jumlah baris data untuk 'ekspor data' dan 'hapus log'. NULL untuk aktivitas lain." }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat sesuai KTP" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+        - { name: no_kk, type: TEXT, description: "Nomor Kartu Keluarga" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP terdaftar. NULL bila tidak punya nomor terdaftar." }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · RANK ─────────────
+  - id: peringkat-kelurahan
+    title: "Peta ketakutan"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Hitung jumlah aduan berkategori 'tagihan fiktif' per kelurahan pelapor (kelurahan ada di
+      tabel penduduk). Tampilkan kelurahan, jumlah, dan peringkat dari yang terbanyak memakai
+      RANK() OVER (ORDER BY ...). Kelurahan dengan jumlah sama mendapat peringkat sama.
+    concepts: [window, aggregate, group-by, join]
+    relatedTables: [aduan_warga, penduduk]
+    starterSql: "SELECT * FROM aduan_warga LIMIT 10;"
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT p.kelurahan, COUNT(*) AS jumlah,
+                   RANK() OVER (ORDER BY COUNT(*) DESC) AS peringkat
+            FROM aduan_warga AS a
+            JOIN penduduk AS p ON p.nik = a.nik_pelapor
+            WHERE a.kategori = 'tagihan fiktif'
+            GROUP BY p.kelurahan;
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Angkanya sudah benar, tapi langkah ini melatih window function. Buat kolom peringkat dengan `RANK() OVER (ORDER BY COUNT(*) DESC)`."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT p.kelurahan, COUNT(*) AS jumlah, ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC) AS peringkat FROM aduan_warga AS a JOIN penduduk AS p ON p.nik = a.nik_pelapor WHERE a.kategori = 'tagihan fiktif' GROUP BY p.kelurahan"
+          message: "Hampir. ROW_NUMBER selalu memberi nomor berbeda, padahal ada kelurahan dengan jumlah aduan yang sama. Pakai `RANK()`: nilai kembar mendapat peringkat sama, dan peringkat berikutnya dilompati."
+        - sql: "SELECT p.kelurahan, COUNT(*) AS jumlah, DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) AS peringkat FROM aduan_warga AS a JOIN penduduk AS p ON p.nik = a.nik_pelapor WHERE a.kategori = 'tagihan fiktif' GROUP BY p.kelurahan"
+          message: "DENSE_RANK tidak melompati peringkat setelah nilai kembar (1, 2, 2, 3). Yang diminta RANK (1, 2, 2, 4)."
+        - sql: "SELECT p.kelurahan, COUNT(*) AS jumlah, RANK() OVER (ORDER BY COUNT(*) DESC) AS peringkat FROM aduan_warga AS a JOIN penduduk AS p ON p.nik = a.nik_pelapor GROUP BY p.kelurahan"
+          message: "Itu menghitung semua aduan. Saring dulu yang `kategori = 'tagihan fiktif'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Hitung dulu aduan per kelurahan seperti di Bab 4. Lalu tambahkan satu kolom yang memberi peringkat pada hasil hitungan itu, tanpa membuang baris mana pun. Itulah gunanya window function."
+      - level: 2
+        kind: tables
+        body: "`aduan_warga.nik_pelapor` → `penduduk.nik` → `penduduk.kelurahan`. Window function boleh memakai agregat: `RANK() OVER (ORDER BY COUNT(*) DESC)` dihitung SETELAH GROUP BY."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.kelurahan, COUNT(*) AS jumlah,
+                 ____() OVER (ORDER BY COUNT(*) ____) AS peringkat
+          FROM aduan_warga AS a
+          JOIN penduduk AS p ON p.nik = a.nik_pelapor
+          WHERE a.kategori = 'tagihan fiktif'
+          GROUP BY p.kelurahan;
+      - level: 4
+        kind: solution
+        body: |
+          - JOIN ke `penduduk` untuk mendapat kelurahan pelapor, lalu `GROUP BY` kelurahan.
+          - `RANK() OVER (ORDER BY COUNT(*) DESC)` memberi peringkat tanpa mengurangi jumlah baris. Nilai kembar berbagi peringkat.
+        insertSql: |
+          SELECT p.kelurahan, COUNT(*) AS jumlah,
+                 RANK() OVER (ORDER BY COUNT(*) DESC) AS peringkat
+          FROM aduan_warga AS a
+          JOIN penduduk AS p ON p.nik = a.nik_pelapor
+          WHERE a.kategori = 'tagihan fiktif'
+          GROUP BY p.kelurahan
+          ORDER BY peringkat;
+    onComplete: "450 warga ditagih untuk utang yang tidak pernah mereka buat. Kelurahan Niagaraya paling parah dengan 74 pelapor, disusul Sentra Niaga dan Pasar Niaga yang sama-sama 61. RANK memberi keduanya peringkat 2, lalu langsung melompat ke 4. Hampir semuanya tinggal di sekitar kantor PinjamSekejap."
+    suggestNote: { title: "450 pelapor tagihan fiktif; terbanyak di Kel. Niagaraya (74)", tags: [konteks] }
+
+  # ───────────── 2 · ROW_NUMBER + PARTITION BY ─────────────
+  - id: pinjaman-terakhir
+    title: "Pinjaman yang tidak pernah diminta"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Untuk setiap NIK pelapor aduan 'tagihan fiktif', ambil SATU pengajuan pinjaman TERAKHIR atas
+      NIK itu. Nomori pengajuan per pemohon dengan ROW_NUMBER() OVER (PARTITION BY nik_pemohon
+      ORDER BY waktu_pengajuan DESC), lalu ambil nomor 1. Tampilkan kolom id, nik_pemohon,
+      waktu_pengajuan, dan rekening_tujuan.
+    concepts: [window, subquery]
+    relatedTables: [aplikasi_pinjaman, aduan_warga]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: id
+          compare: set
+          solution: |
+            SELECT id, nik_pemohon, waktu_pengajuan, rekening_tujuan
+            FROM (
+              SELECT ap.*,
+                     ROW_NUMBER() OVER (PARTITION BY ap.nik_pemohon
+                                        ORDER BY ap.waktu_pengajuan DESC) AS urutan
+              FROM aplikasi_pinjaman AS ap
+              WHERE ap.nik_pemohon IN (SELECT nik_pelapor FROM aduan_warga
+                                       WHERE kategori = 'tagihan fiktif')
+            )
+            WHERE urutan = 1;
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih `ROW_NUMBER() OVER (PARTITION BY ...)`."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT id, nik_pemohon, waktu_pengajuan, rekening_tujuan FROM (SELECT ap.*, ROW_NUMBER() OVER (PARTITION BY ap.nik_pemohon ORDER BY ap.waktu_pengajuan) AS urutan FROM aplikasi_pinjaman AS ap WHERE ap.nik_pemohon IN (SELECT nik_pelapor FROM aduan_warga WHERE kategori = 'tagihan fiktif')) WHERE urutan = 1"
+          message: "Itu pengajuan PERTAMA tiap pemohon. Sebagian pelapor pernah meminjam sungguhan berbulan-bulan lalu. Urutkan dari yang terbaru: `ORDER BY waktu_pengajuan DESC`."
+        - sql: "SELECT id, nik_pemohon, waktu_pengajuan, rekening_tujuan FROM (SELECT ap.*, ROW_NUMBER() OVER (ORDER BY ap.waktu_pengajuan DESC) AS urutan FROM aplikasi_pinjaman AS ap WHERE ap.nik_pemohon IN (SELECT nik_pelapor FROM aduan_warga WHERE kategori = 'tagihan fiktif')) WHERE urutan = 1"
+          message: "Tanpa PARTITION BY, nomor urut berjalan untuk SEMUA pengajuan sekaligus, jadi hanya satu baris yang bernomor 1. Tambahkan `PARTITION BY nik_pemohon` supaya penomoran mulai lagi dari 1 untuk tiap pemohon."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Satu pelapor bisa punya beberapa pengajuan. Beri nomor urut pengajuan milik masing-masing pelapor, dari yang terbaru, lalu ambil yang bernomor 1."
+      - level: 2
+        kind: tables
+        body: "`PARTITION BY nik_pemohon` membuat penomoran mulai dari 1 lagi untuk setiap pemohon. Window function tidak boleh di WHERE, jadi hitung di subquery dulu, baru saring `urutan = 1` di luar."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT id, nik_pemohon, waktu_pengajuan, rekening_tujuan
+          FROM (
+            SELECT ap.*,
+                   ROW_NUMBER() OVER (PARTITION BY ____ ORDER BY ____ DESC) AS urutan
+            FROM aplikasi_pinjaman AS ap
+            WHERE ap.nik_pemohon IN (SELECT nik_pelapor FROM aduan_warga
+                                     WHERE kategori = 'tagihan fiktif')
+          )
+          WHERE urutan = ____;
+      - level: 4
+        kind: solution
+        body: |
+          - Subquery menomori pengajuan per pemohon, terbaru = 1.
+          - `IN (SELECT ...)` membatasi ke NIK pelapor tagihan fiktif.
+          - Query luar hanya mengambil `urutan = 1`.
+        insertSql: |
+          SELECT id, nik_pemohon, waktu_pengajuan, rekening_tujuan
+          FROM (
+            SELECT ap.*,
+                   ROW_NUMBER() OVER (PARTITION BY ap.nik_pemohon
+                                      ORDER BY ap.waktu_pengajuan DESC) AS urutan
+            FROM aplikasi_pinjaman AS ap
+            WHERE ap.nik_pemohon IN (SELECT nik_pelapor FROM aduan_warga
+                                     WHERE kategori = 'tagihan fiktif')
+          )
+          WHERE urutan = 1;
+    onComplete: "Semua pengajuan terakhir itu dibuat 1-20 Juli, semuanya cair, dan tidak satu pun masuk ke rekening si pemohon. Uangnya mendarat di rekening atas nama orang lain, yang kebanyakan baru dibuka awal Juli. Itulah rekening bayangan."
+    suggestNote: { title: "Pinjaman fiktif cair ke rekening atas nama orang lain (dibuka awal Juli)", tags: [bukti] }
+
+  # ───────────── 3 · RANK atas SUM ─────────────
+  - id: rekening-terbesar
+    title: "Sepuluh besar"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Untuk setiap rekening, jumlahkan nominal transaksi berjenis 'masuk'. Tampilkan
+      nomor_rekening, nama_pemilik, total_masuk, dan peringkat (RANK, terbesar = 1), hanya untuk
+      peringkat 1 sampai 10.
+    concepts: [window, aggregate, join, subquery]
+    relatedTables: [transaksi, rekening]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            SELECT nomor_rekening, nama_pemilik, total_masuk, peringkat
+            FROM (
+              SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total_masuk,
+                     RANK() OVER (ORDER BY SUM(t.nominal) DESC) AS peringkat
+              FROM transaksi AS t
+              JOIN rekening AS r ON r.nomor_rekening = t.nomor_rekening
+              WHERE t.jenis = 'masuk'
+              GROUP BY r.nomor_rekening, r.nama_pemilik
+            )
+            WHERE peringkat <= 10;
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore }
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih RANK. Tambahkan kolom `RANK() OVER (ORDER BY SUM(t.nominal) DESC)`."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "SELECT nomor_rekening, nama_pemilik, total_masuk, peringkat FROM (SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total_masuk, RANK() OVER (ORDER BY SUM(t.nominal) DESC) AS peringkat FROM transaksi AS t JOIN rekening AS r ON r.nomor_rekening = t.nomor_rekening GROUP BY r.nomor_rekening, r.nama_pemilik) WHERE peringkat <= 10"
+          message: "Itu menjumlahkan uang masuk DAN keluar. Yang dicari total uang yang diterima: saring `t.jenis = 'masuk'`."
+        - sql: "SELECT nomor_rekening, nama_pemilik, total_masuk, peringkat FROM (SELECT r.nomor_rekening, r.nama_pemilik, COUNT(*) AS total_masuk, RANK() OVER (ORDER BY COUNT(*) DESC) AS peringkat FROM transaksi AS t JOIN rekening AS r ON r.nomor_rekening = t.nomor_rekening WHERE t.jenis = 'masuk' GROUP BY r.nomor_rekening, r.nama_pemilik) WHERE peringkat <= 10"
+          message: "Itu peringkat menurut BANYAKNYA transaksi. Yang diminta menurut JUMLAH UANG: `SUM(t.nominal)`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Jumlahkan uang masuk per rekening, beri peringkat dari yang terbesar, lalu ambil sepuluh teratas."
+      - level: 2
+        kind: tables
+        body: "`transaksi` dengan `jenis = 'masuk'`, JOIN `rekening` untuk nama pemilik. Peringkat dari window function tidak bisa disaring di WHERE yang sama: bungkus dengan subquery, lalu `WHERE peringkat <= 10` di luar."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT nomor_rekening, nama_pemilik, total_masuk, peringkat
+          FROM (
+            SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total_masuk,
+                   RANK() OVER (ORDER BY ____ DESC) AS peringkat
+            FROM transaksi AS t
+            JOIN rekening AS r ON r.nomor_rekening = t.nomor_rekening
+            WHERE t.jenis = ____
+            GROUP BY r.nomor_rekening, r.nama_pemilik
+          )
+          WHERE peringkat <= ____;
+      - level: 4
+        kind: solution
+        body: |
+          - Subquery menghitung total masuk per rekening dan peringkatnya.
+          - Query luar menyaring sepuluh teratas.
+        insertSql: |
+          SELECT nomor_rekening, nama_pemilik, total_masuk, peringkat
+          FROM (
+            SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total_masuk,
+                   RANK() OVER (ORDER BY SUM(t.nominal) DESC) AS peringkat
+            FROM transaksi AS t
+            JOIN rekening AS r ON r.nomor_rekening = t.nomor_rekening
+            WHERE t.jenis = 'masuk'
+            GROUP BY r.nomor_rekening, r.nama_pemilik
+          )
+          WHERE peringkat <= 10
+          ORDER BY peringkat;
+    onComplete: "Peringkat 1: Toko Grosir Sinar Niaga, lebih dari Rp 6 miliar dalam tiga minggu. Nomor rekeningnya ada di catatan di meja Fadli. Tapi sepuluh besar seluruhnya rekening usaha, dan tak satu pun rekening bayangan dari langkah tadi masuk daftar. Uang besar belum tentu uang kotor."
+    suggestNote: { title: "Volume terbesar: Toko Grosir Sinar Niaga (usaha, peringkat 1)", tags: [pengecoh] }
+
+  # ───────────── 4 · LAG + PARTITION BY ─────────────
+  - id: keluar-dalam-menit
+    title: "Masuk, lalu pergi"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Untuk setiap transaksi, ambil jenis dan waktu transaksi SEBELUMNYA di rekening yang sama
+      dengan LAG() OVER (PARTITION BY nomor_rekening ORDER BY waktu). Tampilkan nomor_rekening
+      (tanpa duplikat) yang punya transaksi 'keluar' kurang dari 5 menit setelah transaksi 'masuk'.
+    concepts: [window, date-time, subquery, distinct]
+    relatedTables: [transaksi]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nomor_rekening
+          compare: set
+          solution: |
+            SELECT DISTINCT nomor_rekening
+            FROM (
+              SELECT nomor_rekening, jenis, waktu,
+                     LAG(jenis) OVER (PARTITION BY nomor_rekening ORDER BY waktu) AS jenis_sebelum,
+                     LAG(waktu) OVER (PARTITION BY nomor_rekening ORDER BY waktu) AS waktu_sebelum
+              FROM transaksi
+            )
+            WHERE jenis = 'keluar'
+              AND jenis_sebelum = 'masuk'
+              AND (julianday(waktu) - julianday(waktu_sebelum)) * 24 * 60 < 5;
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih `LAG()`. Bandingkan setiap baris dengan baris sebelumnya di rekening yang sama."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT DISTINCT nomor_rekening FROM (SELECT nomor_rekening, jenis, waktu, LAG(jenis) OVER (ORDER BY waktu) AS jenis_sebelum, LAG(waktu) OVER (ORDER BY waktu) AS waktu_sebelum FROM transaksi) WHERE jenis = 'keluar' AND jenis_sebelum = 'masuk' AND (julianday(waktu) - julianday(waktu_sebelum)) * 24 * 60 < 5"
+          message: "Tanpa PARTITION BY, 'transaksi sebelumnya' bisa milik rekening lain, jadi ribuan rekening ikut terjaring. Tambahkan `PARTITION BY nomor_rekening` di kedua LAG."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Rekening penadah punya kebiasaan khas: uang masuk, lalu dalam hitungan menit langsung dipindahkan. Bandingkan setiap transaksi dengan transaksi sebelumnya DI REKENING YANG SAMA."
+      - level: 2
+        kind: tables
+        body: "`LAG(kolom) OVER (PARTITION BY nomor_rekening ORDER BY waktu)` mengambil nilai kolom dari baris sebelumnya dalam rekening yang sama. Selisih menit: `(julianday(a) - julianday(b)) * 24 * 60`, seperti di Bab 6."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT DISTINCT nomor_rekening
+          FROM (
+            SELECT nomor_rekening, jenis, waktu,
+                   LAG(jenis) OVER (PARTITION BY ____ ORDER BY ____) AS jenis_sebelum,
+                   LAG(waktu) OVER (PARTITION BY ____ ORDER BY ____) AS waktu_sebelum
+            FROM transaksi
+          )
+          WHERE jenis = 'keluar'
+            AND jenis_sebelum = ____
+            AND (julianday(waktu) - julianday(waktu_sebelum)) * 24 * 60 < ____;
+      - level: 4
+        kind: solution
+        body: |
+          - Dua LAG mengambil jenis dan waktu transaksi sebelumnya di rekening yang sama.
+          - Query luar mencari pola 'masuk' lalu 'keluar' dalam < 5 menit.
+          - Alternatif yang sama benarnya: `LEAD()` dari baris 'masuk' ke baris 'keluar' berikutnya.
+        insertSql: |
+          SELECT DISTINCT nomor_rekening
+          FROM (
+            SELECT nomor_rekening, jenis, waktu,
+                   LAG(jenis) OVER (PARTITION BY nomor_rekening ORDER BY waktu) AS jenis_sebelum,
+                   LAG(waktu) OVER (PARTITION BY nomor_rekening ORDER BY waktu) AS waktu_sebelum
+            FROM transaksi
+          )
+          WHERE jenis = 'keluar'
+            AND jenis_sebelum = 'masuk'
+            AND (julianday(waktu) - julianday(waktu_sebelum)) * 24 * 60 < 5;
+    onComplete: "Empat puluh rekening, tidak lebih. Semuanya rekening pribadi yang dibuka 1-14 Juli, semuanya menerima pencairan PinjamSekejap, dan setiap rupiahnya keluar lagi dalam 1-4 menit. Toko Grosir Sinar Niaga tidak ada di daftar. Dan kolom rekening_lawan uang yang keluar itu selalu sama: 5257900515."
+    suggestNote: { title: "40 rekening bayangan: pencairan keluar < 5 menit ke rekening 5257900515", tags: [bukti] }
+
+  # ───────────── 5 · SUM() OVER ─────────────
+  - id: saldo-penampung
+    title: "Kolam penampung"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Hitung saldo berjalan rekening 5257900515: urutkan transaksinya menurut waktu, beri tanda
+      + untuk 'masuk' dan - untuk 'keluar', lalu jumlahkan dengan SUM(...) OVER (ORDER BY waktu).
+      Berapa saldo tertingginya? Jawab dengan satu angka.
+    concepts: [window, case, aggregate, subquery]
+    relatedTables: [transaksi, rekening]
+    validator:
+      type: all
+      of:
+        - type: singleValue
+          solution: |
+            SELECT MAX(saldo)
+            FROM (
+              SELECT SUM(CASE WHEN jenis = 'masuk' THEN nominal ELSE -nominal END)
+                       OVER (ORDER BY waktu) AS saldo
+              FROM transaksi
+              WHERE nomor_rekening = '5257900515'
+            );
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Angkanya sudah benar, tapi langkah ini melatih saldo berjalan dengan `SUM(...) OVER (ORDER BY waktu)`."
+    feedback:
+      rowCount: exact
+      columnCount: true
+      mistakes:
+        - sql: "SELECT SUM(CASE WHEN jenis = 'masuk' THEN nominal ELSE -nominal END) FROM transaksi WHERE nomor_rekening = '5257900515'"
+          message: "Nol: itu saldo AKHIR, sesudah rekening dikosongkan. Yang dicari saldo TERTINGGI sepanjang waktu, jadi hitung saldo di setiap baris dengan `SUM(...) OVER (ORDER BY waktu)`, lalu ambil MAX-nya."
+        - sql: "SELECT MAX(saldo) FROM (SELECT SUM(nominal) OVER (ORDER BY waktu) AS saldo FROM transaksi WHERE nomor_rekening = '5257900515')"
+          message: "Uang keluar ikut DITAMBAHKAN. Beri tanda minus untuk 'keluar' dengan CASE: `CASE WHEN jenis = 'masuk' THEN nominal ELSE -nominal END`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Saldo berjalan = jumlah semua mutasi dari awal sampai baris ini. Masuk menambah, keluar mengurangi. Hitung untuk setiap baris, lalu cari yang paling tinggi."
+      - level: 2
+        kind: tables
+        body: "`SUM(x) OVER (ORDER BY waktu)` menjumlahkan x dari baris pertama sampai baris saat ini. Tanda +/- dibuat dengan CASE. MAX dari window function harus di query luar."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT MAX(saldo)
+          FROM (
+            SELECT SUM(CASE WHEN jenis = 'masuk' THEN nominal ELSE ____ END)
+                     OVER (ORDER BY ____) AS saldo
+            FROM transaksi
+            WHERE nomor_rekening = '5257900515'
+          );
+      - level: 4
+        kind: solution
+        body: |
+          - CASE memberi tanda: masuk positif, keluar negatif.
+          - `SUM(...) OVER (ORDER BY waktu)` = saldo setelah setiap mutasi.
+          - Query luar mengambil saldo tertinggi.
+        insertSql: |
+          SELECT MAX(saldo)
+          FROM (
+            SELECT SUM(CASE WHEN jenis = 'masuk' THEN nominal ELSE -nominal END)
+                     OVER (ORDER BY waktu) AS saldo
+            FROM transaksi
+            WHERE nomor_rekening = '5257900515'
+          );
+    onComplete: "Rp 783.100.000 pada puncaknya. Rekening atas nama Hana Wijaya, penghuni Kos Mawar yang KTP-nya hilang di Bab 5, dikuras ke PT Sekejap Dana Niaga empat kali. Yang terakhir mengosongkannya sampai nol: Selasa 21 Juli pukul 23.52. Sejam setelah batas perkiraan kematian Fadli."
+    suggestNote: { title: "Penampung 5257900515 (KTP Hana Wijaya) puncak Rp 783,1 jt; dikosongkan 21/7 23.52 ke PT Sekejap Dana Niaga", tags: [bukti] }
+
+  # ───────────── 6 · LAG pada log ─────────────
+  - id: sesi-hantu
+    title: "Akun orang mati"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Ambil aktivitas akun 'fadli.ramelan' di log_login mulai pukul 18.00 tanggal 21 Juli 2026.
+      Hitung jeda (menit) setiap aktivitas dari aktivitas sebelumnya dengan LAG(waktu), lalu
+      tampilkan aktivitas yang jedanya lebih dari 60 menit, lengkap dengan kolom waktu dan device_id.
+    concepts: [window, date-time, subquery]
+    relatedTables: [log_login]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: waktu
+          compare: set
+          solution: |
+            SELECT waktu, device_id, aktivitas, jeda
+            FROM (
+              SELECT waktu, device_id, aktivitas,
+                     (julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY waktu))) * 24 * 60 AS jeda
+              FROM log_login
+              WHERE akun = 'fadli.ramelan' AND waktu >= '2026-07-21 18:00:00'
+            )
+            WHERE jeda > 60;
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih `LAG(waktu) OVER (ORDER BY waktu)` untuk mengukur jeda."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT waktu, device_id, aktivitas FROM log_login WHERE akun = 'fadli.ramelan' AND waktu >= '2026-07-21 18:00:00'"
+          message: "Itu semua aktivitas malam itu. Hitung jeda dari aktivitas sebelumnya dengan LAG, lalu ambil yang jedanya > 60 menit."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Fadli bekerja sampai malam, lalu berhenti. Kalau akunnya aktif lagi, akan ada satu jeda panjang di antara dua aktivitas. Ukur jeda setiap baris dari baris sebelumnya."
+      - level: 2
+        kind: tables
+        body: "`LAG(waktu) OVER (ORDER BY waktu)` = waktu aktivitas sebelumnya. Jeda menit: `(julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY waktu))) * 24 * 60`. Saring hasilnya di query luar."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT waktu, device_id, aktivitas, jeda
+          FROM (
+            SELECT waktu, device_id, aktivitas,
+                   (julianday(waktu) - julianday(____(waktu) OVER (ORDER BY waktu))) * 24 * 60 AS jeda
+            FROM log_login
+            WHERE akun = 'fadli.ramelan' AND waktu >= '2026-07-21 18:00:00'
+          )
+          WHERE jeda > ____;
+      - level: 4
+        kind: solution
+        body: |
+          - Subquery menghitung jeda setiap aktivitas dari aktivitas sebelumnya.
+          - Aktivitas pertama tidak punya pendahulu, jadi jedanya NULL dan tidak lolos `> 60`.
+        insertSql: |
+          SELECT waktu, device_id, aktivitas, jeda
+          FROM (
+            SELECT waktu, device_id, aktivitas,
+                   (julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY waktu))) * 24 * 60 AS jeda
+            FROM log_login
+            WHERE akun = 'fadli.ramelan' AND waktu >= '2026-07-21 18:00:00'
+          )
+          WHERE jeda > 60;
+    onComplete: "Pukul 20.52 Fadli logout dari laptopnya. 168 menit kemudian, pukul 23.40, akunnya login lagi, dari perangkat lain: DV-QQHN36. Sebelas menit berikutnya akun itu mengekspor 1.920 baris dan dua kali menjalankan 'hapus log', 4.812 dan 2.233 baris. Saat itu Fadli sudah meninggal."
+    suggestNote: { title: "Sesi hantu: akun Fadli login 21/7 23.40 dari DV-QQHN36, hapus log", tags: [bukti, tersangka] }
+
+  # ───────────── 7 · ROW_NUMBER per akun ─────────────
+  - id: jejak-perangkat
+    title: "Satu ponsel, empat puluh dua pintu"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Akun apa saja yang pernah login dari perangkat 'DV-QQHN36'? Untuk setiap akun, ambil hanya
+      catatan PERTAMA-nya dengan ROW_NUMBER() OVER (PARTITION BY akun ORDER BY waktu). Tampilkan
+      akun, jenis_akun, dan waktu.
+    concepts: [window, subquery]
+    relatedTables: [log_login, rekening]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: akun
+          compare: set
+          solution: |
+            SELECT akun, jenis_akun, waktu
+            FROM (
+              SELECT akun, jenis_akun, waktu,
+                     ROW_NUMBER() OVER (PARTITION BY akun ORDER BY waktu) AS urutan
+              FROM log_login
+              WHERE device_id = 'DV-QQHN36'
+            )
+            WHERE urutan = 1;
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Daftar akunnya sudah benar, tapi langkah ini melatih `ROW_NUMBER() OVER (PARTITION BY akun ...)` untuk mengambil catatan pertama tiap akun."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT akun, jenis_akun, waktu FROM (SELECT akun, jenis_akun, waktu, ROW_NUMBER() OVER (ORDER BY waktu) AS urutan FROM log_login WHERE device_id = 'DV-QQHN36') WHERE urutan = 1"
+          message: "Tanpa PARTITION BY, hanya ada satu baris bernomor 1 untuk seluruh perangkat. Tambahkan `PARTITION BY akun`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Perangkat ini login berkali-kali ke banyak akun. Cukup satu baris per akun: kapan pertama kali akun itu dibuka dari ponsel ini."
+      - level: 2
+        kind: tables
+        body: "Saring `log_login` dengan `device_id = 'DV-QQHN36'`. Nomori per akun dengan `ROW_NUMBER() OVER (PARTITION BY akun ORDER BY waktu)` di subquery, lalu ambil `urutan = 1`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT akun, jenis_akun, waktu
+          FROM (
+            SELECT akun, jenis_akun, waktu,
+                   ROW_NUMBER() OVER (PARTITION BY ____ ORDER BY ____) AS urutan
+            FROM log_login
+            WHERE device_id = 'DV-QQHN36'
+          )
+          WHERE urutan = 1;
+      - level: 4
+        kind: solution
+        body: |
+          - Subquery menomori catatan per akun dari yang paling awal.
+          - Query luar menyisakan satu baris per akun.
+        insertSql: |
+          SELECT akun, jenis_akun, waktu
+          FROM (
+            SELECT akun, jenis_akun, waktu,
+                   ROW_NUMBER() OVER (PARTITION BY akun ORDER BY waktu) AS urutan
+            FROM log_login
+            WHERE device_id = 'DV-QQHN36'
+          )
+          WHERE urutan = 1
+          ORDER BY waktu;
+    onComplete: "Empat puluh dua akun. Satu akun staf: fadli.ramelan, hanya malam itu. Empat puluh satu sisanya rekening: keempat puluh rekening bayangan dan penampung 5257900515. Ponsel yang membajak akun Fadli adalah ponsel yang selama tiga minggu memindahkan uang pinjaman fiktif. Pemiliknya operator jaringan ini."
+    suggestNote: { title: "DV-QQHN36 = ponsel operator: login ke 40 rekening bayangan + penampung + akun Fadli", tags: [bukti, tersangka] }
+
+  # ───────────── 8 · LAG untuk alibi ─────────────
+  - id: alibi-atasan
+    title: "Pertengkaran pukul 15.40"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Dodi Kusnandar, atasan Fadli, mengaku memandu demo di acara kantor sepanjang malam. Ambil
+      aktivitas akun 'dodi.kusnandar' antara '2026-07-21 19:00:00' dan '2026-07-21 23:59:59',
+      hitung jeda (menit) setiap aktivitas dari aktivitas sebelumnya dengan LAG, lalu tampilkan
+      jeda TERPANJANG sebagai satu angka (boleh dibulatkan).
+    concepts: [window, date-time, aggregate, subquery]
+    relatedTables: [log_login, keterangan_saksi]
+    validator:
+      type: all
+      of:
+        - type: singleValue
+          decimals: 0
+          solution: |
+            SELECT ROUND(MAX(jeda))
+            FROM (
+              SELECT (julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY waktu))) * 24 * 60 AS jeda
+              FROM log_login
+              WHERE akun = 'dodi.kusnandar'
+                AND waktu BETWEEN '2026-07-21 19:00:00' AND '2026-07-21 23:59:59'
+            );
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Angkanya sudah benar, tapi langkah ini melatih LAG untuk mengukur jeda."
+    feedback:
+      rowCount: exact
+      columnCount: true
+      mistakes:
+        - sql: "SELECT ROUND((julianday(MAX(waktu)) - julianday(MIN(waktu))) * 24 * 60) FROM log_login WHERE akun = 'dodi.kusnandar' AND waktu BETWEEN '2026-07-21 19:00:00' AND '2026-07-21 23:59:59'"
+          message: "Itu rentang dari aktivitas pertama sampai terakhir. Yang dicari jeda TERPANJANG di antara dua aktivitas yang berurutan: pakai LAG, lalu MAX."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Alibi yang kuat berarti tidak ada lubang. Ukur jeda di antara aktivitas Dodi yang berurutan dan cari lubang terbesarnya. Cukupkah untuk pergi ke Niagaraya dan kembali?"
+      - level: 2
+        kind: tables
+        body: "Sama seperti langkah 6: jeda = `(julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY waktu))) * 24 * 60`. Ambil `MAX` di query luar. Lihat juga kolom `lokasi_ip`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT ROUND(MAX(jeda))
+          FROM (
+            SELECT (julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY ____))) * 24 * 60 AS jeda
+            FROM log_login
+            WHERE akun = 'dodi.kusnandar'
+              AND waktu BETWEEN '2026-07-21 19:00:00' AND '2026-07-21 23:59:59'
+          );
+      - level: 4
+        kind: solution
+        body: |
+          - Subquery menghitung jeda tiap aktivitas Dodi malam itu.
+          - `MAX` di luar mengambil jeda terpanjang; ROUND membulatkannya.
+        insertSql: |
+          SELECT ROUND(MAX(jeda))
+          FROM (
+            SELECT (julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY waktu))) * 24 * 60 AS jeda
+            FROM log_login
+            WHERE akun = 'dodi.kusnandar'
+              AND waktu BETWEEN '2026-07-21 19:00:00' AND '2026-07-21 23:59:59'
+          );
+    onComplete: "Empat belas menit. Sepanjang malam tablet Dodi aktif dari Wiralaga Tengah, dan lubang terbesarnya tidak cukup bahkan untuk keluar dari parkiran hotel. Pertengkaran sore itu nyata, tapi Dodi tidak berada di Niagaraya malam itu."
+    suggestNote: { title: "Dodi Kusnandar: aktif di Wiralaga Tengah, jeda maks 14 menit (bukan pelaku)", tags: [pengecoh] }
+
+  # ───────────── 9 · ROW_NUMBER pada riwayat SIM ─────────────
+  - id: sim-pertama
+    title: "Kartu yang pertama"
+    story: { file: story/langkah-9.md }
+    objective: >
+      Kartu SIM apa saja yang pernah terpasang di perangkat 'DV-QQHN36'? Nomori menurut
+      waktu_pasang dengan ROW_NUMBER(), ambil SIM yang PERTAMA kali terpasang, lalu tampilkan nama
+      pemilik NIK terdaftarnya (kolom nama dari penduduk).
+    concepts: [window, join, subquery]
+    relatedTables: [kartu_sim, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT p.nama, k.nomor, k.waktu_pasang
+            FROM (
+              SELECT nomor, nik_terdaftar, waktu_pasang,
+                     ROW_NUMBER() OVER (ORDER BY waktu_pasang) AS urutan
+              FROM kartu_sim
+              WHERE device_id = 'DV-QQHN36'
+            ) AS k
+            JOIN penduduk AS p ON p.nik = k.nik_terdaftar
+            WHERE k.urutan = 1;
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Namanya sudah benar, tapi langkah ini melatih ROW_NUMBER untuk mengambil SIM pertama."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT p.nama, k.nomor, k.waktu_pasang FROM (SELECT nomor, nik_terdaftar, waktu_pasang, ROW_NUMBER() OVER (ORDER BY waktu_pasang DESC) AS urutan FROM kartu_sim WHERE device_id = 'DV-QQHN36') AS k JOIN penduduk AS p ON p.nik = k.nik_terdaftar WHERE k.urutan = 1"
+          message: "Itu SIM TERAKHIR, yang dipasang 10 Juli dengan KTP Rosalina Manopo. KTP-nya hilang bersama ponselnya hari itu. Orang yang memakai ponsel ini sejak awal ada di SIM yang PERTAMA: urutkan tanpa DESC."
+        - sql: "SELECT p.nama, k.nomor, k.waktu_pasang FROM kartu_sim AS k JOIN penduduk AS p ON p.nik = k.nik_terdaftar WHERE k.device_id = 'DV-QQHN36'"
+          message: "Tiga SIM, tiga nama. Dua di antaranya didaftarkan dengan KTP curian. Ambil hanya SIM yang pertama kali terpasang, ketika ponsel itu masih baru."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Operator jaringan ini rajin mengganti kartu SIM, dan kartu-kartu itu didaftarkan dengan KTP curian. Tapi ponselnya pernah baru. SIM apa yang pertama kali dipasang di ponsel itu?"
+      - level: 2
+        kind: tables
+        body: "`kartu_sim` dengan `device_id = 'DV-QQHN36'`, nomori `ROW_NUMBER() OVER (ORDER BY waktu_pasang)`, ambil nomor 1, lalu JOIN `penduduk` lewat `nik_terdaftar`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama, k.nomor, k.waktu_pasang
+          FROM (
+            SELECT nomor, nik_terdaftar, waktu_pasang,
+                   ROW_NUMBER() OVER (ORDER BY ____) AS urutan
+            FROM kartu_sim
+            WHERE device_id = 'DV-QQHN36'
+          ) AS k
+          JOIN penduduk AS p ON p.nik = k.____
+          WHERE k.urutan = 1;
+      - level: 4
+        kind: solution
+        body: |
+          - Subquery menomori SIM di ponsel itu dari yang paling awal.
+          - JOIN ke `penduduk` mengubah NIK terdaftar menjadi nama.
+        insertSql: |
+          SELECT p.nama, k.nomor, k.waktu_pasang
+          FROM (
+            SELECT nomor, nik_terdaftar, waktu_pasang,
+                   ROW_NUMBER() OVER (ORDER BY waktu_pasang) AS urutan
+            FROM kartu_sim
+            WHERE device_id = 'DV-QQHN36'
+          ) AS k
+          JOIN penduduk AS p ON p.nik = k.nik_terdaftar
+          WHERE k.urutan = 1;
+    onComplete: "3 Februari 2026: SIM pertama di DV-QQHN36 adalah nomor pribadi Reza Adiwangsa, admin sistem PinjamSekejap. Akhir Mei nomor itu ia pindahkan ke ponsel baru. Sejak itu DV-QQHN36 hanya memakai SIM atas KTP orang lain: Yoga Pattiasina, penghuni Kos Mawar, lalu Rosalina Manopo, salah satu pelapor tagihan fiktif."
+    suggestNote: { title: "SIM pertama DV-QQHN36 (3/2/2026) = nomor Reza Adiwangsa (admin sistem)", tags: [tersangka, bukti] }
+
+  # ───────────── 10 · LAG per akun + RANK ─────────────
+  - id: jeda-lembur
+    title: "Lembur yang berlubang"
+    story: { file: story/langkah-10.md }
+    objective: >
+      Uji semua staf PinjamSekejap yang memberi keterangan. Untuk aktivitas akun kerja mereka
+      antara '2026-07-21 19:00:00' dan sebelum '2026-07-22 00:00:00', hitung jeda menit dengan
+      LAG(waktu) OVER (PARTITION BY akun ORDER BY waktu). Tampilkan tiga kolom: akun_kerja,
+      jeda_menit (jeda terpanjang, dibulatkan), dan peringkat (RANK, jeda terpanjang = 1).
+    concepts: [window, cte, join, aggregate]
+    relatedTables: [log_login, pegawai, keterangan_saksi]
+    validator:
+      type: all
+      of:
+        - type: resultEquals
+          solution: |
+            WITH jeda AS (
+              SELECT l.akun,
+                     (julianday(l.waktu)
+                      - julianday(LAG(l.waktu) OVER (PARTITION BY l.akun ORDER BY l.waktu))) * 24 * 60 AS menit
+              FROM log_login AS l
+              JOIN pegawai AS p ON p.akun_kerja = l.akun
+              JOIN keterangan_saksi AS k ON k.nik = p.nik
+              WHERE l.waktu >= '2026-07-21 19:00:00' AND l.waktu < '2026-07-22 00:00:00'
+            )
+            SELECT akun AS akun_kerja, ROUND(MAX(menit)) AS jeda_menit,
+                   RANK() OVER (ORDER BY MAX(menit) DESC) AS peringkat
+            FROM jeda
+            GROUP BY akun;
+          options: { rowOrder: any, columnOrder: any, columnNames: ignore, decimals: 0 }
+        - type: queryUses
+          require: [window]
+          severity: block
+          message: "Hasilnya sudah benar, tapi langkah ini melatih LAG dengan PARTITION BY dan RANK."
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: "WITH jeda AS (SELECT l.akun, (julianday(l.waktu) - julianday(LAG(l.waktu) OVER (ORDER BY l.waktu))) * 24 * 60 AS menit FROM log_login AS l JOIN pegawai AS p ON p.akun_kerja = l.akun JOIN keterangan_saksi AS k ON k.nik = p.nik WHERE l.waktu >= '2026-07-21 19:00:00' AND l.waktu < '2026-07-22 00:00:00') SELECT akun AS akun_kerja, ROUND(MAX(menit)) AS jeda_menit, RANK() OVER (ORDER BY MAX(menit) DESC) AS peringkat FROM jeda GROUP BY akun"
+          message: "Tanpa PARTITION BY, 'aktivitas sebelumnya' bisa milik staf lain, jadi jedanya mengecil. Tambahkan `PARTITION BY l.akun` di LAG."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Setiap staf mengaku sibuk sepanjang malam. Untuk masing-masing, cari lubang terlama di antara dua aktivitas berurutan di akun kerjanya, lalu urutkan siapa yang paling lama 'menghilang'."
+      - level: 2
+        kind: tables
+        body: "`keterangan_saksi.nik` → `pegawai.nik` → `pegawai.akun_kerja` = `log_login.akun`. Hitung jeda di CTE dengan `LAG(...) OVER (PARTITION BY l.akun ORDER BY l.waktu)`, lalu `GROUP BY akun` dengan `MAX` dan `RANK() OVER (ORDER BY MAX(menit) DESC)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH jeda AS (
+            SELECT l.akun,
+                   (julianday(l.waktu)
+                    - julianday(LAG(l.waktu) OVER (PARTITION BY ____ ORDER BY l.waktu))) * 24 * 60 AS menit
+            FROM log_login AS l
+            JOIN pegawai AS p ON p.akun_kerja = l.akun
+            JOIN keterangan_saksi AS k ON k.nik = p.nik
+            WHERE l.waktu >= '2026-07-21 19:00:00' AND l.waktu < '2026-07-22 00:00:00'
+          )
+          SELECT akun AS akun_kerja, ROUND(MAX(menit)) AS jeda_menit,
+                 ____() OVER (ORDER BY MAX(menit) DESC) AS peringkat
+          FROM jeda
+          GROUP BY akun;
+      - level: 4
+        kind: solution
+        body: |
+          - CTE `jeda` menghitung jeda tiap aktivitas, per akun.
+          - Query utama mengambil jeda terpanjang per akun dan memberi peringkat.
+        insertSql: |
+          WITH jeda AS (
+            SELECT l.akun,
+                   (julianday(l.waktu)
+                    - julianday(LAG(l.waktu) OVER (PARTITION BY l.akun ORDER BY l.waktu))) * 24 * 60 AS menit
+            FROM log_login AS l
+            JOIN pegawai AS p ON p.akun_kerja = l.akun
+            JOIN keterangan_saksi AS k ON k.nik = p.nik
+            WHERE l.waktu >= '2026-07-21 19:00:00' AND l.waktu < '2026-07-22 00:00:00'
+          )
+          SELECT akun AS akun_kerja, ROUND(MAX(menit)) AS jeda_menit,
+                 RANK() OVER (ORDER BY MAX(menit) DESC) AS peringkat
+          FROM jeda
+          GROUP BY akun
+          ORDER BY peringkat;
+    onComplete: "Peringkat 1, jauh di atas yang lain: reza.adiwangsa, 200 menit. Akun kerjanya diam dari 20.38 sampai 23.58, persis melingkupi waktu kematian Fadli dan sesi hantu di akunnya. Staf lain paling lama menghilang 44 menit. Reza bilang ia lembur tanpa henti. Log server audit bilang lain."
+    suggestNote: { title: "Reza Adiwangsa: akun kerja diam 20.38-23.58 (200 menit) saat 'lembur'", tags: [tersangka, bukti] }
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Reza Adiwangsa"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Dodi Kusnandar", note: "Dodi memang bertengkar dengan Fadli sore itu, tapi sepanjang 19.00-23.30 tabletnya aktif dari Wiralaga Tengah dengan jeda paling lama 14 menit." }
+    - { name: "Margaretha Sihombing", note: "Rekening Toko Grosir Sinar Niaga memang terbesar, tapi tidak pernah ada uang yang keluar dalam hitungan menit setelah masuk. Itu rekening toko yang ramai, bukan rekening bayangan." }
+    - { name: "Rosalina Manopo", note: "SIM atas nama Rosalina baru dipasang 10 Juli, hari ponsel dan KTP-nya hilang. Ia korban pencurian identitas, bukan pemilik perangkat itu." }
+    - { name: "Yoga Pattiasina", note: "KTP Yoga ada di arsip Kos Mawar yang dicuri. SIM dan rekening atas namanya dibuat orang lain." }
+    - { name: "Hana Wijaya", note: "Hana tidak pernah membuka rekening penampung itu. Salinan KTP-nya hilang dari lemari arsip Kos Mawar." }
+    - { name: "Nuraini Batubara", note: "Nuraini adik Fadli. Ia yang terakhir menerima telepon kakaknya pukul 20.55." }
+    - { name: "Fadli Ramelan", note: "Fadli adalah korban." }
+  defaultWrongNote: "Orang ini tidak terhubung dengan perangkat DV-QQHN36, yang membajak akun Fadli setelah ia meninggal dan memindahkan uang dari keempat puluh rekening bayangan."
+  arrest:
+    scene: penangkapan-kantor-malam
+    subtitle: "Data tidak bisa dihapus dari semua tempat sekaligus. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

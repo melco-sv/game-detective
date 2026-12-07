@@ -1,0 +1,6 @@
+-- Dihasilkan oleh scripts/seed/ch07.ts (npm run content:seed:ch07). Jangan diedit manual.
+INSERT INTO laporan_kejadian (id, tanggal, distrik, lokasi, jenis, keterangan) VALUES
+  (1, '2026-07-20', 'Niagaraya', 'Kantor Kelurahan Niagaraya', 'Aduan Massal', 'Ratusan warga melapor ditagih aplikasi pinjaman PinjamSekejap untuk pinjaman yang tidak pernah mereka ajukan. Penagih menghubungi keluarga, atasan, dan seluruh kontak ponsel pelapor.'),
+  (2, '2026-07-22', 'Niagaraya', 'Lahan parkir gudang eks-Pabrik Sutera Niaga, Jl. Niaga Barat', 'Kematian Tidak Wajar', 'Fadli Ramelan, analis data PinjamSekejap, ditemukan tewas di dalam mobilnya pukul 07.20. Perkiraan forensik: meninggal antara pukul 21.00 dan 22.30 WIB, Selasa 21 Juli. Laptop kerja dan ponselnya tidak ditemukan. Polisi menetapkan kasus ini sebagai pembunuhan.'),
+  (3, '2026-07-22', 'Niagaraya', 'Divisi Investigasi Data', 'Catatan Penyidik', 'Korban dijadwalkan menyerahkan data internal PinjamSekejap kepada DID pada Senin 27 Juli. Ia mantan penagih yang pindah ke tim analitik tahun ini.'),
+  (4, '2026-07-23', 'Niagaraya', 'Divisi Investigasi Data', 'Catatan Penyidik', 'Data sitaan: log_login berasal dari server audit terpisah yang tidak bisa dihapus pengguna; aktivitas ''hapus log'' hanya menghapus log aplikasi. Rekening dan transaksi dari bank, kartu SIM dari operator seluler. Semua waktu WIB.');

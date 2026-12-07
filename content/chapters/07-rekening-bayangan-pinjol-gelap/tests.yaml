@@ -1,0 +1,100 @@
+# Uji konten Bab 7 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Nilai di bawah berasal dari scripts/seed/ch07.ts (deterministik):
+#   DV-QQHN36 = ponsel operator, 5257900515 = rekening penampung, 5231894616 = Toko Grosir Sinar Niaga.
+steps:
+  peringkat-kelurahan:
+    pass:
+      - "SELECT p.kelurahan, COUNT(*) AS jumlah, RANK() OVER (ORDER BY COUNT(*) DESC) AS peringkat FROM aduan_warga AS a JOIN penduduk AS p ON p.nik = a.nik_pelapor WHERE a.kategori = 'tagihan fiktif' GROUP BY p.kelurahan"
+      - "WITH h AS (SELECT p.kelurahan, COUNT(*) AS n FROM aduan_warga a JOIN penduduk p ON p.nik = a.nik_pelapor WHERE a.kategori = 'tagihan fiktif' GROUP BY 1) SELECT RANK() OVER (ORDER BY n DESC) AS pk, n, kelurahan FROM h ORDER BY pk"
+    fail:
+      - "SELECT p.kelurahan, COUNT(*) AS jumlah FROM aduan_warga AS a JOIN penduduk AS p ON p.nik = a.nik_pelapor WHERE a.kategori = 'tagihan fiktif' GROUP BY p.kelurahan"
+      - "SELECT p.kelurahan, COUNT(*) AS jumlah, RANK() OVER (ORDER BY COUNT(*)) AS peringkat FROM aduan_warga AS a JOIN penduduk AS p ON p.nik = a.nik_pelapor WHERE a.kategori = 'tagihan fiktif' GROUP BY p.kelurahan"
+    expectMistake:
+      - { sql: "SELECT p.kelurahan, COUNT(*) AS jumlah, ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC) AS peringkat FROM aduan_warga AS a JOIN penduduk AS p ON p.nik = a.nik_pelapor WHERE a.kategori = 'tagihan fiktif' GROUP BY p.kelurahan", mistake: 0 }
+      - { sql: "SELECT p.kelurahan, COUNT(*) AS jumlah, DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) AS peringkat FROM aduan_warga AS a JOIN penduduk AS p ON p.nik = a.nik_pelapor WHERE a.kategori = 'tagihan fiktif' GROUP BY p.kelurahan", mistake: 1 }
+      - { sql: "SELECT p.kelurahan, COUNT(*) AS jumlah, RANK() OVER (ORDER BY COUNT(*) DESC) AS peringkat FROM aduan_warga AS a JOIN penduduk AS p ON p.nik = a.nik_pelapor GROUP BY p.kelurahan", mistake: 2 }
+
+  pinjaman-terakhir:
+    pass:
+      - "SELECT id, nik_pemohon, waktu_pengajuan, rekening_tujuan FROM (SELECT ap.*, ROW_NUMBER() OVER (PARTITION BY ap.nik_pemohon ORDER BY ap.waktu_pengajuan DESC) AS urutan FROM aplikasi_pinjaman AS ap WHERE ap.nik_pemohon IN (SELECT nik_pelapor FROM aduan_warga WHERE kategori = 'tagihan fiktif')) WHERE urutan = 1"
+      - "WITH x AS (SELECT ap.id, ap.rekening_tujuan, r.nama_pemilik, ROW_NUMBER() OVER (PARTITION BY ap.nik_pemohon ORDER BY ap.waktu_pengajuan DESC) rn FROM aplikasi_pinjaman ap JOIN aduan_warga a ON a.nik_pelapor = ap.nik_pemohon AND a.kategori = 'tagihan fiktif' LEFT JOIN rekening r ON r.nomor_rekening = ap.rekening_tujuan) SELECT id, rekening_tujuan, nama_pemilik FROM x WHERE rn = 1"
+    fail:
+      - "SELECT ap.id FROM aplikasi_pinjaman ap WHERE ap.nik_pemohon IN (SELECT nik_pelapor FROM aduan_warga WHERE kategori = 'tagihan fiktif')"
+    expectMistake:
+      - { sql: "SELECT id, nik_pemohon, waktu_pengajuan, rekening_tujuan FROM (SELECT ap.*, ROW_NUMBER() OVER (PARTITION BY ap.nik_pemohon ORDER BY ap.waktu_pengajuan) AS urutan FROM aplikasi_pinjaman AS ap WHERE ap.nik_pemohon IN (SELECT nik_pelapor FROM aduan_warga WHERE kategori = 'tagihan fiktif')) WHERE urutan = 1", mistake: 0 }
+      - { sql: "SELECT id, nik_pemohon, waktu_pengajuan, rekening_tujuan FROM (SELECT ap.*, ROW_NUMBER() OVER (ORDER BY ap.waktu_pengajuan DESC) AS urutan FROM aplikasi_pinjaman AS ap WHERE ap.nik_pemohon IN (SELECT nik_pelapor FROM aduan_warga WHERE kategori = 'tagihan fiktif')) WHERE urutan = 1", mistake: 1 }
+
+  rekening-terbesar:
+    pass:
+      - "SELECT nomor_rekening, nama_pemilik, total_masuk, peringkat FROM (SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total_masuk, RANK() OVER (ORDER BY SUM(t.nominal) DESC) AS peringkat FROM transaksi AS t JOIN rekening AS r ON r.nomor_rekening = t.nomor_rekening WHERE t.jenis = 'masuk' GROUP BY r.nomor_rekening, r.nama_pemilik) WHERE peringkat <= 10"
+      - "SELECT r.nama_pemilik, t.nomor_rekening, SUM(t.nominal) AS total, RANK() OVER (ORDER BY SUM(t.nominal) DESC) AS pk FROM transaksi t JOIN rekening r USING (nomor_rekening) WHERE t.jenis = 'masuk' GROUP BY t.nomor_rekening ORDER BY total DESC LIMIT 10"
+    fail:
+      - "SELECT nomor_rekening, nama_pemilik, total_masuk, peringkat FROM (SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total_masuk, RANK() OVER (ORDER BY SUM(t.nominal) DESC) AS peringkat FROM transaksi AS t JOIN rekening AS r ON r.nomor_rekening = t.nomor_rekening WHERE t.jenis = 'masuk' GROUP BY r.nomor_rekening, r.nama_pemilik) WHERE peringkat <= 5"
+    expectMistake:
+      - { sql: "SELECT nomor_rekening, nama_pemilik, total_masuk, peringkat FROM (SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total_masuk, RANK() OVER (ORDER BY SUM(t.nominal) DESC) AS peringkat FROM transaksi AS t JOIN rekening AS r ON r.nomor_rekening = t.nomor_rekening GROUP BY r.nomor_rekening, r.nama_pemilik) WHERE peringkat <= 10", mistake: 0 }
+      - { sql: "SELECT nomor_rekening, nama_pemilik, total_masuk, peringkat FROM (SELECT r.nomor_rekening, r.nama_pemilik, COUNT(*) AS total_masuk, RANK() OVER (ORDER BY COUNT(*) DESC) AS peringkat FROM transaksi AS t JOIN rekening AS r ON r.nomor_rekening = t.nomor_rekening WHERE t.jenis = 'masuk' GROUP BY r.nomor_rekening, r.nama_pemilik) WHERE peringkat <= 10", mistake: 1 }
+
+  keluar-dalam-menit:
+    pass:
+      - "SELECT DISTINCT nomor_rekening FROM (SELECT nomor_rekening, jenis, waktu, LAG(jenis) OVER (PARTITION BY nomor_rekening ORDER BY waktu) AS jenis_sebelum, LAG(waktu) OVER (PARTITION BY nomor_rekening ORDER BY waktu) AS waktu_sebelum FROM transaksi) WHERE jenis = 'keluar' AND jenis_sebelum = 'masuk' AND (julianday(waktu) - julianday(waktu_sebelum)) * 24 * 60 < 5"
+      - "WITH t AS (SELECT nomor_rekening, jenis, waktu, rekening_lawan, LEAD(jenis) OVER w AS jenis_berikut, LEAD(waktu) OVER w AS waktu_berikut FROM transaksi WINDOW w AS (PARTITION BY nomor_rekening ORDER BY waktu)) SELECT nomor_rekening, COUNT(*) AS kali FROM t WHERE jenis = 'masuk' AND jenis_berikut = 'keluar' AND (julianday(waktu_berikut) - julianday(waktu)) * 1440 < 5 GROUP BY nomor_rekening"
+    fail:
+      - "SELECT DISTINCT nomor_rekening FROM transaksi WHERE jenis = 'keluar' AND rekening_lawan = '5257900515'"
+    expectMistake:
+      - { sql: "SELECT DISTINCT nomor_rekening FROM (SELECT nomor_rekening, jenis, waktu, LAG(jenis) OVER (ORDER BY waktu) AS jenis_sebelum, LAG(waktu) OVER (ORDER BY waktu) AS waktu_sebelum FROM transaksi) WHERE jenis = 'keluar' AND jenis_sebelum = 'masuk' AND (julianday(waktu) - julianday(waktu_sebelum)) * 24 * 60 < 5", mistake: 0 }
+
+  saldo-penampung:
+    pass:
+      - "SELECT MAX(saldo) FROM (SELECT SUM(CASE WHEN jenis = 'masuk' THEN nominal ELSE -nominal END) OVER (ORDER BY waktu) AS saldo FROM transaksi WHERE nomor_rekening = '5257900515')"
+      - "WITH s AS (SELECT waktu, SUM(CASE jenis WHEN 'masuk' THEN nominal ELSE -nominal END) OVER (ORDER BY waktu ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS saldo FROM transaksi WHERE nomor_rekening = '5257900515') SELECT saldo FROM s ORDER BY saldo DESC LIMIT 1"
+    fail:
+      - "SELECT MAX(nominal) FROM transaksi WHERE nomor_rekening = '5257900515'"
+    expectMistake:
+      - { sql: "SELECT SUM(CASE WHEN jenis = 'masuk' THEN nominal ELSE -nominal END) FROM transaksi WHERE nomor_rekening = '5257900515'", mistake: 0 }
+      - { sql: "SELECT MAX(saldo) FROM (SELECT SUM(nominal) OVER (ORDER BY waktu) AS saldo FROM transaksi WHERE nomor_rekening = '5257900515')", mistake: 1 }
+
+  sesi-hantu:
+    pass:
+      - "SELECT waktu, device_id, aktivitas, jeda FROM (SELECT waktu, device_id, aktivitas, (julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY waktu))) * 24 * 60 AS jeda FROM log_login WHERE akun = 'fadli.ramelan' AND waktu >= '2026-07-21 18:00:00') WHERE jeda > 60"
+      - "WITH x AS (SELECT waktu, device_id, LAG(waktu) OVER (ORDER BY waktu) AS sebelum FROM log_login WHERE akun = 'fadli.ramelan') SELECT waktu, device_id FROM x WHERE waktu >= '2026-07-21 18:00:00' AND (julianday(waktu) - julianday(sebelum)) * 1440 > 60"
+    fail:
+      - "SELECT waktu, device_id FROM log_login WHERE akun = 'fadli.ramelan' AND waktu >= '2026-07-21 23:00:00'"
+    expectMistake:
+      - { sql: "SELECT waktu, device_id, aktivitas FROM log_login WHERE akun = 'fadli.ramelan' AND waktu >= '2026-07-21 18:00:00'", mistake: 0 }
+
+  jejak-perangkat:
+    pass:
+      - "SELECT akun, jenis_akun, waktu FROM (SELECT akun, jenis_akun, waktu, ROW_NUMBER() OVER (PARTITION BY akun ORDER BY waktu) AS urutan FROM log_login WHERE device_id = 'DV-QQHN36') WHERE urutan = 1"
+      - "WITH x AS (SELECT l.akun, r.nama_pemilik, l.waktu, ROW_NUMBER() OVER (PARTITION BY l.akun ORDER BY l.waktu) rn FROM log_login l LEFT JOIN rekening r ON r.nomor_rekening = l.akun WHERE l.device_id = 'DV-QQHN36') SELECT akun, nama_pemilik, waktu FROM x WHERE rn = 1 ORDER BY waktu"
+    fail:
+      - "SELECT akun FROM (SELECT akun, ROW_NUMBER() OVER (PARTITION BY akun ORDER BY waktu) AS urutan FROM log_login WHERE device_id = 'DV-QQHN36' AND jenis_akun = 'rekening') WHERE urutan = 1"
+    expectMistake:
+      - { sql: "SELECT akun, jenis_akun, waktu FROM (SELECT akun, jenis_akun, waktu, ROW_NUMBER() OVER (ORDER BY waktu) AS urutan FROM log_login WHERE device_id = 'DV-QQHN36') WHERE urutan = 1", mistake: 0 }
+
+  alibi-atasan:
+    pass:
+      - "SELECT ROUND(MAX(jeda)) FROM (SELECT (julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY waktu))) * 24 * 60 AS jeda FROM log_login WHERE akun = 'dodi.kusnandar' AND waktu BETWEEN '2026-07-21 19:00:00' AND '2026-07-21 23:59:59')"
+      - "SELECT MAX(jeda) FROM (SELECT (julianday(waktu) - julianday(LAG(waktu) OVER (ORDER BY waktu))) * 1440 AS jeda FROM log_login WHERE akun = 'dodi.kusnandar' AND waktu >= '2026-07-21 19:00:00' AND waktu < '2026-07-22')"
+    fail:
+      - "SELECT COUNT(*) FROM log_login WHERE akun = 'dodi.kusnandar' AND waktu BETWEEN '2026-07-21 19:00:00' AND '2026-07-21 23:59:59'"
+    expectMistake:
+      - { sql: "SELECT ROUND((julianday(MAX(waktu)) - julianday(MIN(waktu))) * 24 * 60) FROM log_login WHERE akun = 'dodi.kusnandar' AND waktu BETWEEN '2026-07-21 19:00:00' AND '2026-07-21 23:59:59'", mistake: 0 }
+
+  sim-pertama:
+    pass:
+      - "SELECT p.nama, k.nomor, k.waktu_pasang FROM (SELECT nomor, nik_terdaftar, waktu_pasang, ROW_NUMBER() OVER (ORDER BY waktu_pasang) AS urutan FROM kartu_sim WHERE device_id = 'DV-QQHN36') AS k JOIN penduduk AS p ON p.nik = k.nik_terdaftar WHERE k.urutan = 1"
+      - "WITH s AS (SELECT k.*, p.nama, ROW_NUMBER() OVER (PARTITION BY k.device_id ORDER BY k.waktu_pasang) rn FROM kartu_sim k JOIN penduduk p ON p.nik = k.nik_terdaftar WHERE k.device_id = 'DV-QQHN36') SELECT nama FROM s WHERE rn = 1"
+    fail:
+      - "SELECT p.nama FROM kartu_sim k JOIN penduduk p ON p.nik = k.nik_terdaftar WHERE k.device_id = 'DV-QQHN36' AND k.waktu_pasang > '2026-06-01'"
+    expectMistake:
+      - { sql: "SELECT p.nama, k.nomor, k.waktu_pasang FROM (SELECT nomor, nik_terdaftar, waktu_pasang, ROW_NUMBER() OVER (ORDER BY waktu_pasang DESC) AS urutan FROM kartu_sim WHERE device_id = 'DV-QQHN36') AS k JOIN penduduk AS p ON p.nik = k.nik_terdaftar WHERE k.urutan = 1", mistake: 0 }
+      - { sql: "SELECT p.nama, k.nomor, k.waktu_pasang FROM kartu_sim AS k JOIN penduduk AS p ON p.nik = k.nik_terdaftar WHERE k.device_id = 'DV-QQHN36'", mistake: 1 }
+
+  jeda-lembur:
+    pass:
+      - "WITH jeda AS (SELECT l.akun, (julianday(l.waktu) - julianday(LAG(l.waktu) OVER (PARTITION BY l.akun ORDER BY l.waktu))) * 24 * 60 AS menit FROM log_login AS l JOIN pegawai AS p ON p.akun_kerja = l.akun JOIN keterangan_saksi AS k ON k.nik = p.nik WHERE l.waktu >= '2026-07-21 19:00:00' AND l.waktu < '2026-07-22 00:00:00') SELECT akun AS akun_kerja, ROUND(MAX(menit)) AS jeda_menit, RANK() OVER (ORDER BY MAX(menit) DESC) AS peringkat FROM jeda GROUP BY akun"
+      - "WITH j AS (SELECT l.akun, l.waktu, (julianday(l.waktu) - julianday(LAG(l.waktu) OVER (PARTITION BY l.akun ORDER BY l.waktu))) * 1440 AS m FROM log_login l WHERE l.akun IN (SELECT p.akun_kerja FROM pegawai p JOIN keterangan_saksi k ON k.nik = p.nik)), mx AS (SELECT akun, MAX(m) AS m FROM j WHERE waktu >= '2026-07-21 19:00:00' AND waktu < '2026-07-22' GROUP BY akun) SELECT RANK() OVER (ORDER BY m DESC), akun, m FROM mx"
+    fail:
+      - "WITH jeda AS (SELECT l.akun, (julianday(l.waktu) - julianday(LAG(l.waktu) OVER (PARTITION BY l.akun ORDER BY l.waktu))) * 24 * 60 AS menit FROM log_login AS l JOIN pegawai AS p ON p.akun_kerja = l.akun WHERE l.waktu >= '2026-07-21 19:00:00' AND l.waktu < '2026-07-22 00:00:00') SELECT akun, ROUND(MAX(menit)), RANK() OVER (ORDER BY MAX(menit) DESC) FROM jeda GROUP BY akun"
+    expectMistake:
+      - { sql: "WITH jeda AS (SELECT l.akun, (julianday(l.waktu) - julianday(LAG(l.waktu) OVER (ORDER BY l.waktu))) * 24 * 60 AS menit FROM log_login AS l JOIN pegawai AS p ON p.akun_kerja = l.akun JOIN keterangan_saksi AS k ON k.nik = p.nik WHERE l.waktu >= '2026-07-21 19:00:00' AND l.waktu < '2026-07-22 00:00:00') SELECT akun AS akun_kerja, ROUND(MAX(menit)) AS jeda_menit, RANK() OVER (ORDER BY MAX(menit) DESC) AS peringkat FROM jeda GROUP BY akun", mistake: 0 }

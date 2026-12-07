@@ -1,0 +1,21 @@
+-- Dihasilkan oleh scripts/seed/ch07.ts (npm run content:seed:ch07). Jangan diedit manual.
+INSERT INTO keterangan_saksi (id, nik, peran, urusan_dengan_korban, keterangan) VALUES
+  (1, '9971065712660372', 'Pelapor aduan', NULL, 'Mengaku tidak mengenal korban. Hanya ingin tagihan dihentikan.'),
+  (2, '9971085512652533', 'Pelapor aduan', NULL, 'Mengaku tidak mengenal korban. Hanya ingin tagihan dihentikan.'),
+  (3, '9971055508879188', 'Pelapor aduan', NULL, 'Membayar sebagian tagihan karena takut kantornya terus dihubungi.'),
+  (4, '9971046803009630', 'Pelapor aduan', NULL, 'Tidak pernah meminjam di PinjamSekejap. Sejak ditagih, ia mengganti nomor ponsel.'),
+  (5, '9971055402901845', 'Adik korban', NULL, 'Pukul 20.55 Fadli menelepon, bilang mau "menitipkan berkas" ke seorang kenalan sebelum bertemu DID hari Senin. Ia tidak menyebut nama kenalan itu. Laptop kerjanya tidak pernah pulang.'),
+  (6, '9971016004945237', 'Staf penagihan PinjamSekejap', NULL, 'Shift siang sampai tengah malam di kantor, menangani antrean penagihan. Tidak melihat Fadli sesudah pukul 19.00.'),
+  (7, '9971051609927642', 'Pengembang aplikasi PinjamSekejap', NULL, 'Ikut acara Malam Mitra di Wiralaga Tengah bersama Pak Dodi, membantu demo aplikasi.'),
+  (8, '9971085410883975', 'Pelapor aduan', NULL, 'Tidak pernah meminjam di PinjamSekejap. Sejak ditagih, ia mengganti nomor ponsel.'),
+  (9, '9971055608792864', 'Pemilik Toko Grosir Sinar Niaga', 'Nomor rekening tokonya ada di catatan yang ditemukan di meja Fadli.', 'Tidak mengenal Fadli. Malam itu menutup toko pukul 21.00 lalu pulang. Rekening toko dipakai ratusan pelanggan setiap hari.'),
+  (10, '9971083001839508', 'Kepala tim analitik PinjamSekejap (atasan korban)', 'Bertengkar dengan Fadli sekitar pukul 15.40 di ruang tim karena Fadli meminta akses ke data pencairan; Dodi mengancam memberhentikannya.', 'Pukul 17.30 berangkat ke acara Malam Mitra PinjamSekejap di Wiralaga Tengah dan memandu demo dasbor dengan tablet sampai acara selesai pukul 23.30.'),
+  (11, '9971050507680942', 'Pelapor aduan', NULL, 'Tidak pernah meminjam di PinjamSekejap. Sejak ditagih, ia mengganti nomor ponsel.'),
+  (12, '9971052310915853', 'Admin sistem PinjamSekejap', NULL, 'Lembur di kantor dari sore sampai sekitar 00.30 untuk migrasi server, tidak pernah keluar gedung. Tidak terlalu mengenal Fadli di luar urusan hak akses.'),
+  (13, '9971056601766545', 'Staf layanan nasabah PinjamSekejap', NULL, 'Jaga layanan nasabah sampai tengah malam. Banyak telepon dari warga yang mengaku tidak pernah meminjam.'),
+  (14, '9971025605833691', 'Analis data PinjamSekejap', 'Pernah dimintai Fadli membantu menarik data pencairan, tetapi menolak.', 'Kerja dari rumah malam itu menyelesaikan laporan mingguan.'),
+  (15, '9971066712959972', 'Pemilik rekening (penghuni Kos Mawar)', NULL, 'Tidak pernah membuka rekening di Bank Niaga Pesisir. Salinan KTP-nya disimpan di arsip Kos Mawar.'),
+  (16, '9971081807955285', 'Pelapor aduan', NULL, 'Tidak pernah meminjam di PinjamSekejap. Sejak ditagih, ia mengganti nomor ponsel.'),
+  (17, '9971054902717805', 'Pelapor aduan', NULL, 'Mengaku tidak mengenal korban. Hanya ingin tagihan dihentikan.'),
+  (18, '9971051109732905', 'Petugas kebersihan gudang', NULL, 'Menemukan mobil Pak Fadli di lahan parkir gudang eks-Pabrik Sutera Niaga pukul 07.20. Mesin mati, pintu tidak terkunci. Malam sebelumnya ia pulang pukul 20.00 dan tidak melihat mobil itu.'),
+  (19, '9971054506877127', 'Pelapor aduan', NULL, 'Ditagih pinjaman PinjamSekejap yang tidak pernah ia ajukan. Pada 10 Juli ponselnya dicuri di pasar dan kartu identitasnya ikut hilang.');

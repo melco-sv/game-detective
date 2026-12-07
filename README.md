@@ -33,6 +33,7 @@ npm run content:seed:ch03  # bangkitkan ulang seed SQL Bab 3 (deterministik, scr
 npm run content:seed:ch04  # bangkitkan ulang seed SQL Bab 4 (deterministik, scripts/seed/ch04.ts)
 npm run content:seed:ch05  # bangkitkan ulang seed SQL Bab 5 (deterministik, scripts/seed/ch05.ts)
 npm run content:seed:ch06  # bangkitkan ulang seed SQL Bab 6 (deterministik, scripts/seed/ch06.ts)
+npm run content:seed:ch07  # bangkitkan ulang seed SQL Bab 7 (deterministik, scripts/seed/ch07.ts)
 npm run build            # next build (output: 'export')
 ```
 
@@ -50,6 +51,7 @@ Mengikuti roadmap MVP di [docs/02-arsitektur.md §13.1](docs/02-arsitektur.md#13
 - **`content/chapters/04-bantuan-banjir-yang-tak-pernah-sampai/`**: Bab 4 lengkap (9 step: COUNT/SUM, GROUP BY setelah JOIN, HAVING, COUNT(DISTINCT), HAVING dengan dua syarat), ±42.000 baris data dari generator ber-seed `scripts/seed/ch04.ts`, lolos semua `tests.yaml`.
 - **`content/chapters/05-alibi-palsu-di-kos-mawar/`**: Bab 5 lengkap (9 step: subquery IN/skalar/berkorelasi, LEFT JOIN anti-join, NOT EXISTS, UNION, EXCEPT/INTERSECT), ±61.000 baris data dari generator ber-seed `scripts/seed/ch05.ts`, berlabel "Tema Dewasa", lolos semua `tests.yaml`.
 - **`content/chapters/06-selisih-satu-jam-di-pelabuhan/`**: Bab 6 lengkap (10 step: COALESCE, fungsi tanggal, aritmetika durasi `julianday`, CASE untuk label dan konversi zona waktu WIB/WITA/WIT, CTE), ±91.000 baris data dari generator ber-seed `scripts/seed/ch06.ts`, berlabel "Tema Dewasa", lolos semua `tests.yaml`.
+- **`content/chapters/07-rekening-bayangan-pinjol-gelap/`**: Bab 7 lengkap (10 step: window function ROW_NUMBER/RANK/DENSE_RANK, PARTITION BY, LAG/LEAD, SUM/COUNT OVER, running total, frame ROWS BETWEEN), ±142.000 baris data dari generator ber-seed `scripts/seed/ch07.ts`, berlabel "Tema Dewasa", lolos semua `tests.yaml`.
 - Beranda (`/`, statistik bab & tantangan dihitung dari katalog hasil build) dan Papan Kasus minimal (`/kasus`, membaca katalog hasil build) — `next build` menghasilkan situs statis yang benar-benar memuat data Bab 1-3 dari pipeline konten.
 
 **Deviasi yang disengaja dari dokumen** (dicatat di komentar kode):
