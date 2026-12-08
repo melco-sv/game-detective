@@ -1,0 +1,882 @@
+formatVersion: 1
+id: ch12-huruf-r-di-halaman-terakhir
+slug: huruf-r-di-halaman-terakhir
+order: 12
+version: 1.0.0
+locale: id-ID
+title: "Huruf R di Halaman Terakhir"
+tagline: "Satu huruf, satu nomor, dan sebuah ponsel berisi dua kartu."
+synopsis: >
+  Di halaman terakhir buku catatan Juru Kunci ada satu baris tanpa nama: "Pak R. — perkara 88 — lunas".
+  Nomor kontaknya pernah muncul di formulir lelang Sekar Arum. Telusuri nomor yang ditulis seenaknya,
+  kartu SIM tanpa NIK, perusahaan yang dimiliki perusahaan lain, tamu di rutan, dan sisa uang Rp 14 miliar,
+  lalu temukan siapa yang membiayai semuanya.
+difficulty: mahir
+estimatedMinutes: 70
+concepts: [string-fn, left-join, recursive-cte, set-ops, correlated-subquery, window, self-join, "null"]
+engine: sqlite
+violence: none
+# unlock: default (terbuka setelah Bab 11 selesai)
+setting: { city: Wiralaga, district: "Niagaraya", date: "2026-09-28", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; menulis petunjuk di panel Bantuan" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/ch12.ts (npm run content:seed:ch12). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_catatan_wisnu.sql
+    - seed/03_sesi_lelang.sql
+    - seed/04_peserta_lelang.sql
+    - seed/05_perusahaan.sql
+    - seed/06_kepemilikan_saham.sql
+    - seed/07_pengurus_perusahaan.sql
+    - seed/08_kartu_sim.sql
+    - seed/09_log_perangkat.sql
+    - seed/10_rekening.sql
+    - seed/11_transfer.sql
+    - seed/12_kunjungan_rutan.sql
+  tables:
+    - name: catatan_wisnu
+      label: "Buku Catatan Wisnu"
+      icon: buku
+      description: "Salinan ketik buku catatan hitam Wisnu Adinegoro. Ditulis tangan, jadi nomor HP ditulis dengan format macam-macam."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor baris" }
+        - { name: halaman, type: INTEGER, description: "Halaman buku" }
+        - { name: tanggal, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: arah, type: TEXT, description: "'masuk' (uang diterima) atau 'keluar' (uang dibayarkan)" }
+        - { name: pihak, type: TEXT, description: "Inisial atau sebutan, apa adanya", example: "Pak R." }
+        - { name: perkara, type: TEXT, description: "Nomor urut perkara ('-' bila bukan perkara)", example: "88" }
+        - { name: jumlah_juta, type: INTEGER, description: "Jumlah dalam JUTA rupiah" }
+        - { name: keterangan, type: TEXT, description: "Catatan pendek" }
+        - { name: nomor_kontak, type: TEXT, description: "Nomor HP pihak itu, ditulis apa adanya. NULL bila tidak ditulis.", example: "0811-2207-5590" }
+    - name: peserta_lelang
+      label: "Peserta Lelang Sekar Arum"
+      icon: dokumen
+      description: "Formulir pendaftaran peserta tujuh sesi lelang Galeri Sekar Arum, Januari-Juli 2026."
+      columns:
+        - { name: nomor_peserta, type: TEXT, key: PK, description: "Nomor peserta", example: "S1-030" }
+        - { name: sesi_id, type: INTEGER, key: FK, references: sesi_lelang.id, description: "Sesi lelang" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK peserta" }
+        - { name: tanggal_daftar, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: nomor_kontak, type: TEXT, description: "Nomor yang ditulis di kolom 'kontak' formulir, apa adanya" }
+    - name: sesi_lelang
+      label: "Sesi Lelang"
+      icon: dokumen
+      description: "Tujuh sesi lelang Galeri Sekar Arum (Bab 9)."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "ID sesi" }
+        - { name: nama, type: TEXT, description: "Nama sesi" }
+        - { name: tanggal, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: lokasi, type: TEXT, description: "Tempat lelang" }
+    - name: kartu_sim
+      label: "Registrasi Kartu SIM"
+      icon: telepon
+      description: "Data registrasi kartu SIM. Kartu perorangan memakai NIK; kartu korporat didaftarkan atas nama perusahaan."
+      columns:
+        - { name: nomor_hp, type: TEXT, key: PK, description: "Nomor HP (12 digit, tanpa pemisah)" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pendaftar. NULL untuk kartu korporat." }
+        - { name: perusahaan_id, type: TEXT, key: FK, references: perusahaan.id, description: "Perusahaan pendaftar. NULL untuk kartu perorangan." }
+        - { name: operator, type: TEXT, description: "Operator seluler" }
+        - { name: jenis, type: TEXT, description: "'prabayar' atau 'pascabayar'" }
+        - { name: tanggal_registrasi, type: TEXT, description: "YYYY-MM-DD" }
+    - name: perusahaan
+      label: "Perusahaan"
+      icon: dokumen
+      description: "Badan usaha yang terdaftar di Wiralaga."
+      columns:
+        - { name: id, type: TEXT, key: PK, description: "ID perusahaan", example: "PR-001" }
+        - { name: nama, type: TEXT, description: "Nama lengkap", example: "PT Dirga Sakti Konstruksi" }
+        - { name: jenis, type: TEXT, description: "'PT' atau 'CV'" }
+        - { name: tanggal_berdiri, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: kelurahan, type: TEXT, description: "Alamat kantor" }
+    - name: kepemilikan_saham
+      label: "Kepemilikan Saham"
+      icon: dokumen
+      description: "Siapa memegang berapa persen saham sebuah perusahaan. Pemegang bisa orang atau perusahaan lain."
+      columns:
+        - { name: perusahaan_id, type: TEXT, key: FK, references: perusahaan.id, description: "Perusahaan yang dimiliki" }
+        - { name: pemegang_nik, type: TEXT, key: FK, references: penduduk.nik, description: "Pemegang saham orang. NULL bila pemegangnya perusahaan." }
+        - { name: pemegang_perusahaan_id, type: TEXT, key: FK, references: perusahaan.id, description: "Pemegang saham perusahaan. NULL bila pemegangnya orang." }
+        - { name: persen, type: REAL, description: "Persen saham (0-100)" }
+    - name: pengurus_perusahaan
+      label: "Pengurus Perusahaan"
+      icon: orang
+      description: "Direksi dan komisaris perusahaan menurut akta, termasuk yang sudah berhenti."
+      columns:
+        - { name: perusahaan_id, type: TEXT, key: FK, references: perusahaan.id, description: "Perusahaan" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pengurus" }
+        - { name: jabatan, type: TEXT, description: "Jabatan", example: "Komisaris Utama" }
+        - { name: mulai, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: selesai, type: TEXT, description: "YYYY-MM-DD. NULL bila masih menjabat." }
+    - name: log_perangkat
+      label: "Log Perangkat (IMEI)"
+      icon: telepon
+      description: "Catatan operator: kapan sebuah nomor terpasang di sebuah ponsel. Ponsel dual-SIM bisa memuat dua nomor sekaligus."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor catatan" }
+        - { name: imei, type: TEXT, description: "Nomor IMEI ponsel (15 digit)" }
+        - { name: nomor_hp, type: TEXT, key: FK, references: kartu_sim.nomor_hp, description: "Nomor yang terpasang" }
+        - { name: mulai, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: selesai, type: TEXT, description: "YYYY-MM-DD. NULL bila masih terpasang sampai sekarang." }
+    - name: rekening
+      label: "Rekening Bank"
+      icon: bank
+      description: "Rekening bank perorangan dan perusahaan, beserta statusnya saat ini."
+      columns:
+        - { name: nomor_rekening, type: TEXT, key: PK, description: "Nomor rekening" }
+        - { name: bank, type: TEXT, description: "Nama bank" }
+        - { name: nik_pemilik, type: TEXT, key: FK, references: penduduk.nik, description: "KTP pembuka rekening. NULL untuk rekening perusahaan." }
+        - { name: perusahaan_id, type: TEXT, key: FK, references: perusahaan.id, description: "NULL untuk rekening perorangan" }
+        - { name: nama_pemilik, type: TEXT, description: "Nama yang tertera di rekening" }
+        - { name: tanggal_buka, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: status, type: TEXT, description: "'aktif', 'dibekukan', atau 'ditutup'" }
+    - name: transfer
+      label: "Transfer Antarbank"
+      icon: bank
+      description: "Data transfer dari PPATK, September 2024-September 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor transfer" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: rekening_asal, type: TEXT, key: FK, references: rekening.nomor_rekening, description: "Rekening pengirim" }
+        - { name: rekening_tujuan, type: TEXT, key: FK, references: rekening.nomor_rekening, description: "Rekening penerima" }
+        - { name: nominal, type: INTEGER, description: "Rupiah" }
+        - { name: berita, type: TEXT, description: "Keterangan yang ditulis pengirim" }
+    - name: kunjungan_rutan
+      label: "Buku Tamu Rutan"
+      icon: orang
+      description: "Daftar pengunjung Rutan Wiralaga sejak akhir Juli 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor kunjungan" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS" }
+        - { name: nik_pengunjung, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pengunjung" }
+        - { name: nama_warga_binaan, type: TEXT, description: "Tahanan yang dikunjungi", example: "Anjani Rukmasari" }
+        - { name: hubungan, type: TEXT, description: "'keluarga', 'kuasa hukum', atau 'teman'" }
+        - { name: keperluan, type: TEXT, description: "Keperluan kunjungan" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat sesuai KTP" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+        - { name: no_kk, type: TEXT, description: "Nomor Kartu Keluarga" }
+        - { name: nomor_hp, type: TEXT, description: "Nomor HP utama. NULL bila tidak punya." }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # ───────────── 1 · WHERE + ORDER BY ─────────────
+  - id: halaman-terakhir
+    title: "Halaman terakhir"
+    story: { file: story/langkah-1.md }
+    objective: >
+      Tampilkan semua baris catatan_wisnu untuk perkara '88', diurutkan dari tanggal paling awal.
+    concepts: [where, order-by]
+    relatedTables: [catatan_wisnu]
+    starterSql: "SELECT * FROM catatan_wisnu WHERE halaman = 26;"
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |
+        SELECT * FROM catatan_wisnu WHERE perkara = '88' ORDER BY tanggal;
+    feedback:
+      rowCount: relative
+    hints:
+      - level: 1
+        kind: direction
+        body: "Halaman terakhir hanya ujung ceritanya. Apa saja yang Wisnu catat untuk perkara Anjani dari awal?"
+      - level: 2
+        kind: tables
+        body: "Semua ada di `catatan_wisnu`. Saring `perkara = '88'` (teks, jadi pakai tanda kutip) dan urutkan dengan `ORDER BY tanggal`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT * FROM catatan_wisnu
+          WHERE perkara = ____
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: "Satu saringan, satu urutan."
+        insertSql: |
+          SELECT * FROM catatan_wisnu
+          WHERE perkara = '88'
+          ORDER BY tanggal;
+    onComplete: "Delapan baris. Tiga uang masuk dari Pak R.: DP 150 juta (18 Agustus), termin 200 juta (2 September), dan lunas 250 juta (12 September), sembilan hari sebelum sidang. Lima uang keluar: Y. 40 juta untuk 'kunci tamu MB', K. 15 juta untuk daftar saksi, lalu tiga saksi masing-masing 25 juta. Nomor kontak Pak R. ditulis dua cara: 0811-2207-5590 dan 0811.2207.5590."
+    suggestNote: { title: "Perkara 88: Pak R. membayar Wisnu 150 + 200 + 250 juta (18 Agu-12 Sep); nomor 0811-2207-5590", tags: [bukti] }
+
+  # ───────────── 2 · REPLACE ─────────────
+  - id: nomor-yang-sama
+    title: "Satu nomor, banyak tulisan"
+    story: { file: story/langkah-2.md }
+    objective: >
+      Cari SEMUA baris catatan_wisnu yang nomor_kontak-nya sama dengan 081122075590 setelah tanda '-', spasi,
+      dan titik dibuang. Tampilkan id, halaman, tanggal, pihak, perkara, jumlah_juta, dan nomor_kontak.
+    concepts: [string-fn, where]
+    relatedTables: [catatan_wisnu]
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |
+        SELECT id, halaman, tanggal, pihak, perkara, jumlah_juta, nomor_kontak
+        FROM catatan_wisnu
+        WHERE REPLACE(REPLACE(REPLACE(nomor_kontak, '-', ''), ' ', ''), '.', '') = '081122075590';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT id, halaman, tanggal, pihak, perkara, jumlah_juta, nomor_kontak FROM catatan_wisnu WHERE nomor_kontak = '0811-2207-5590'"
+          message: "Hanya dua baris: yang kebetulan ditulis dengan tanda strip. Wisnu juga menulis nomor yang sama dengan spasi, titik, atau tanpa pemisah. Buang dulu semua pemisah dengan `REPLACE`, baru bandingkan."
+        - sql: "SELECT id, halaman, tanggal, pihak, perkara, jumlah_juta, nomor_kontak FROM catatan_wisnu WHERE nomor_kontak LIKE '%2207%5590%'"
+          message: "LIKE dengan potongan angka ikut menangkap nomor lain yang mirip, misalnya 0812 2207 5590 milik 'Bu Rani'. Normalkan nomornya dengan `REPLACE`, lalu bandingkan persis dengan '081122075590'."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Satu nomor bisa ditulis 0811-2207-5590, 0811 2207 5590, 0811.2207.5590, atau 081122075590. Komputer menganggap keempatnya berbeda."
+      - level: 2
+        kind: tables
+        body: "`REPLACE(teks, 'cari', 'ganti')` mengganti semua kemunculan. Tumpuk tiga kali untuk membuang '-', ' ', dan '.': `REPLACE(REPLACE(REPLACE(nomor_kontak, '-', ''), ' ', ''), '.', '')`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT id, halaman, tanggal, pihak, perkara, jumlah_juta, nomor_kontak
+          FROM catatan_wisnu
+          WHERE REPLACE(REPLACE(REPLACE(nomor_kontak, '-', ''), ____, ''), ____, '') = '081122075590';
+      - level: 4
+        kind: solution
+        body: "REPLACE paling dalam dijalankan lebih dulu, hasilnya diolah REPLACE di luarnya."
+        insertSql: |
+          SELECT id, halaman, tanggal, pihak, perkara, jumlah_juta, nomor_kontak
+          FROM catatan_wisnu
+          WHERE REPLACE(REPLACE(REPLACE(nomor_kontak, '-', ''), ' ', ''), '.', '') = '081122075590'
+          ORDER BY tanggal;
+    onComplete: "Lima baris, semuanya uang masuk, ditulis dengan empat cara berbeda: 'Pak R.', 'Pak R', 'R.'. Dua di antaranya untuk perkara 41, Maret dan Agustus 2025, jauh sebelum perkara Anjani. Totalnya 775 juta. Pak R. bukan klien sekali jalan. Ada juga 'Bu Rani' dengan nomor 0812 2207 5590: mirip, tapi bukan nomor yang sama."
+    suggestNote: { title: "Nomor 081122075590 (dinormalkan): 5 catatan masuk, perkara 41 & 88, total 775 juta", tags: [bukti] }
+
+  # ───────────── 3 · JOIN + REPLACE ─────────────
+  - id: formulir-lelang
+    title: "Nomor di formulir lelang"
+    story: { file: story/langkah-3.md }
+    objective: >
+      Di peserta_lelang, cari peserta yang nomor_kontak-nya, setelah dinormalkan dengan cara yang sama,
+      adalah 081122075590. Tampilkan nomor_peserta, sesi_id, nama, pekerjaan, dan nomor_kontak.
+    concepts: [join, string-fn]
+    relatedTables: [peserta_lelang, penduduk, sesi_lelang]
+    validator:
+      type: keyColumn
+      column: nomor_peserta
+      compare: set
+      solution: |
+        SELECT pl.nomor_peserta, pl.sesi_id, p.nama, p.pekerjaan, pl.nomor_kontak
+        FROM peserta_lelang AS pl
+        JOIN penduduk AS p ON p.nik = pl.nik
+        WHERE REPLACE(REPLACE(REPLACE(pl.nomor_kontak, '-', ''), ' ', ''), '.', '') = '081122075590';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT pl.nomor_peserta, pl.sesi_id, p.nama, p.pekerjaan, pl.nomor_kontak FROM peserta_lelang AS pl JOIN penduduk AS p ON p.nik = pl.nik WHERE pl.nomor_kontak = '081122075590'"
+          message: "Formulir juga diisi tangan. Hanya sebagian peserta menulis nomornya tanpa pemisah. Normalkan dulu dengan `REPLACE` seperti langkah 2."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Gilang ingat nomor ini dari lelang Sekar Arum. Siapa saja yang menuliskannya di formulir?"
+      - level: 2
+        kind: tables
+        body: "Sambungkan `peserta_lelang.nik` → `penduduk.nik`, lalu pakai ekspresi REPLACE dari langkah 2 pada `pl.nomor_kontak`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT pl.nomor_peserta, pl.sesi_id, p.nama, p.pekerjaan, pl.nomor_kontak
+          FROM peserta_lelang AS pl
+          JOIN penduduk AS p ON p.nik = ____
+          WHERE REPLACE(REPLACE(REPLACE(____, '-', ''), ' ', ''), '.', '') = '081122075590';
+      - level: 4
+        kind: solution
+        body: "Normalisasi yang sama dipakai di tabel lain."
+        insertSql: |
+          SELECT pl.nomor_peserta, pl.sesi_id, p.nama, p.pekerjaan, pl.nomor_kontak
+          FROM peserta_lelang AS pl
+          JOIN penduduk AS p ON p.nik = pl.nik
+          WHERE REPLACE(REPLACE(REPLACE(pl.nomor_kontak, '-', ''), ' ', ''), '.', '') = '081122075590'
+          ORDER BY pl.nomor_peserta;
+    onComplete: "Empat belas peserta, dua di setiap sesi: persis ke-14 joki yang di Bab 9 menawar lukisan 'R. Sasmitaloka' dengan uang orang lain. Mereka semua menulis nomor yang sama di kolom kontak. Saat balai lelang menelepon untuk mengonfirmasi tawaran, yang mengangkat adalah Pak R."
+    suggestNote: { title: "14 joki lelang Sekar Arum menulis 081122075590 sebagai kontak", tags: [bukti] }
+
+  # ───────────── 4 · LEFT JOIN + NULL ─────────────
+  - id: kartu-korporat
+    title: "Kartu tanpa NIK"
+    story: { file: story/langkah-4.md }
+    objective: >
+      Siapa pemilik nomor 081122075590? Dari kartu_sim tampilkan nomor_hp, jenis, tanggal_registrasi, nama
+      penduduk pendaftarnya (bila ada), dan nama perusahaan pendaftarnya (bila ada).
+    concepts: [left-join, "null"]
+    relatedTables: [kartu_sim, penduduk, perusahaan]
+    validator:
+      type: keyColumn
+      column: perusahaan
+      compare: set
+      solution: |
+        SELECT k.nomor_hp, k.jenis, k.tanggal_registrasi, p.nama AS penduduk, u.nama AS perusahaan
+        FROM kartu_sim AS k
+        LEFT JOIN penduduk AS p ON p.nik = k.nik
+        LEFT JOIN perusahaan AS u ON u.id = k.perusahaan_id
+        WHERE k.nomor_hp = '081122075590';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT k.nomor_hp, k.jenis, k.tanggal_registrasi, p.nama AS penduduk, u.nama AS perusahaan FROM kartu_sim AS k JOIN penduduk AS p ON p.nik = k.nik JOIN perusahaan AS u ON u.id = k.perusahaan_id WHERE k.nomor_hp = '081122075590'"
+          message: "Kosong. Kartu ini tidak didaftarkan dengan NIK siapa pun (nik-nya NULL), jadi `JOIN penduduk` membuang barisnya. Pakai `LEFT JOIN` untuk penduduk maupun perusahaan."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Setiap kartu SIM didaftarkan atas nama seseorang. Atau sesuatu."
+      - level: 2
+        kind: tables
+        body: "`kartu_sim.nik` → `penduduk.nik` untuk kartu perorangan, `kartu_sim.perusahaan_id` → `perusahaan.id` untuk kartu korporat. Salah satunya selalu NULL, jadi keduanya harus `LEFT JOIN`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT k.nomor_hp, k.jenis, k.tanggal_registrasi, p.nama AS penduduk, u.nama AS perusahaan
+          FROM kartu_sim AS k
+          ____ JOIN penduduk AS p ON p.nik = k.nik
+          ____ JOIN perusahaan AS u ON u.id = k.perusahaan_id
+          WHERE k.nomor_hp = '081122075590';
+      - level: 4
+        kind: solution
+        body: "LEFT JOIN mempertahankan baris kartu walau salah satu pasangannya tidak ada."
+        insertSql: |
+          SELECT k.nomor_hp, k.jenis, k.tanggal_registrasi, p.nama AS penduduk, u.nama AS perusahaan
+          FROM kartu_sim AS k
+          LEFT JOIN penduduk AS p ON p.nik = k.nik
+          LEFT JOIN perusahaan AS u ON u.id = k.perusahaan_id
+          WHERE k.nomor_hp = '081122075590';
+    onComplete: "Kartu pascabayar atas nama PT Dirga Sakti Konstruksi, didaftarkan 8 Mei 2023. Tidak ada NIK. Tagihannya dibayar perusahaan, jadi siapa pun bisa memegangnya. Pertanyaannya sekarang: siapa pemilik perusahaan itu?"
+    suggestNote: { title: "081122075590 = kartu korporat pascabayar PT Dirga Sakti Konstruksi (tanpa NIK)", tags: [bukti] }
+
+  # ───────────── 5 · WITH RECURSIVE ─────────────
+  - id: lapisan-saham
+    title: "Perusahaan di dalam perusahaan"
+    story: { file: story/langkah-5.md }
+    objective: >
+      Telusuri pemilik PT Dirga Sakti Konstruksi sampai ke orang. Pemegang sahamnya bisa perusahaan lain, yang
+      juga dimiliki perusahaan lain. Hitung kepemilikan efektif setiap ORANG di DSK: persen dikalikan di setiap
+      lapisan, lalu dijumlahkan bila orang itu muncul lewat lebih dari satu jalur. Tampilkan nama dan persen
+      efektif (skala 0-100).
+    concepts: [recursive-cte, join, aggregate]
+    relatedTables: [kepemilikan_saham, perusahaan, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: &solusi-saham |
+            WITH RECURSIVE rantai(nik, pid, persen) AS (
+              SELECT pemegang_nik, pemegang_perusahaan_id, persen
+              FROM kepemilikan_saham
+              WHERE perusahaan_id = (SELECT id FROM perusahaan WHERE nama = 'PT Dirga Sakti Konstruksi')
+              UNION ALL
+              SELECT k.pemegang_nik, k.pemegang_perusahaan_id, r.persen * k.persen / 100.0
+              FROM kepemilikan_saham AS k
+              JOIN rantai AS r ON k.perusahaan_id = r.pid
+            )
+            SELECT p.nama, ROUND(SUM(r.persen), 1) AS persen_efektif
+            FROM rantai AS r
+            JOIN penduduk AS p ON p.nik = r.nik
+            GROUP BY p.nama;
+        - type: keyColumn
+          column: persen_efektif
+          compare: multiset
+          options: { decimals: 1 }
+          solution: *solusi-saham
+        - type: queryUses
+          require: [recursive-cte]
+          severity: block
+          message: "Hasilnya benar, tapi langkah ini melatih `WITH RECURSIVE`: kita tidak tahu ada berapa lapis perusahaan, jadi biarkan rekursi yang menelusurinya sampai habis."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH RECURSIVE rantai(nik, pid, persen) AS (SELECT pemegang_nik, pemegang_perusahaan_id, persen FROM kepemilikan_saham WHERE perusahaan_id = (SELECT id FROM perusahaan WHERE nama = 'PT Dirga Sakti Konstruksi') UNION ALL SELECT k.pemegang_nik, k.pemegang_perusahaan_id, r.persen * k.persen / 100.0 FROM kepemilikan_saham AS k JOIN rantai AS r ON k.perusahaan_id = r.pid) SELECT p.nama, r.persen FROM rantai AS r JOIN penduduk AS p ON p.nik = r.nik"
+          message: "Satu nama muncul dua kali, karena ia memegang DSK lewat dua jalur. Kepemilikan efektifnya adalah jumlah semua jalur: `SUM(r.persen)` dengan `GROUP BY p.nama`."
+        - sql: "WITH RECURSIVE rantai(nik, pid, persen) AS (SELECT pemegang_nik, pemegang_perusahaan_id, persen FROM kepemilikan_saham WHERE perusahaan_id = (SELECT id FROM perusahaan WHERE nama = 'PT Dirga Sakti Konstruksi') UNION ALL SELECT k.pemegang_nik, k.pemegang_perusahaan_id, k.persen FROM kepemilikan_saham AS k JOIN rantai AS r ON k.perusahaan_id = r.pid) SELECT p.nama, SUM(r.persen) AS persen_efektif FROM rantai AS r JOIN penduduk AS p ON p.nik = r.nik GROUP BY p.nama"
+          message: "Totalnya lebih dari 100%. Memegang 90% saham perusahaan yang memegang 60% DSK berarti memegang 90% × 60% = 54% DSK. Kalikan persen di setiap lapisan: `r.persen * k.persen / 100.0`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pemilik DSK ternyata perusahaan, dan pemilik perusahaan itu juga perusahaan. Telusuri ke atas sampai bertemu orang."
+      - level: 2
+        kind: tables
+        body: "Bagian awal CTE: pemegang saham DSK langsung. Bagian rekursif: `JOIN kepemilikan_saham AS k ON k.perusahaan_id = r.pid`, yaitu pemegang saham dari perusahaan yang baru ditemukan, dengan persen `r.persen * k.persen / 100.0`. Terakhir ambil baris yang `nik`-nya terisi, jumlahkan per orang."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          WITH RECURSIVE rantai(nik, pid, persen) AS (
+            SELECT pemegang_nik, pemegang_perusahaan_id, persen
+            FROM kepemilikan_saham
+            WHERE perusahaan_id = (SELECT id FROM perusahaan WHERE nama = 'PT Dirga Sakti Konstruksi')
+            UNION ALL
+            SELECT k.pemegang_nik, k.pemegang_perusahaan_id, ____
+            FROM kepemilikan_saham AS k
+            JOIN rantai AS r ON k.perusahaan_id = ____
+          )
+          SELECT p.nama, ROUND(____(r.persen), 1) AS persen_efektif
+          FROM rantai AS r
+          JOIN penduduk AS p ON p.nik = r.nik
+          GROUP BY p.nama;
+      - level: 4
+        kind: solution
+        body: "Rekursi berhenti sendiri saat pemegang saham sudah orang: tidak ada lagi perusahaan untuk ditelusuri."
+        insertSql: |
+          WITH RECURSIVE rantai(nik, pid, persen) AS (
+            SELECT pemegang_nik, pemegang_perusahaan_id, persen
+            FROM kepemilikan_saham
+            WHERE perusahaan_id = (SELECT id FROM perusahaan WHERE nama = 'PT Dirga Sakti Konstruksi')
+            UNION ALL
+            SELECT k.pemegang_nik, k.pemegang_perusahaan_id, r.persen * k.persen / 100.0
+            FROM kepemilikan_saham AS k
+            JOIN rantai AS r ON k.perusahaan_id = r.pid
+          )
+          SELECT p.nama, ROUND(SUM(r.persen), 1) AS persen_efektif
+          FROM rantai AS r
+          JOIN penduduk AS p ON p.nik = r.nik
+          GROUP BY p.nama
+          ORDER BY persen_efektif DESC;
+    onComplete: "Tiga orang. Rasimin 54% lewat PT Pandu Arta Niaga. Respati Danurwenda 32,2%: 28% lewat PT Sapta Wiralaga Holding, ditambah 4,2% lewat saham SWH di PAN. Widuri Kartikasari, istrinya, 13,8%. Di atas kertas pemilik terbesar DSK adalah Rasimin, yang di KTP-nya tertulis 'Sopir'."
+    suggestNote: { title: "Pemilik efektif DSK: Rasimin 54% (via PAN), Respati Danurwenda 32,2% (via SWH), Widuri 13,8%", tags: [bukti] }
+
+  # ───────────── 6 · INTERSECT ─────────────
+  - id: tamu-rutan
+    title: "Tamu di rutan"
+    story: { file: story/langkah-6.md }
+    objective: >
+      Siapa yang pernah membesuk Anjani Rukmasari di rutan DAN tercatat sebagai pengurus (dulu atau sekarang)
+      PT Dirga Sakti Konstruksi, PT Pandu Arta Niaga, atau PT Sapta Wiralaga Holding? Cari NIK-nya dengan
+      INTERSECT, lalu tampilkan nama dan pekerjaan mereka.
+    concepts: [set-ops, subquery]
+    relatedTables: [kunjungan_rutan, pengurus_perusahaan, perusahaan, penduduk]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: |
+            SELECT p.nama, p.pekerjaan
+            FROM penduduk AS p
+            WHERE p.nik IN (
+              SELECT k.nik_pengunjung FROM kunjungan_rutan AS k
+              WHERE k.nama_warga_binaan = 'Anjani Rukmasari'
+              INTERSECT
+              SELECT g.nik FROM pengurus_perusahaan AS g
+              JOIN perusahaan AS u ON u.id = g.perusahaan_id
+              WHERE u.nama IN ('PT Dirga Sakti Konstruksi', 'PT Pandu Arta Niaga', 'PT Sapta Wiralaga Holding')
+            );
+        - type: queryUses
+          require: [set-ops]
+          severity: block
+          message: "Hasilnya benar, tapi langkah ini melatih operasi himpunan: ambil NIK dari dua daftar, lalu `INTERSECT` mengambil yang ada di keduanya."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT p.nama, p.pekerjaan FROM penduduk AS p WHERE p.nik IN (SELECT k.nik_pengunjung FROM kunjungan_rutan AS k WHERE k.nama_warga_binaan = 'Anjani Rukmasari' INTERSECT SELECT g.nik FROM pengurus_perusahaan AS g)"
+          message: "Ada satu nama yang mengurus perusahaan lain, tidak ada hubungannya dengan DSK. Batasi daftar pengurus ke tiga perusahaan dari langkah 5."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Sejak ditahan, Anjani tutup mulut. Siapa yang rajin membesuknya, dan apakah ada di antara mereka orang dari grup DSK?"
+      - level: 2
+        kind: tables
+        body: "Daftar pertama: `nik_pengunjung` di `kunjungan_rutan` untuk `nama_warga_binaan = 'Anjani Rukmasari'`. Daftar kedua: `nik` di `pengurus_perusahaan` untuk tiga perusahaan itu (JOIN ke `perusahaan` untuk namanya). `A INTERSECT B` = baris yang ada di A dan di B. Bungkus dengan `WHERE p.nik IN (...)` untuk mengambil namanya."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT p.nama, p.pekerjaan
+          FROM penduduk AS p
+          WHERE p.nik IN (
+            SELECT k.nik_pengunjung FROM kunjungan_rutan AS k
+            WHERE k.nama_warga_binaan = 'Anjani Rukmasari'
+            ____
+            SELECT g.nik FROM pengurus_perusahaan AS g
+            JOIN perusahaan AS u ON u.id = g.perusahaan_id
+            WHERE u.nama IN (____)
+          );
+      - level: 4
+        kind: solution
+        body: "Kedua SELECT di sekitar INTERSECT harus menghasilkan kolom yang sebanding: di sini sama-sama NIK."
+        insertSql: |
+          SELECT p.nama, p.pekerjaan
+          FROM penduduk AS p
+          WHERE p.nik IN (
+            SELECT k.nik_pengunjung FROM kunjungan_rutan AS k
+            WHERE k.nama_warga_binaan = 'Anjani Rukmasari'
+            INTERSECT
+            SELECT g.nik FROM pengurus_perusahaan AS g
+            JOIN perusahaan AS u ON u.id = g.perusahaan_id
+            WHERE u.nama IN ('PT Dirga Sakti Konstruksi', 'PT Pandu Arta Niaga', 'PT Sapta Wiralaga Holding')
+          );
+    onComplete: "Dua orang. Gregorius Haloho, advokat, Direktur di SWH dan Komisaris di PAN, empat kali membesuk Anjani sebagai 'kuasa hukum', padahal pengacara resmi Anjani adalah Albertus Sitompul. Rasimin datang dua kali, selalu di hari yang sama dengan Gregorius, untuk 'antar makanan'. Grup ini memastikan Anjani tetap diam."
+    suggestNote: { title: "Pembesuk Anjani dari grup DSK: Gregorius Haloho (4x, 'kuasa hukum') dan Rasimin (2x)", tags: [bukti] }
+
+  # ───────────── 7 · subquery berkorelasi + rentang tanggal ─────────────
+  - id: bukti-transfer
+    title: "Siapa yang membayar Wisnu"
+    story: { file: story/langkah-7.md }
+    objective: >
+      Untuk setiap catatan Pak R. (lima baris dari langkah 2), cari transfer ke rekening CV Adinegoro Mitra Hukum
+      (kantor Wisnu) yang nominalnya sama dengan jumlah_juta × 1.000.000 dan terjadi paling cepat pada tanggal
+      catatan, paling lambat 3 hari sesudahnya. Tampilkan id catatan, tanggal, jumlah_juta, dan nama_pemilik
+      rekening pengirimnya, dengan subquery berkorelasi.
+    concepts: [correlated-subquery, date-time, string-fn]
+    relatedTables: [catatan_wisnu, transfer, rekening]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: id
+          compare: set
+          solution: &solusi-transfer |
+            SELECT c.id, c.tanggal, c.jumlah_juta,
+                   (SELECT r.nama_pemilik
+                    FROM transfer AS t
+                    JOIN rekening AS r ON r.nomor_rekening = t.rekening_asal
+                    WHERE t.rekening_tujuan = (SELECT nomor_rekening FROM rekening WHERE nama_pemilik = 'CV Adinegoro Mitra Hukum')
+                      AND t.nominal = c.jumlah_juta * 1000000
+                      AND date(t.waktu) BETWEEN c.tanggal AND date(c.tanggal, '+3 days')) AS pengirim
+            FROM catatan_wisnu AS c
+            WHERE REPLACE(REPLACE(REPLACE(c.nomor_kontak, '-', ''), ' ', ''), '.', '') = '081122075590';
+        - type: keyColumn
+          column: pengirim
+          compare: multiset
+          solution: *solusi-transfer
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT c.id, c.tanggal, c.jumlah_juta, (SELECT r.nama_pemilik FROM transfer AS t JOIN rekening AS r ON r.nomor_rekening = t.rekening_asal WHERE t.rekening_tujuan = (SELECT nomor_rekening FROM rekening WHERE nama_pemilik = 'CV Adinegoro Mitra Hukum') AND t.nominal = c.jumlah_juta * 1000000) AS pengirim FROM catatan_wisnu AS c WHERE REPLACE(REPLACE(REPLACE(c.nomor_kontak, '-', ''), ' ', ''), '.', '') = '081122075590'"
+          message: "Beberapa pengirim tampak acak. Klien lain juga pernah membayar Wisnu dengan nominal yang sama, di bulan lain. Tanpa batas tanggal, subquery mengambil transfer pertama yang cocok. Tambahkan `date(t.waktu) BETWEEN c.tanggal AND date(c.tanggal, '+3 days')`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Wisnu mencatat uangnya. Bank mencatat dari mana uang itu datang. Cocokkan keduanya."
+      - level: 2
+        kind: tables
+        body: "Taruh subquery di SELECT: untuk setiap catatan `c`, cari di `transfer` yang `rekening_tujuan`-nya rekening CV Adinegoro Mitra Hukum, `nominal = c.jumlah_juta * 1000000`, dan `date(t.waktu)` di antara `c.tanggal` dan `date(c.tanggal, '+3 days')`. JOIN `rekening` pada `rekening_asal` untuk nama pengirim."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT c.id, c.tanggal, c.jumlah_juta,
+                 (SELECT r.nama_pemilik
+                  FROM transfer AS t
+                  JOIN rekening AS r ON r.nomor_rekening = t.rekening_asal
+                  WHERE t.rekening_tujuan = (SELECT nomor_rekening FROM rekening WHERE nama_pemilik = 'CV Adinegoro Mitra Hukum')
+                    AND t.nominal = ____
+                    AND date(t.waktu) BETWEEN ____ AND ____) AS pengirim
+          FROM catatan_wisnu AS c
+          WHERE REPLACE(REPLACE(REPLACE(c.nomor_kontak, '-', ''), ' ', ''), '.', '') = '081122075590';
+      - level: 4
+        kind: solution
+        body: "Subquery berkorelasi dijalankan ulang untuk setiap catatan, memakai jumlah dan tanggal baris itu."
+        insertSql: |
+          SELECT c.id, c.tanggal, c.jumlah_juta,
+                 (SELECT r.nama_pemilik
+                  FROM transfer AS t
+                  JOIN rekening AS r ON r.nomor_rekening = t.rekening_asal
+                  WHERE t.rekening_tujuan = (SELECT nomor_rekening FROM rekening WHERE nama_pemilik = 'CV Adinegoro Mitra Hukum')
+                    AND t.nominal = c.jumlah_juta * 1000000
+                    AND date(t.waktu) BETWEEN c.tanggal AND date(c.tanggal, '+3 days')) AS pengirim
+          FROM catatan_wisnu AS c
+          WHERE REPLACE(REPLACE(REPLACE(c.nomor_kontak, '-', ''), ' ', ''), '.', '') = '081122075590'
+          ORDER BY c.tanggal;
+    onComplete: "Kelima pembayaran datang dari rekening PT Pandu Arta Niaga, satu atau dua hari setelah Wisnu mencatatnya. Perusahaan yang direktur utamanya Rasimin. Semua jalan sejauh ini mengarah ke sopir itu."
+    suggestNote: { title: "5 pembayaran Pak R. ke kantor Wisnu semuanya dari rekening PT Pandu Arta Niaga", tags: [bukti] }
+
+  # ───────────── 8 · window atas agregat ─────────────
+  - id: sisa-uang
+    title: "Sisa Rp 14 miliar"
+    story: { file: story/langkah-8.md }
+    objective: >
+      Jumlahkan transfer dari rekening berstatus 'dibekukan' ke rekening yang TIDAK dibekukan, per rekening
+      tujuan. Tampilkan nomor_rekening, nama_pemilik, total, dan porsi: persen total itu dari seluruh uang yang
+      lolos (skala 0-100). Urutkan dari total terbesar.
+    concepts: [window, aggregate, join]
+    relatedTables: [transfer, rekening]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nomor_rekening
+          compare: set
+          solution: &solusi-lolos |
+            SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total,
+                   ROUND(100.0 * SUM(t.nominal) / SUM(SUM(t.nominal)) OVER (), 1) AS porsi
+            FROM transfer AS t
+            JOIN rekening AS a ON a.nomor_rekening = t.rekening_asal
+            JOIN rekening AS r ON r.nomor_rekening = t.rekening_tujuan
+            WHERE a.status = 'dibekukan' AND r.status <> 'dibekukan'
+            GROUP BY r.nomor_rekening, r.nama_pemilik
+            ORDER BY total DESC;
+        - type: keyColumn
+          column: total
+          compare: multiset
+          solution: *solusi-lolos
+        - type: queryUses
+          require: [window]
+          severity: suggest
+          message: "Porsi bisa dihitung tanpa subquery: `SUM(SUM(t.nominal)) OVER ()` menjumlahkan total semua kelompok, langsung di baris yang sama."
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total, ROUND(100.0 * SUM(t.nominal) / SUM(SUM(t.nominal)) OVER (), 1) AS porsi FROM transfer AS t JOIN rekening AS a ON a.nomor_rekening = t.rekening_asal JOIN rekening AS r ON r.nomor_rekening = t.rekening_tujuan WHERE a.status = 'dibekukan' GROUP BY r.nomor_rekening, r.nama_pemilik ORDER BY total DESC"
+          message: "Rekening teratas ternyata juga sudah dibekukan: itu uang yang berputar di dalam jaringan dan sudah diamankan. Yang dicari uang yang lolos, jadi saring juga rekening tujuan: `r.status <> 'dibekukan'`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Rp 14 miliar hilang dari Anjani. Hampir Rp 9 miliar berakhir di rekening Melania dan sudah dibekukan. Sisanya ke mana?"
+      - level: 2
+        kind: tables
+        body: "JOIN `rekening` dua kali: sebagai `a` untuk `rekening_asal` (status 'dibekukan') dan sebagai `r` untuk `rekening_tujuan` (status bukan 'dibekukan'). GROUP BY rekening tujuan. Window di atas agregat `SUM(SUM(t.nominal)) OVER ()` memberi total keseluruhan di setiap baris."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total,
+                 ROUND(100.0 * SUM(t.nominal) / ____ OVER (), 1) AS porsi
+          FROM transfer AS t
+          JOIN rekening AS a ON a.nomor_rekening = t.rekening_asal
+          JOIN rekening AS r ON r.nomor_rekening = t.rekening_tujuan
+          WHERE a.status = 'dibekukan' AND r.status ____ 'dibekukan'
+          GROUP BY r.nomor_rekening, r.nama_pemilik
+          ORDER BY total DESC;
+      - level: 4
+        kind: solution
+        body: "GROUP BY dikerjakan dulu, baru window: SUM bagian dalam total per kelompok, SUM bagian luar menjumlahkan semua kelompok."
+        insertSql: |
+          SELECT r.nomor_rekening, r.nama_pemilik, SUM(t.nominal) AS total,
+                 ROUND(100.0 * SUM(t.nominal) / SUM(SUM(t.nominal)) OVER (), 1) AS porsi
+          FROM transfer AS t
+          JOIN rekening AS a ON a.nomor_rekening = t.rekening_asal
+          JOIN rekening AS r ON r.nomor_rekening = t.rekening_tujuan
+          WHERE a.status = 'dibekukan' AND r.status <> 'dibekukan'
+          GROUP BY r.nomor_rekening, r.nama_pemilik
+          ORDER BY total DESC;
+    onComplete: "Rp 5,05 miliar, 74,7% dari semua uang yang lolos, mengalir ke PT Dirga Sakti Konstruksi dalam enam termin 'renovasi Galeri Sekar Arum', Oktober 2025 sampai Juli 2026, dari rekening galeri dan rekening pribadi Anjani. Galeri itu tidak pernah direnovasi. Ditambah hampir Rp 9 miliar yang dicuci lewat lelang, genaplah Rp 14 miliar itu."
+    suggestNote: { title: "Rp 5,05 miliar (74,7% uang lolos dari rekening beku) ke PT Dirga Sakti Konstruksi: 'termin renovasi galeri'", tags: [bukti] }
+
+  # ───────────── 9 · self-join rentang waktu + COALESCE ─────────────
+  - id: satu-ponsel-dua-kartu
+    title: "Satu ponsel, dua kartu"
+    story: { file: story/langkah-9.md }
+    objective: >
+      Di log_perangkat, cari nomor lain yang pernah terpasang di ponsel (IMEI) yang sama dengan 081122075590
+      PADA WAKTU YANG SAMA. Dua masa pakai bertumpang tindih bila masing-masing mulai sebelum yang lain selesai;
+      selesai NULL berarti masih terpasang. Tampilkan nomor_hp, imei, mulai, dan selesai.
+    concepts: [self-join, "null", date-time]
+    relatedTables: [log_perangkat]
+    validator:
+      type: keyColumn
+      column: nomor_hp
+      compare: set
+      solution: |
+        SELECT DISTINCT b.nomor_hp, b.imei, b.mulai, b.selesai
+        FROM log_perangkat AS a
+        JOIN log_perangkat AS b ON b.imei = a.imei AND b.nomor_hp <> a.nomor_hp
+        WHERE a.nomor_hp = '081122075590'
+          AND a.mulai < COALESCE(b.selesai, '9999-12-31')
+          AND b.mulai < COALESCE(a.selesai, '9999-12-31');
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "SELECT DISTINCT b.nomor_hp, b.imei, b.mulai, b.selesai FROM log_perangkat AS a JOIN log_perangkat AS b ON b.imei = a.imei AND b.nomor_hp <> a.nomor_hp WHERE a.nomor_hp = '081122075590'"
+          message: "Satu IMEI belum tentu dipakai bersamaan. Lihat tanggalnya: salah satu nomor baru masuk ke ponsel itu setelah kartu korporat dicabut. Tambahkan syarat tumpang tindih: `a.mulai < b.selesai AND b.mulai < a.selesai`, dengan NULL diganti tanggal jauh di depan."
+        - sql: "SELECT DISTINCT b.nomor_hp, b.imei, b.mulai, b.selesai FROM log_perangkat AS a JOIN log_perangkat AS b ON b.imei = a.imei AND b.nomor_hp <> a.nomor_hp WHERE a.nomor_hp = '081122075590' AND a.mulai < b.selesai AND b.mulai < a.selesai"
+          message: "Kosong, karena `selesai` NULL (masih terpasang) dan perbandingan apa pun dengan NULL bukan TRUE. Ganti NULL dengan tanggal jauh di depan: `COALESCE(b.selesai, '9999-12-31')`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kartu korporat tidak punya pemilik. Tapi kartu harus dipasang di sebuah ponsel, dan ponsel dual-SIM sering memuat kartu pribadi pemiliknya juga."
+      - level: 2
+        kind: tables
+        body: "Self-join `log_perangkat AS a` (kartu 081122075590) dengan `log_perangkat AS b` pada `imei` yang sama dan nomor berbeda. Dua rentang tumpang tindih bila `a.mulai < b.selesai AND b.mulai < a.selesai`. `COALESCE(x, '9999-12-31')` mengganti NULL dengan tanggal pengganti."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi:"
+        insertSql: |
+          SELECT DISTINCT b.nomor_hp, b.imei, b.mulai, b.selesai
+          FROM log_perangkat AS a
+          JOIN log_perangkat AS b ON b.imei = ____ AND b.nomor_hp <> a.nomor_hp
+          WHERE a.nomor_hp = '081122075590'
+            AND a.mulai < COALESCE(____, '9999-12-31')
+            AND b.mulai < COALESCE(____, '9999-12-31');
+      - level: 4
+        kind: solution
+        body: "Syarat tumpang tindih: masing-masing mulai sebelum yang lain selesai."
+        insertSql: |
+          SELECT DISTINCT b.nomor_hp, b.imei, b.mulai, b.selesai
+          FROM log_perangkat AS a
+          JOIN log_perangkat AS b ON b.imei = a.imei AND b.nomor_hp <> a.nomor_hp
+          WHERE a.nomor_hp = '081122075590'
+            AND a.mulai < COALESCE(b.selesai, '9999-12-31')
+            AND b.mulai < COALESCE(a.selesai, '9999-12-31');
+    onComplete: "Satu nomor: 085297104431, satu ponsel dengan kartu korporat itu sejak 3 Februari 2025 dan masih di sana sampai sekarang. Ponsel lama kartu korporat itu sejak 5 Februari 2025 dipakai nomor lain, 089647914754, tapi tidak pernah bersamaan. Ponselnya diwariskan, kartunya tidak."
+    suggestNote: { title: "085297104431 satu ponsel dual-SIM dengan 081122075590 sejak 3 Feb 2025 (089647914754 hanya mewarisi ponsel lama)", tags: [bukti] }
+
+  # ───────────── 10 · capstone: CTE rekursif + self-join ─────────────
+  - id: siapa-pak-r
+    title: "Huruf R"
+    story: { file: story/langkah-10.md }
+    objective: >
+      Gabungkan semuanya dalam satu query: siapa pemilik nomor dari langkah 9 (lewat kartu_sim), dan berapa
+      kepemilikan efektifnya di PT Dirga Sakti Konstruksi (langkah 5)? Tampilkan nama, nomor_hp, dan persen
+      efektif.
+    concepts: [recursive-cte, self-join, cte, join]
+    relatedTables: [log_perangkat, kartu_sim, penduduk, kepemilikan_saham, perusahaan]
+    validator:
+      type: all
+      of:
+        - type: keyColumn
+          column: nama
+          compare: set
+          solution: &solusi-akhir |
+            WITH RECURSIVE rantai(nik, pid, persen) AS (
+              SELECT pemegang_nik, pemegang_perusahaan_id, persen
+              FROM kepemilikan_saham
+              WHERE perusahaan_id = (SELECT id FROM perusahaan WHERE nama = 'PT Dirga Sakti Konstruksi')
+              UNION ALL
+              SELECT k.pemegang_nik, k.pemegang_perusahaan_id, r.persen * k.persen / 100.0
+              FROM kepemilikan_saham AS k
+              JOIN rantai AS r ON k.perusahaan_id = r.pid
+            ),
+            efektif AS (
+              SELECT nik, SUM(persen) AS persen FROM rantai WHERE nik IS NOT NULL GROUP BY nik
+            ),
+            satu_ponsel AS (
+              SELECT DISTINCT b.nomor_hp
+              FROM log_perangkat AS a
+              JOIN log_perangkat AS b ON b.imei = a.imei AND b.nomor_hp <> a.nomor_hp
+              WHERE a.nomor_hp = '081122075590'
+                AND a.mulai < COALESCE(b.selesai, '9999-12-31')
+                AND b.mulai < COALESCE(a.selesai, '9999-12-31')
+            )
+            SELECT p.nama, s.nomor_hp, ROUND(e.persen, 1) AS persen_efektif
+            FROM satu_ponsel AS s
+            JOIN kartu_sim AS k ON k.nomor_hp = s.nomor_hp
+            JOIN penduduk AS p ON p.nik = k.nik
+            JOIN efektif AS e ON e.nik = p.nik;
+        - type: keyColumn
+          column: persen_efektif
+          compare: multiset
+          options: { decimals: 1 }
+          solution: *solusi-akhir
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: "WITH RECURSIVE rantai(nik, pid, persen) AS (SELECT pemegang_nik, pemegang_perusahaan_id, persen FROM kepemilikan_saham WHERE perusahaan_id = (SELECT id FROM perusahaan WHERE nama = 'PT Dirga Sakti Konstruksi') UNION ALL SELECT k.pemegang_nik, k.pemegang_perusahaan_id, r.persen * k.persen / 100.0 FROM kepemilikan_saham AS k JOIN rantai AS r ON k.perusahaan_id = r.pid), efektif AS (SELECT nik, SUM(persen) AS persen FROM rantai WHERE nik IS NOT NULL GROUP BY nik), satu_ponsel AS (SELECT DISTINCT b.nomor_hp FROM log_perangkat AS a JOIN log_perangkat AS b ON b.imei = a.imei AND b.nomor_hp <> a.nomor_hp WHERE a.nomor_hp = '081122075590') SELECT p.nama, s.nomor_hp, ROUND(e.persen, 1) AS persen_efektif FROM satu_ponsel AS s JOIN kartu_sim AS k ON k.nomor_hp = s.nomor_hp JOIN penduduk AS p ON p.nik = k.nik JOIN efektif AS e ON e.nik = p.nik"
+          message: "Dua orang, karena syarat tumpang tindih dari langkah 9 hilang. Orang yang hanya mewarisi ponsel lama tidak pernah memegang kartu korporat itu. Kembalikan syarat `a.mulai < COALESCE(b.selesai, ...)` dan `b.mulai < COALESCE(a.selesai, ...)`."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Langkah 5 memberi daftar pemilik DSK. Langkah 9 memberi nomor yang tinggal satu ponsel dengan kartu korporat. Siapa yang ada di keduanya?"
+      - level: 2
+        kind: tables
+        body: "Satu `WITH RECURSIVE` boleh berisi beberapa CTE dipisah koma: `rantai` (rekursif, dari langkah 5), `efektif` (SUM per nik), dan `satu_ponsel` (self-join langkah 9). Lalu `satu_ponsel` → `kartu_sim` (nomor_hp) → `penduduk` (nik) → `efektif` (nik)."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian akhirnya:"
+        insertSql: |
+          WITH RECURSIVE rantai(nik, pid, persen) AS (
+            SELECT pemegang_nik, pemegang_perusahaan_id, persen
+            FROM kepemilikan_saham
+            WHERE perusahaan_id = (SELECT id FROM perusahaan WHERE nama = 'PT Dirga Sakti Konstruksi')
+            UNION ALL
+            SELECT k.pemegang_nik, k.pemegang_perusahaan_id, r.persen * k.persen / 100.0
+            FROM kepemilikan_saham AS k
+            JOIN rantai AS r ON k.perusahaan_id = r.pid
+          ),
+          efektif AS (
+            SELECT nik, SUM(persen) AS persen FROM rantai WHERE nik IS NOT NULL GROUP BY nik
+          ),
+          satu_ponsel AS (
+            SELECT DISTINCT b.nomor_hp
+            FROM log_perangkat AS a
+            JOIN log_perangkat AS b ON b.imei = a.imei AND b.nomor_hp <> a.nomor_hp
+            WHERE a.nomor_hp = '081122075590'
+              AND a.mulai < COALESCE(b.selesai, '9999-12-31')
+              AND b.mulai < COALESCE(a.selesai, '9999-12-31')
+          )
+          SELECT p.nama, s.nomor_hp, ROUND(e.persen, 1) AS persen_efektif
+          FROM satu_ponsel AS s
+          JOIN kartu_sim AS k ON k.nomor_hp = ____
+          JOIN penduduk AS p ON p.nik = ____
+          JOIN efektif AS e ON e.nik = ____;
+      - level: 4
+        kind: solution
+        body: "Tiga CTE, tiga JOIN, satu nama."
+        insertSql: |
+          WITH RECURSIVE rantai(nik, pid, persen) AS (
+            SELECT pemegang_nik, pemegang_perusahaan_id, persen
+            FROM kepemilikan_saham
+            WHERE perusahaan_id = (SELECT id FROM perusahaan WHERE nama = 'PT Dirga Sakti Konstruksi')
+            UNION ALL
+            SELECT k.pemegang_nik, k.pemegang_perusahaan_id, r.persen * k.persen / 100.0
+            FROM kepemilikan_saham AS k
+            JOIN rantai AS r ON k.perusahaan_id = r.pid
+          ),
+          efektif AS (
+            SELECT nik, SUM(persen) AS persen FROM rantai WHERE nik IS NOT NULL GROUP BY nik
+          ),
+          satu_ponsel AS (
+            SELECT DISTINCT b.nomor_hp
+            FROM log_perangkat AS a
+            JOIN log_perangkat AS b ON b.imei = a.imei AND b.nomor_hp <> a.nomor_hp
+            WHERE a.nomor_hp = '081122075590'
+              AND a.mulai < COALESCE(b.selesai, '9999-12-31')
+              AND b.mulai < COALESCE(a.selesai, '9999-12-31')
+          )
+          SELECT p.nama, s.nomor_hp, ROUND(e.persen, 1) AS persen_efektif
+          FROM satu_ponsel AS s
+          JOIN kartu_sim AS k ON k.nomor_hp = s.nomor_hp
+          JOIN penduduk AS p ON p.nik = k.nik
+          JOIN efektif AS e ON e.nik = p.nik;
+    onComplete: "Satu nama. Nomor pribadinya dan nomor 'Pak R.' tinggal di satu ponsel. Ia menguasai 32,2% DSK lewat holding-nya, menaruh sopirnya sebagai pemilik terbesar di atas kertas, dan membayar Wisnu lewat perusahaan atas nama sopir itu. Saatnya membuat laporan."
+    suggestNote: { title: "Pemilik 085297104431 (satu ponsel dengan nomor Pak R.) punya 32,2% DSK", tags: [kesimpulan] }
+
+report:
+  suspects:
+    - id: pak-r
+      label: "Siapa Pak R.?"
+      answers: ["Respati Danurwenda"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Rasimin", note: "Rasimin sopir pribadi. Namanya dipinjam untuk saham PT Pandu Arta Niaga dan jabatan direktur utama, dan ia mewarisi ponsel lama bosnya. Kartu korporat itu sudah dicabut dua hari sebelum ponsel itu sampai ke tangannya." }
+    - { name: "Widuri Kartikasari", note: "Widuri komisaris dan pemegang 30% SWH, tapi nomornya tidak pernah satu ponsel dengan kartu korporat DSK." }
+    - { name: "Gregorius Haloho", note: "Gregorius yang membesuk Anjani dan menjaganya tetap diam, atas perintah atasannya. Ia tidak memegang saham DSK sama sekali." }
+    - { name: "Wisnu Adinegoro", note: "Wisnu Juru Kunci, yang menerima bayaran. Pak R. adalah orang yang membayarnya." }
+    - { name: "Anjani Rukmasari", note: "Anjani yang uangnya dibawa lari. Ia ditahan sejak akhir Juli dan diam karena takut." }
+    - { name: "Hendra Kusumawijaya", note: "Hendra pernah membesuk Anjani dan pernah menjadi klien Wisnu, tapi perusahaannya tidak ada hubungannya dengan DSK." }
+    - { name: "Rani Kusumadewi", note: "Nomor Bu Rani hanya mirip: 0812, bukan 0811. Ia klien Wisnu untuk perkara lain." }
+    - { name: "Hartono Simbolon", note: "Hartono direktur utama DSK yang menandatangani tagihan 'renovasi', tapi ia tidak memegang saham dan bukan pemegang kartu korporat itu." }
+    - { name: "Dimas Prakoso", note: "Dimas direktur utama SWH di atas kertas. Ia tidak memegang saham DSK." }
+    - { name: "Albertus Sitompul", note: "Albertus pengacara resmi Anjani." }
+    - { name: "Sumirah Hadiprojo", note: "'R. Sasmitaloka' adalah nama pelukis palsu di rekening atas KTP Sumirah. Sumirah 81 tahun dan tidak tahu apa-apa." }
+  defaultWrongNote: "Orang ini tidak terhubung dengan nomor 0811-2207-5590, kepemilikan PT Dirga Sakti Konstruksi, maupun pembayaran kepada Wisnu."
+  arrest:
+    scene: penangkapan-bukit-niaga
+    subtitle: "Ponselnya berdering di meja makan, dua kartu, satu layar. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

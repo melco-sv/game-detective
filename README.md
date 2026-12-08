@@ -38,6 +38,7 @@ npm run content:seed:ch08  # bangkitkan ulang seed SQL Bab 8 (deterministik, scr
 npm run content:seed:ch09  # bangkitkan ulang seed SQL Bab 9 (deterministik, scripts/seed/ch09.ts)
 npm run content:seed:ch10  # bangkitkan ulang seed SQL Bab 10 (deterministik, scripts/seed/ch10.ts)
 npm run content:seed:ch11  # bangkitkan ulang seed SQL Bab 11 (deterministik, scripts/seed/ch11.ts)
+npm run content:seed:ch12  # bangkitkan ulang seed SQL Bab 12 (deterministik, scripts/seed/ch12.ts)
 npm run build            # next build (output: 'export')
 ```
 
@@ -60,7 +61,8 @@ Mengikuti roadmap MVP di [docs/02-arsitektur.md §13.1](docs/02-arsitektur.md#13
 - **`content/chapters/09-lelang-terakhir-di-sekar-arum/`**: Bab 9 lengkap, penutup arc (10 step: LEFT JOIN anti-join, EXCEPT/INTERSECT, jendela waktu, recursive CTE pelacakan aliran dana berlapis dengan penjaga siklus `instr`, NOT EXISTS, self-join kartu keluarga), ±40.000 baris data dari generator ber-seed `scripts/seed/ch09.ts`, berlabel "Tema Dewasa", lolos semua `tests.yaml`.
 - **`content/chapters/10-kunci-tamu-menara-bahari/`**: Bab 10 lengkap, pembuka arc baru (10 step: membaca kolom JSON dengan `json_extract`/`->>`, `json_each` untuk array JSON, NOT EXISTS + JSON, pivot `SUM(CASE ...)` + HAVING, CTE dengan join jendela waktu), konsep baru `json` di detektor konsep dan Buku Saku, ±100.000 baris data dari generator ber-seed `scripts/seed/ch10.ts`, tanpa kekerasan, lolos semua `tests.yaml`.
 - **`content/chapters/11-titipan-untuk-para-saksi/`**: Bab 11 lengkap (10 step: LEFT JOIN + CASE, bingkai window `COUNT(*) OVER (... RANGE BETWEEN 600 PRECEDING AND CURRENT ROW)` dengan `unixepoch`, CTE + NOT EXISTS, subquery berkorelasi di SELECT, `LAG` untuk mendeteksi jeda, self-join rentang waktu untuk co-location sinyal ponsel + HAVING rasio), entri Buku Saku baru (LAG/LEAD, bingkai window, unixepoch), ±117.000 baris data dari generator ber-seed `scripts/seed/ch11.ts`, tanpa kekerasan, lolos semua `tests.yaml`.
-- Beranda (`/`, statistik bab & tantangan dihitung dari katalog hasil build) dan Papan Kasus minimal (`/kasus`, membaca katalog hasil build) — `next build` menghasilkan situs statis yang benar-benar memuat data Bab 1-11 dari pipeline konten.
+- **`content/chapters/12-huruf-r-di-halaman-terakhir/`**: Bab 12 lengkap (10 step: `REPLACE` bertumpuk untuk menormalkan nomor tulisan tangan, LEFT JOIN kartu SIM korporat tanpa NIK, `WITH RECURSIVE` kepemilikan saham berlapis dengan persen efektif, `INTERSECT`, subquery berkorelasi dengan jendela tanggal, window di atas agregat `SUM(SUM(...)) OVER ()`, self-join rentang waktu tumpang tindih dengan `COALESCE`, capstone multi-CTE), entri Buku Saku baru (REPLACE, UNION/INTERSECT/EXCEPT, COALESCE/IFNULL, rentang tumpang tindih), ±23.000 baris data dari generator ber-seed `scripts/seed/ch12.ts`, tanpa kekerasan, lolos semua `tests.yaml`.
+- Beranda (`/`, statistik bab & tantangan dihitung dari katalog hasil build) dan Papan Kasus minimal (`/kasus`, membaca katalog hasil build) — `next build` menghasilkan situs statis yang benar-benar memuat data Bab 1-12 dari pipeline konten.
 
 **Deviasi yang disengaja dari dokumen** (dicatat di komentar kode):
 - `scripts/build-content.ts` memakai `node:sqlite` (bawaan Node) untuk membangun DB saat build, bukan `@sqlite.org/sqlite-wasm` seperti runtime browser (ADR-02 aslinya minta mesin yang sama persis). Keduanya SQLite standar; risikonya ada di perilaku sangat spesifik-implementasi.

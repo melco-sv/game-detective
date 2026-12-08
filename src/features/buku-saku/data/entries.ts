@@ -145,6 +145,20 @@ export const BUKU_SAKU_ENTRIES: BukuSakuEntry[] = [
     example: "SELECT * FROM penduduk WHERE alamat IS NULL;",
   },
   {
+    id: "coalesce",
+    title: "COALESCE / IFNULL",
+    topic: "filter",
+    concepts: ["null"],
+    description:
+      "Mengembalikan nilai pertama yang tidak NULL. Berguna untuk mengganti NULL dengan nilai pengganti sebelum dibandingkan atau dihitung, misalnya tanggal selesai yang masih kosong.",
+    example: "SELECT nomor_hp, COALESCE(selesai, '9999-12-31') AS selesai FROM log_perangkat;",
+    dialect: {
+      sqlite: "COALESCE(a, b, ...) atau IFNULL(a, b)",
+      postgresql: "COALESCE(a, b, ...)",
+      mysql: "COALESCE(a, b, ...) atau IFNULL(a, b)",
+    },
+  },
+  {
     id: "and-or-not",
     title: "AND / OR / NOT",
     topic: "filter",
@@ -207,6 +221,21 @@ export const BUKU_SAKU_ENTRIES: BukuSakuEntry[] = [
     concepts: ["self-join"],
     description: "Menggabungkan tabel dengan dirinya sendiri — biasa dipakai untuk data berjenjang seperti atasan-bawahan.",
     example: "SELECT a.nama, b.nama AS atasan FROM pegawai a JOIN pegawai b ON a.atasan_id = b.id;",
+  },
+  {
+    id: "union-intersect-except",
+    title: "UNION / INTERSECT / EXCEPT",
+    topic: "join",
+    concepts: ["set-ops"],
+    description:
+      "Menggabungkan hasil dua SELECT yang kolomnya sebanding. UNION = ada di salah satu (duplikat dibuang; UNION ALL mempertahankannya), INTERSECT = ada di keduanya, EXCEPT = ada di yang pertama tapi tidak di yang kedua.",
+    example:
+      "SELECT nik_pengunjung FROM kunjungan_rutan INTERSECT SELECT nik FROM pengurus_perusahaan;",
+    dialect: {
+      sqlite: "UNION, UNION ALL, INTERSECT, EXCEPT",
+      postgresql: "Sama, ditambah INTERSECT ALL dan EXCEPT ALL",
+      mysql: "UNION sejak lama; INTERSECT dan EXCEPT baru ada sejak 8.0.31",
+    },
   },
 
   // ── Agregasi ───────────────────────────────────────────────────────
@@ -376,6 +405,16 @@ export const BUKU_SAKU_ENTRIES: BukuSakuEntry[] = [
       mysql: "UNIX_TIMESTAMP(waktu)",
     },
   },
+  {
+    id: "rentang-tumpang-tindih",
+    title: "Rentang waktu yang tumpang tindih",
+    topic: "tanggal-waktu",
+    concepts: ["date-time", "self-join"],
+    description:
+      "Dua rentang [mulai, selesai] bertumpang tindih bila masing-masing mulai sebelum yang lain selesai: a.mulai < b.selesai AND b.mulai < a.selesai. Bila selesai boleh NULL (masih berlangsung), ganti dulu dengan COALESCE, karena perbandingan dengan NULL tidak pernah TRUE.",
+    example:
+      "SELECT b.nomor_hp FROM log_perangkat a JOIN log_perangkat b ON b.imei = a.imei AND b.id <> a.id WHERE a.mulai < COALESCE(b.selesai, '9999-12-31') AND b.mulai < COALESCE(a.selesai, '9999-12-31');",
+  },
 
   // ── Teks ───────────────────────────────────────────────────────────
   {
@@ -414,6 +453,15 @@ export const BUKU_SAKU_ENTRIES: BukuSakuEntry[] = [
     concepts: ["string-fn"],
     description: "Mengambil sebagian teks mulai dari posisi tertentu.",
     example: "SELECT SUBSTR(nik, 1, 4) AS kode_wilayah FROM penduduk;",
+  },
+  {
+    id: "replace",
+    title: "REPLACE",
+    topic: "teks",
+    concepts: ["string-fn"],
+    description:
+      "Mengganti semua kemunculan sebuah potongan teks. Tumpuk beberapa REPLACE untuk merapikan data yang diketik bebas, misalnya membuang strip, spasi, dan titik dari nomor HP.",
+    example: "SELECT REPLACE(REPLACE(REPLACE(nomor_kontak, '-', ''), ' ', ''), '.', '') AS nomor FROM catatan_wisnu;",
   },
 
   // ── JSON ───────────────────────────────────────────────────────────
