@@ -165,6 +165,57 @@ export default function BerandaPage() {
               </div>
             ))}
           </div>
+
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
+            <div className="flex flex-col rounded-lg border border-primary/40 bg-surface-1 p-6">
+              <h3 className="text-lg font-bold text-text-primary">Dukung Pengembangan</h3>
+              <p className="mt-2 flex-1 text-sm text-text-secondary">
+                Detektif SQL gratis dan akan tetap gratis. Kalau game ini bermanfaat buatmu, kamu bisa
+                ikut mendukung lewat Saweria. Setiap dukungan dipakai untuk pengembangan ke depannya:
+                kasus baru, fitur baru, dan biaya menjaga situs tetap hidup.
+              </p>
+              <a
+                href="https://saweria.co/freenextshit"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-block self-start rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover"
+              >
+                Dukung lewat Saweria
+              </a>
+            </div>
+            <div className="flex flex-col rounded-lg border border-border-subtle p-6">
+              <h3 className="text-lg font-bold text-text-primary">Hubungi Pembuat</h3>
+              <p className="mt-2 text-sm text-text-secondary">
+                Punya saran, menemukan bug, atau ingin bekerja sama? Silakan hubungi saya.
+              </p>
+              <dl className="mt-4 space-y-2 text-sm">
+                <div className="flex gap-3">
+                  <dt className="w-20 shrink-0 text-text-muted">Email</dt>
+                  <dd>
+                    <a
+                      href="mailto:melco05lauwento.1@gmail.com"
+                      className="break-all text-primary underline-offset-2 hover:underline"
+                    >
+                      melco05lauwento.1@gmail.com
+                    </a>
+                  </dd>
+                </div>
+                <div className="flex gap-3">
+                  <dt className="w-20 shrink-0 text-text-muted">Instagram</dt>
+                  <dd>
+                    <a
+                      href="https://www.instagram.com/melco_lau"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline-offset-2 hover:underline"
+                    >
+                      @melco_lau
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
         </section>
 
         <section className="border-y border-border-subtle bg-surface-1">
