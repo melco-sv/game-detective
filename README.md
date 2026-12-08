@@ -13,7 +13,7 @@ Game web detektif berbahasa Indonesia, gratis penuh, untuk desktop. Pemain menca
 
 ## Menjalankan proyek
 
-Prasyarat: Node.js ≥ 20.
+Prasyarat: Node.js ≥ 22.13 (dibutuhkan `node:sqlite` untuk build konten; versi dikunci di `.node-version`).
 
 ```bash
 npm install
