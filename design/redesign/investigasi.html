@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Mockup Ruang Investigasi · Detektif SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d1220;--ed:#0a0f1b;--s1:#141a2a;--s2:#1b2336;--s3:#232d45;--line:#2e3a56;--line2:#5a6890;
+  --t1:#e9edf5;--t2:#a9b2c6;--t3:#909bb2;
+  --amber:#f2b84b;--amber2:#f7c96e;--on-amber:#1a1407;
+  --red:#ff5a5f;--green:#34d39e;--blue:#6aa5ff;--violet:#b99aff;--cyan:#8fd3f5;--num:#ff9a76;
+  --paper:#ebddbf;--paper-tab:#e0cfa8;--paper-line:#cdb98f;--on-paper:#2a2112;--paper-muted:#6b5a3a;
+  --stamp-red:#b3261e;--stamp-green:#1e6b4f;
+  --display:"Barlow Condensed",sans-serif;--ui:"Plus Jakarta Sans",system-ui,sans-serif;--mono:"JetBrains Mono",monospace;
+  --ease:cubic-bezier(.2,0,0,1);--emph:cubic-bezier(.05,.7,.1,1);--over:cubic-bezier(.34,1.56,.64,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{height:100vh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--t1);font-family:var(--ui);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(ellipse 50% 40% at 50% 0,rgba(242,184,75,.07),transparent 70%),var(--bg)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* ── HUD atas ── */
+.hud{height:60px;flex:none;display:flex;align-items:center;gap:18px;padding:0 16px;border-bottom:1px solid var(--line);background:rgba(13,18,32,.9);position:relative}
+.hud::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--amber),transparent);opacity:.5}
+.hud>*{white-space:nowrap;flex-shrink:0}
+.hud .chap{flex-shrink:1;min-width:0}
+.back{font-size:13px;color:var(--t2);display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:8px;border:1px solid var(--line)}
+.chap{display:flex;align-items:center;gap:12px}
+.chap .no{font-family:var(--display);font-weight:900;font-size:15px;letter-spacing:.1em;background:var(--amber);color:var(--on-amber);padding:4px 9px 3px;border-radius:4px 4px 4px 0;position:relative}
+.chap h1{overflow:hidden;text-overflow:ellipsis;font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.03em;text-transform:uppercase}
+.pips{display:flex;align-items:center;gap:6px;margin-left:8px}
+.pips span{white-space:nowrap}
+.pip{width:30px;height:8px;border-radius:2px;background:var(--s3);transform:skewX(-20deg)}
+.pip.done{background:var(--green)}
+.pip.now{background:var(--amber);box-shadow:0 0 12px var(--amber);animation:glow 1.6s ease-in-out infinite}
+.pips span{font-family:var(--mono);font-size:11px;color:var(--t3);margin-left:6px}
+.stat{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;padding:6px 10px;border-radius:8px;background:var(--s1);border:1px solid var(--line);color:var(--t2)}
+.stat b{color:var(--t1);font-weight:600}
+.stat .stars{color:var(--amber);letter-spacing:2px}
+.score{position:relative}
+.fly{position:absolute;right:-6px;top:-4px;font-family:var(--display);font-weight:800;font-size:18px;color:var(--green);animation:flyUp 1.6s 1.2s var(--emph) both}
+.spacer{flex:1}
+.nb{position:relative;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;padding:9px 14px;border-radius:8px;border:1.5px solid var(--line2);color:var(--t1)}
+.nb .cnt{display:grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--amber);color:var(--on-amber);font-size:11px;font-family:var(--mono);animation:bump .3s 2.4s var(--over)}
+.report{display:flex;align-items:center;gap:9px;font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:.08em;text-transform:uppercase;padding:9px 16px;border-radius:8px;background:var(--amber);color:var(--on-amber);box-shadow:0 6px 20px rgba(242,184,75,.25)}
+
+/* ── Tata letak 3 kolom ── */
+.room{flex:1;display:grid;grid-template-columns:330px 1fr 320px;gap:12px;padding:12px;min-height:0}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+
+/* kiri: briefing + quest log */
+.chief{display:flex;gap:12px;padding:14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(242,184,75,.07),transparent)}
+.avatar{flex:none;width:54px;height:54px;border-radius:10px;background:linear-gradient(160deg,#334166,#151c2e);border:2px solid var(--amber);display:grid;place-items:end center;overflow:hidden;position:relative}
+.avatar svg{width:46px}
+.avatar::after{content:"";position:absolute;right:3px;bottom:3px;width:9px;height:9px;border-radius:50%;background:var(--green);border:2px solid var(--s1)}
+.chief .who{font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--amber)}
+.chief .who small{color:var(--t3);font-family:var(--mono);font-size:10px;letter-spacing:.08em;margin-left:6px}
+.bubble{margin-top:4px;font-size:13px;line-height:1.5;color:var(--t1)}
+.bubble .tw{display:inline;background:linear-gradient(var(--t1),var(--t1)) no-repeat}
+.bubble .car{display:inline-block;width:7px;height:14px;background:var(--amber);vertical-align:-2px;animation:blink 1s steps(2) infinite}
+.qhead{display:flex;justify-content:space-between;align-items:baseline;padding:14px 14px 8px}
+.qhead h2{font-family:var(--display);font-weight:800;font-size:16px;letter-spacing:.14em;text-transform:uppercase;color:var(--t2)}
+.qhead span{font-family:var(--mono);font-size:11px;color:var(--green)}
+.bar{margin:0 14px;height:6px;border-radius:3px;background:var(--s3);overflow:hidden}
+.bar i{display:block;height:100%;width:50%;background:linear-gradient(90deg,var(--green),var(--amber));border-radius:3px;animation:fill 1s 1.4s var(--emph) both}
+.quests{list-style:none;padding:12px 10px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.q{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);font-size:13.5px;position:relative}
+.q .ic{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700}
+.q.done{color:var(--t3)}
+.q.done .ic{background:rgba(52,211,158,.15);color:var(--green);border:1px solid rgba(52,211,158,.5)}
+.q.done .t{text-decoration:line-through;text-decoration-color:rgba(144,155,178,.5)}
+.q .pts{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--t3)}
+.q.just .mini{position:absolute;right:10px;top:50%;font-family:var(--display);font-weight:900;font-size:13px;letter-spacing:.12em;color:var(--green);border:2px solid var(--green);border-radius:4px;padding:1px 6px;transform:translateY(-50%) rotate(-10deg);animation:stampMini .3s 1s var(--over) both}
+.q.locked{color:var(--t3);opacity:.6;border-style:dashed}
+.q.locked .ic{background:var(--s2)}
+.active{border-radius:4px 10px 10px 10px;background:var(--paper);color:var(--on-paper);padding:0;border:0;display:block;box-shadow:0 0 0 2px var(--amber),0 0 24px rgba(242,184,75,.3);animation:unlock .5s 1.6s var(--emph) both;position:relative;margin-top:6px}
+.active::before{content:"TUGAS AKTIF";position:absolute;top:-17px;left:0;background:var(--amber);color:var(--on-amber);font-family:var(--display);font-weight:800;font-size:11px;letter-spacing:.14em;padding:2px 10px;border-radius:4px 4px 0 0}
+.active .top{display:flex;align-items:center;gap:10px;padding:12px 14px 0}
+.active .ic{background:var(--on-paper);color:var(--amber)}
+.active h3{font-family:var(--display);font-weight:800;font-size:22px;text-transform:uppercase;line-height:1}
+.active .story{padding:8px 14px 0;font-size:12.5px;line-height:1.55;color:var(--paper-muted)}
+.active .obj{margin:10px 14px 0;padding:10px 12px;border:1.5px dashed var(--paper-line);border-radius:6px;font-size:13px;line-height:1.5;font-weight:600}
+.chips{display:flex;gap:6px;padding:10px 14px 14px}
+.chip{font-family:var(--mono);font-size:11px;padding:3px 8px;border-radius:4px;background:var(--on-paper);color:var(--paper)}
+.chip.new{background:var(--stamp-red);color:#fff}
+
+/* tengah: terminal */
+.center{display:flex;flex-direction:column;gap:12px;min-height:0}
+.term{flex:none}
+.termh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--s2)}
+.dots{display:flex;gap:6px;margin:0 6px}.dots i{width:10px;height:10px;border-radius:50%}
+.tab{font-family:var(--mono);font-size:12px;padding:6px 12px;border-radius:6px;color:var(--t3)}
+.tab.on{background:var(--ed);color:var(--t1);box-shadow:inset 0 -2px var(--amber)}
+.run{margin-left:auto;display:flex;align-items:center;gap:10px;background:var(--amber);color:var(--on-amber);font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:.08em;text-transform:uppercase;padding:7px 14px;border-radius:7px;position:relative;overflow:hidden}
+.run kbd{font-family:var(--mono);font-size:10px;font-weight:600;border:1.5px solid rgba(26,20,7,.35);border-radius:4px;padding:2px 6px;letter-spacing:0}
+.run::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%);background-size:250% 100%;animation:shine 3s 3s infinite}
+.code{background:var(--ed);padding:12px 0;font-family:var(--mono);font-size:13.5px;line-height:1.8;position:relative;overflow:hidden}
+.code::before{/* scanline halus */content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px)}
+.l{display:flex;white-space:pre}
+.l .n{width:44px;text-align:right;padding-right:16px;color:#4a5677;flex:none}
+.l.cur{background:rgba(242,184,75,.05)}
+.k{color:var(--amber)}.s{color:var(--green)}.c{color:var(--cyan)}.o{color:var(--violet)}.u{color:var(--num)}.f{color:var(--blue)}
+.caret{display:inline-block;width:2px;height:18px;background:var(--amber);vertical-align:-4px;animation:blink 1s steps(2) infinite}
+.sbar{display:flex;gap:16px;padding:6px 14px;font-family:var(--mono);font-size:11px;color:var(--t3);border-top:1px solid var(--line);background:var(--s1)}
+.sbar .ok{color:var(--green)}
+.sbar .r{margin-left:auto}
+.progress{height:2px;background:var(--amber);transform-origin:left;animation:runbar .7s .2s var(--ease) both}
+
+/* hasil */
+.results{flex:1;min-height:0;position:relative}
+.win{display:flex;align-items:center;gap:14px;padding:12px 16px;background:linear-gradient(90deg,rgba(52,211,158,.18),rgba(52,211,158,.04));border-bottom:1px solid rgba(52,211,158,.35);animation:dropIn .4s .9s var(--emph) both;position:relative;overflow:hidden}
+.win .chk{flex:none;width:36px;height:36px}
+.win .chk circle{fill:rgba(52,211,158,.15);stroke:var(--green);stroke-width:2}
+.win .chk path{fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;animation:draw .4s 1.2s var(--ease) forwards}
+.win h4{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.06em;text-transform:uppercase;color:var(--green);line-height:1}
+.win p{font-size:13px;color:var(--t2);margin-top:3px}
+.win .plus{margin-left:auto;font-family:var(--display);font-weight:900;font-size:34px;color:var(--amber);text-shadow:0 0 18px rgba(242,184,75,.5);animation:pop .4s 1.3s var(--over) both}
+.win .next{font-family:var(--display);font-weight:800;font-size:15px;letter-spacing:.08em;text-transform:uppercase;padding:8px 12px;border-radius:7px;border:1.5px solid var(--green);color:var(--green)}
+.spark{position:absolute;width:6px;height:6px;border-radius:1px;animation:spark 1s 1.2s ease-out both}
+.rmeta{display:flex;align-items:center;gap:14px;padding:10px 16px;font-size:12px;color:var(--t3);font-family:var(--mono)}
+.rmeta b{color:var(--t1)}
+.rmeta .act{margin-left:auto;display:flex;gap:8px}
+.rmeta .act button{font-family:var(--ui);font-size:12px;font-weight:700;padding:6px 10px;border-radius:6px;border:1px solid var(--line2);color:var(--t1)}
+.rmeta .act button.hl{border-color:var(--amber);color:var(--amber);background:rgba(242,184,75,.08)}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px}
+th{text-align:left;font-size:10.5px;letter-spacing:.12em;color:var(--t3);font-weight:600;padding:8px 16px;background:var(--s2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+td{padding:10px 16px;border-bottom:1px solid rgba(46,58,86,.6);color:var(--t2)}
+td:first-child{color:#4a5677;width:44px}
+tbody tr{animation:rowIn .3s var(--emph) both}
+tbody tr:hover td{background:var(--s2)}
+tr.sus td{color:var(--t1)}
+tr.sus td:nth-child(2)::after{content:"DUA BUDI?";margin-left:10px;font-family:var(--display);font-weight:800;font-size:11px;letter-spacing:.1em;color:var(--red);border:1.5px solid var(--red);border-radius:3px;padding:0 5px}
+.assist{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:9px;background:var(--s2);border:1px solid var(--line);font-size:13px;color:var(--t2);animation:fadeUp .4s 2s var(--emph) both}
+.assist b{color:var(--amber)}
+.assist .bot{flex:none;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:rgba(242,184,75,.12);color:var(--amber);font-family:var(--mono);font-size:12px;font-weight:700}
+
+/* kanan */
+.tabs{display:flex;position:relative;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:12px 6px;font-family:var(--display);font-weight:800;font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--t3)}
+.tabs button.on{color:var(--amber)}
+.tabs button .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--violet);margin-left:5px;vertical-align:2px;animation:pop .3s 2.6s var(--over) both}
+.tabs .ind{position:absolute;bottom:-1px;left:0;width:33.33%;height:2px;background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.search{margin:12px;padding:9px 12px;border-radius:8px;background:var(--ed);border:1px solid var(--line);font-size:12.5px;color:var(--t3)}
+.drawers{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.dr{border:1px solid var(--line);border-radius:9px;background:var(--s2);overflow:hidden}
+.dr .hd{display:flex;align-items:center;gap:10px;padding:10px 12px;font-family:var(--mono);font-size:13px}
+.dr .hd .tico{width:26px;height:20px;border-radius:4px;background:var(--s3);display:grid;place-items:center;font-size:11px;color:var(--t2)}
+.dr .hd small{margin-left:auto;color:var(--t3);font-size:11px}
+.dr.open{border-color:rgba(242,184,75,.5)}
+.dr.open .hd{background:rgba(242,184,75,.08);color:var(--amber)}
+.dr.open .hd .tico{background:var(--amber);color:var(--on-amber)}
+.cols{list-style:none;padding:4px 0 8px}
+.cols li{display:flex;justify-content:space-between;padding:5px 14px 5px 48px;font-family:var(--mono);font-size:12px;color:var(--t2);position:relative}
+.cols li::before{content:"";position:absolute;left:24px;top:0;bottom:0;border-left:1px dashed var(--line2)}
+.cols li em{font-style:normal;font-size:10px;color:var(--t3);background:var(--ed);padding:1px 6px;border-radius:3px}
+.cols li.hot{color:var(--t1)}.cols li.hot em{color:var(--amber)}
+.hintcard{margin:0 12px 12px;padding:12px;border-radius:10px;border:1px solid rgba(185,154,255,.4);background:rgba(185,154,255,.07);font-size:12.5px;color:var(--t2);line-height:1.5;animation:fadeUp .4s 2.6s var(--emph) both}
+.hintcard b{color:var(--violet);font-family:var(--display);font-size:14px;letter-spacing:.1em;text-transform:uppercase;display:block}
+
+/* toast simpan */
+.toast{position:fixed;left:354px;bottom:20px;display:none}
+
+@keyframes blink{50%{opacity:0}}
+@keyframes glow{50%{box-shadow:0 0 2px var(--amber)}}
+@keyframes flyUp{0%{opacity:0;transform:translateY(10px)}20%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
+@keyframes bump{50%{transform:scale(1.3)}}
+@keyframes fill{from{width:25%}}
+@keyframes stampMini{0%{opacity:0;transform:translateY(-50%) rotate(-10deg) scale(2)}100%{opacity:1}}
+@keyframes unlock{0%{opacity:.4;transform:scale(.97)}60%{box-shadow:0 0 0 2px var(--amber),0 0 40px rgba(242,184,75,.6)}100%{opacity:1}}
+@keyframes shine{0%{background-position:150% 0}40%,100%{background-position:-50% 0}}
+@keyframes runbar{0%{transform:scaleX(0);opacity:1}90%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes dropIn{from{opacity:0;transform:translateY(-14px)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{0%{opacity:0;transform:scale(.3)}100%{opacity:1;transform:none}}
+@keyframes spark{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(200deg)}}
+@keyframes rowIn{from{opacity:0;transform:translateY(6px)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.win .chk path{stroke-dashoffset:0}.fly,.spark{display:none}}
+</style>
+</head>
+<body>
+
+<header class="hud">
+  <span class="back">◂ Papan Kasus</span>
+  <div class="chap"><span class="no">BAB 01</span><h1>Raibnya Batik Tulis Sang Maestro</h1></div>
+  <div class="pips" aria-label="Langkah 3 dari 4"><i class="pip done"></i><i class="pip done"></i><i class="pip done"></i><i class="pip now"></i><span>LANGKAH 4/4</span></div>
+  <div class="spacer"></div>
+  <span class="stat">⏱ <b>07:42</b></span>
+  <span class="stat score">POIN <b>420</b> <span class="stars">★★☆</span><span class="fly">+150</span></span>
+  <button class="nb">▤ Buku Catatan <span class="cnt">3</span></button>
+  <button class="report">⚑ Ajukan Laporan</button>
+</header>
+
+<div class="room">
+  <!-- KIRI -->
+  <aside class="panel">
+    <div class="chief">
+      <div class="avatar"><svg viewBox="0 0 46 46"><circle cx="23" cy="17" r="10" fill="#0b0f1a"/><path d="M3 46c1-14 9-20 20-20s19 6 20 20z" fill="#0b0f1a"/><path d="M13 14c2-8 18-8 20 0-6-3-14-3-20 0z" fill="#f2b84b"/></svg></div>
+      <div><div class="who">Bu Laras<small>KEPALA UNIT</small></div>
+        <p class="bubble">"Tiga orang keluar lewat pintu samping. Dua di antaranya bernama Budi. Cek siapa mereka sebenarnya."<span class="car"></span></p></div>
+    </div>
+    <div class="qhead"><h2>Daftar Misi</h2><span>3/4 selesai</span></div>
+    <div class="bar"><i style="width:75%"></i></div>
+    <ul class="quests">
+      <li class="q done"><span class="ic">✓</span><span class="t">Buka arsip laporan</span><span class="pts">100</span></li>
+      <li class="q done"><span class="ic">✓</span><span class="t">Pintu samping</span><span class="pts">170</span></li>
+      <li class="q done just"><span class="ic">✓</span><span class="t">Yang terakhir keluar</span><span class="mini">SELESAI</span></li>
+      <li class="q active">
+        <div class="top"><span class="ic" style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:15px">4</span><h3>Dua Budi</h3></div>
+        <p class="story">Ada dua Budi di buku tamu. Hanya satu yang bekerja di galeri, dan hari itu seharusnya ia libur.</p>
+        <p class="obj">Periksa kedua Budi di <b>pegawai_galeri</b> memakai NIK dari langkah sebelumnya. Tampilkan nama, jabatan, dan hari_libur.</p>
+        <div class="chips"><span class="chip">WHERE</span><span class="chip new">BARU · IN</span></div>
+      </li>
+      <li class="q locked"><span class="ic">🔒</span><span>Laporan polisi</span><span class="pts">???</span></li>
+    </ul>
+  </aside>
+
+  <!-- TENGAH -->
+  <main class="center">
+    <section class="panel term">
+      <div class="termh">
+        <span class="dots"><i style="background:#ff5a5f"></i><i style="background:#f2b84b"></i><i style="background:#34d39e"></i></span>
+        <span class="tab on">query_1.sql</span><span class="tab">query_2.sql</span><span class="tab">+</span>
+        <button class="run">▶ Jalankan <kbd>Ctrl ↵</kbd></button>
+      </div>
+      <div class="progress"></div>
+      <div class="code">
+        <div class="l"><span class="n">1</span><span><span class="k">SELECT</span> nama, nik, jam_keluar</span></div>
+        <div class="l"><span class="n">2</span><span><span class="k">FROM</span> buku_tamu</span></div>
+        <div class="l"><span class="n">3</span><span><span class="k">WHERE</span> tanggal <span class="o">=</span> <span class="s">'2026-06-13'</span></span></div>
+        <div class="l"><span class="n">4</span><span>  <span class="k">AND</span> pintu <span class="o">=</span> <span class="s">'samping'</span></span></div>
+        <div class="l"><span class="n">5</span><span>  <span class="k">AND</span> jam_keluar <span class="k">BETWEEN</span> <span class="s">'21:00'</span> <span class="k">AND</span> <span class="s">'21:40'</span></span></div>
+        <div class="l"><span class="n">6</span><span><span class="k">ORDER BY</span> jam_keluar <span class="k">DESC</span></span></div>
+        <div class="l cur"><span class="n">7</span><span><span class="k">LIMIT</span> <span class="u">3</span>;<span class="caret"></span></span></div>
+      </div>
+      <div class="sbar"><span class="ok">● SQLite 3.46</span><span>Mode baca saja</span><span class="r">Baris 7, Kolom 10</span></div>
+    </section>
+
+    <section class="panel results">
+      <div class="win">
+        <svg class="chk" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><path d="M11 18.5l5 5 9-10"/></svg>
+        <div><h4>Bukti Ditemukan!</h4><p>Langkah 3 selesai · Tanpa petunjuk · 0:58</p></div>
+        <span class="plus">+150</span>
+        <button class="next">Langkah berikutnya ▸</button>
+        <i class="spark" style="left:70%;top:50%;background:#f2b84b;--x:40px;--y:-30px"></i><i class="spark" style="left:72%;top:50%;background:#34d39e;--x:-30px;--y:-26px"></i><i class="spark" style="left:71%;top:50%;background:#f7c96e;--x:20px;--y:30px"></i><i class="spark" style="left:70%;top:50%;background:#b99aff;--x:-44px;--y:18px"></i>
+      </div>
+      <div class="rmeta"><span><b>3 baris</b> · 0,02 dtk</span><div class="act"><button class="hl">✎ Simpan ke Catatan</button><button>Salin CSV</button></div></div>
+      <table>
+        <thead><tr><th>#</th><th>NAMA</th><th>NIK</th><th>JAM_KELUAR</th></tr></thead>
+        <tbody>
+          <tr class="sus" style="animation-delay:1s"><td>1</td><td>Budi Santoso</td><td>3271…7731</td><td>21:37</td></tr>
+          <tr class="sus" style="animation-delay:1.06s"><td>2</td><td>Budi Hartono</td><td>3271…2208</td><td>21:31</td></tr>
+          <tr style="animation-delay:1.12s"><td>3</td><td>Dimas Prakoso</td><td>3271…1190</td><td>21:22</td></tr>
+        </tbody>
+      </table>
+      <div class="assist"><span class="bot">⌕</span><span><b>Asisten:</b> Urutan sudah benar, dari yang paling akhir keluar. Catat NIK kedua Budi untuk langkah berikutnya.</span></div>
+    </section>
+  </main>
+
+  <!-- KANAN -->
+  <aside class="panel">
+    <div class="tabs"><button class="on">Skema</button><button>Bantuan<span class="dot"></span></button><button>Buku Saku</button><span class="ind"></span></div>
+    <div class="search">⌕ Cari tabel atau kolom…</div>
+    <div class="drawers">
+      <div class="dr"><div class="hd"><span class="tico">▦</span>laporan_kejadian<small>6 kolom</small></div></div>
+      <div class="dr open"><div class="hd"><span class="tico">▦</span>buku_tamu<small>8 kolom</small></div>
+        <ul class="cols"><li>id<em>INTEGER</em></li><li>tanggal<em>TEXT</em></li><li class="hot">nama<em>TEXT</em></li><li class="hot">nik<em>TEXT</em></li><li>keperluan<em>TEXT</em></li><li>jam_masuk<em>TEXT</em></li><li class="hot">jam_keluar<em>TEXT</em></li><li>pintu<em>TEXT</em></li></ul></div>
+      <div class="dr"><div class="hd"><span class="tico">▦</span>pegawai_galeri<small>4 kolom</small></div></div>
+      <div class="dr"><div class="hd"><span class="tico">▦</span>penduduk<small>7 kolom</small></div></div>
+    </div>
+    <div class="hintcard"><b>Butuh arah?</b>Petunjuk level 1 tersedia gratis untuk langkah 4. Level berikutnya mengurangi poin.</div>
+  </aside>
+</div>
+</body>
+</html>

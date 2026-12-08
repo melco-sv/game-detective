@@ -317,37 +317,90 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
     );
   }
 
+  const totalPoints = manifest.steps.reduce((sum, s) => sum + (steps[s.id]?.completed ? (steps[s.id]?.points ?? 0) : 0), 0);
+  const rightTabs = ["skema", "bantuan", "buku-saku"] as const;
+  const rightTabIndex = rightTabs.indexOf(rightTab);
+  const celebrated = suggestedStepId && !saveNoteOpen ? manifest.steps.find((s) => s.id === suggestedStepId) : undefined;
+  const celebratedPoints = celebrated ? (steps[celebrated.id]?.points ?? 0) : 0;
+  const hintOffered = activeRuntime.hint.status === "offering";
+
   return (
-    <div className="flex h-screen flex-col bg-bg-base">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border-subtle px-4">
-        <div className="flex items-center gap-4">
-          <Link href="/kasus" className="text-sm text-text-secondary hover:text-text-primary">
-            &larr; Papan Kasus
-          </Link>
-          <span className="font-display text-lg font-bold text-text-primary">
-            Bab {manifest.order} &middot; {manifest.title}
+    <div className="flex h-screen flex-col bg-[radial-gradient(ellipse_50%_40%_at_50%_0,rgba(242,184,75,.07),transparent_70%)] bg-bg-base">
+      <header className="relative flex h-[60px] shrink-0 items-center gap-4 border-b border-border-subtle bg-bg-base/90 px-4 after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-gradient-to-r after:from-transparent after:via-primary/50 after:to-transparent">
+        <Link
+          href="/kasus"
+          className="shrink-0 rounded-lg border border-border-subtle px-2.5 py-1.5 text-[13px] text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
+        >
+          &#9666; Papan Kasus
+        </Link>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="shrink-0 rounded-[4px_4px_4px_0] bg-primary px-2 pb-0.5 pt-1 font-display text-[15px] font-black tracking-[0.1em] text-on-primary">
+            BAB {String(manifest.order).padStart(2, "0")}
           </span>
-          <span className="rounded-full bg-surface-2 px-3 py-1 font-mono text-xs text-text-secondary">
-            Step {completedStepIds.size + (completedStepIds.has(activeStep.id) ? 0 : 1)}/{manifest.steps.length}
+          <h1 className="truncate font-display text-[22px] font-extrabold uppercase tracking-[0.03em] text-text-primary">
+            {manifest.title}
+          </h1>
+        </div>
+        <div
+          className="flex shrink-0 items-center gap-1.5"
+          role="img"
+          aria-label={`Langkah ${completedStepIds.size + (completedStepIds.has(activeStep.id) ? 0 : 1)} dari ${manifest.steps.length}`}
+        >
+          {manifest.steps.map((s) => (
+            <i
+              key={s.id}
+              className={`h-2 w-6 -skew-x-[20deg] rounded-[2px] transition-colors duration-300 ${
+                s.id === activeStep.id
+                  ? "g-glow-pulse bg-primary shadow-[0_0_12px_var(--primary)]"
+                  : completedStepIds.has(s.id)
+                    ? "bg-success"
+                    : "bg-surface-3"
+              }`}
+            />
+          ))}
+          <span className="ml-1.5 font-mono text-[11px] text-text-muted tabular-nums">
+            LANGKAH {completedStepIds.size + (completedStepIds.has(activeStep.id) ? 0 : 1)}/{manifest.steps.length}
           </span>
-          <span className="font-mono text-xs tabular-nums text-text-muted">{timer}</span>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setNotesDrawerOpen(true)}
-            className="rounded-md border border-border-strong px-3 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-2 hover:text-text-primary"
-          >
-            Buku Catatan{noteCount > 0 ? ` (${noteCount})` : ""}
-          </button>
-          <button
-            type="button"
-            onClick={() => setReportOpen(true)}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover"
-          >
-            Ajukan Laporan
-          </button>
-        </div>
+        <div className="flex-1" />
+        <span className="flex shrink-0 items-center gap-2 rounded-lg border border-border-subtle bg-surface-1 px-2.5 py-1.5 font-mono text-[13px] text-text-secondary">
+          <span aria-hidden="true">&#9201;</span>
+          <b className="font-semibold text-text-primary tabular-nums">{timer}</b>
+        </span>
+        <span className="relative flex shrink-0 items-center gap-2 rounded-lg border border-border-subtle bg-surface-1 px-2.5 py-1.5 font-mono text-[13px] text-text-secondary">
+          POIN <b className="font-semibold text-text-primary tabular-nums">{totalPoints}</b>
+          {celebrated && celebratedPoints > 0 ? (
+            <span
+              key={celebrated.id}
+              className="g-fly-up pointer-events-none absolute -right-1 -top-1 font-display text-lg font-extrabold text-success"
+              aria-hidden="true"
+            >
+              +{celebratedPoints}
+            </span>
+          ) : null}
+        </span>
+        <button
+          type="button"
+          onClick={() => setNotesDrawerOpen(true)}
+          className="flex shrink-0 items-center gap-2 rounded-lg border-[1.5px] border-border-strong px-3 py-2 text-[13px] font-bold text-text-primary transition-colors hover:border-primary hover:bg-surface-2"
+        >
+          Buku Catatan
+          {noteCount > 0 ? (
+            <span
+              key={noteCount}
+              className="g-bump grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 font-mono text-[11px] text-on-primary tabular-nums"
+            >
+              {noteCount}
+            </span>
+          ) : null}
+        </button>
+        <button
+          type="button"
+          onClick={() => setReportOpen(true)}
+          className="shrink-0 rounded-lg bg-primary px-4 py-2 font-display text-[17px] font-extrabold uppercase tracking-[0.08em] text-on-primary shadow-[0_6px_20px_rgba(242,184,75,.25)] transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary-hover"
+        >
+          &#9873; Ajukan Laporan
+        </button>
       </header>
 
       {engineError ? (
@@ -365,108 +418,187 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
           </button>
         </div>
       ) : !engineInfo ? (
-        <div className="border-b border-border-subtle bg-surface-1 px-4 py-2 text-sm text-text-secondary">
+        <div className="relative overflow-hidden border-b border-border-subtle bg-surface-1 px-4 py-2 text-sm text-text-secondary">
           Menyiapkan mesin database kasus…
+          <span className="g-indeterminate absolute inset-x-0 bottom-0 h-0.5" aria-hidden="true" />
         </div>
       ) : null}
 
-      <div className="grid flex-1 grid-cols-[320px_1fr_320px] overflow-hidden">
-        <aside className="overflow-hidden border-r border-border-subtle">
+      <div className="grid min-h-0 flex-1 grid-cols-[320px_1fr_320px] gap-3 p-3">
+        <aside className="overflow-hidden rounded-xl border border-border-subtle bg-surface-1">
           <MissionPanel
             steps={manifest.steps}
             runtimes={steps}
             completedStepIds={completedStepIds}
             activeStepId={activeStepId}
             onSelectStep={setActiveStep}
+            justCompletedStepId={suggestedStepId}
           />
         </aside>
 
-        <main className="flex flex-col gap-2 overflow-hidden p-3">
-          <div className="flex items-center justify-between gap-3">
-            <div role="tablist" aria-label="Tab editor" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
-              {activeRuntime.tabs.map((tab) => {
-                const isActive = tab.id === activeRuntime.activeTabId;
-                return (
-                  <div
-                    key={tab.id}
-                    className={`flex shrink-0 items-center rounded font-mono text-xs ${
-                      isActive
-                        ? "bg-surface-2 text-text-primary ring-1 ring-primary/50"
-                        : "text-text-muted hover:bg-surface-2 hover:text-text-secondary"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => {
-                        setEditorFocusRequested(true);
-                        selectTab(activeStep.id, tab.id);
-                      }}
-                      className={`py-1 ${activeRuntime.tabs.length > 1 ? "pl-3 pr-1" : "px-3"}`}
-                    >
-                      {tab.name}
-                    </button>
-                    {activeRuntime.tabs.length > 1 ? (
-                      <button
-                        type="button"
-                        aria-label={`Tutup ${tab.name}`}
-                        title={`Tutup ${tab.name}`}
-                        onClick={() => handleCloseTab(tab.id)}
-                        className="mr-1 rounded px-1 leading-none text-text-muted hover:bg-surface-3 hover:text-text-primary"
+        <main className="flex min-w-0 flex-col gap-3 overflow-hidden">
+          <section className="shrink-0 overflow-hidden rounded-xl border border-border-subtle bg-bg-editor">
+            <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-surface-2 px-2.5 py-2">
+              <div className="flex min-w-0 items-center gap-1">
+                <span className="mx-1.5 flex shrink-0 gap-1.5" aria-hidden="true">
+                  <i className="h-2.5 w-2.5 rounded-full bg-danger" />
+                  <i className="h-2.5 w-2.5 rounded-full bg-primary" />
+                  <i className="h-2.5 w-2.5 rounded-full bg-success" />
+                </span>
+                <div role="tablist" aria-label="Tab editor" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+                  {activeRuntime.tabs.map((tab) => {
+                    const isActive = tab.id === activeRuntime.activeTabId;
+                    return (
+                      <div
+                        key={tab.id}
+                        className={`flex shrink-0 items-center rounded-md font-mono text-xs transition-colors ${
+                          isActive
+                            ? "bg-bg-editor text-text-primary shadow-[inset_0_-2px_var(--primary)]"
+                            : "text-text-muted hover:bg-surface-3 hover:text-text-secondary"
+                        }`}
                       >
-                        ×
-                      </button>
-                    ) : null}
-                  </div>
-                );
-              })}
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() => {
+                            setEditorFocusRequested(true);
+                            selectTab(activeStep.id, tab.id);
+                          }}
+                          className={`py-1.5 ${activeRuntime.tabs.length > 1 ? "pl-3 pr-1" : "px-3"}`}
+                        >
+                          {tab.name}
+                        </button>
+                        {activeRuntime.tabs.length > 1 ? (
+                          <button
+                            type="button"
+                            aria-label={`Tutup ${tab.name}`}
+                            title={`Tutup ${tab.name}`}
+                            onClick={() => handleCloseTab(tab.id)}
+                            className="mr-1 rounded px-1 leading-none text-text-muted hover:bg-surface-3 hover:text-text-primary"
+                          >
+                            ×
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    aria-label="Tambah tab query"
+                    title={
+                      activeRuntime.tabs.length >= MAX_EDITOR_TABS
+                        ? `Maksimal ${MAX_EDITOR_TABS} tab`
+                        : "Tambah tab query baru"
+                    }
+                    onClick={() => {
+                      setEditorFocusRequested(true);
+                      addTab(activeStep.id);
+                    }}
+                    disabled={activeRuntime.tabs.length >= MAX_EDITOR_TABS}
+                    className="shrink-0 rounded px-2 py-1 font-mono text-sm leading-none text-text-muted hover:bg-surface-3 hover:text-text-primary disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
               <button
                 type="button"
-                aria-label="Tambah tab query"
-                title={
-                  activeRuntime.tabs.length >= MAX_EDITOR_TABS
-                    ? `Maksimal ${MAX_EDITOR_TABS} tab`
-                    : "Tambah tab query baru"
-                }
-                onClick={() => {
-                  setEditorFocusRequested(true);
-                  addTab(activeStep.id);
-                }}
-                disabled={activeRuntime.tabs.length >= MAX_EDITOR_TABS}
-                className="shrink-0 rounded px-2 py-1 font-mono text-sm leading-none text-text-muted hover:bg-surface-2 hover:text-text-primary disabled:opacity-40 disabled:hover:bg-transparent"
+                onClick={runFromEditor}
+                disabled={!engineInfo || activeRuntime.running}
+                className="g-shine flex shrink-0 items-center gap-2.5 rounded-md bg-primary px-3.5 py-1.5 font-display text-[17px] font-extrabold uppercase tracking-[0.08em] text-on-primary transition-[transform,background-color] hover:bg-primary-hover active:scale-[0.97] disabled:opacity-50"
               >
-                +
+                <span aria-hidden="true">&#9654;</span>
+                {activeRuntime.running ? "Menjalankan…" : "Jalankan"}
+                <kbd className="rounded border-[1.5px] border-on-primary/35 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-normal">
+                  Ctrl ↵
+                </kbd>
               </button>
             </div>
-            <button
-              type="button"
-              onClick={runFromEditor}
-              disabled={!engineInfo || activeRuntime.running}
-              className="flex shrink-0 items-center gap-2 rounded-md bg-primary px-4 py-1.5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+            <div className="relative h-0.5" aria-hidden="true">
+              {activeRuntime.running ? <span className="g-indeterminate absolute inset-0" /> : null}
+            </div>
+
+            <SqlEditor
+              // Satu instance CodeMirror per tab: riwayat undo & posisi kursor
+              // tidak tercampur saat berpindah tab.
+              key={`${activeStep.id}:${activeRuntime.activeTabId}`}
+              editorRef={editorRef}
+              autoFocus={editorFocusRequested}
+              value={activeRuntime.sql}
+              onChange={(value) => setSql(activeStep.id, value)}
+              onRun={handleRun}
+              tables={manifest.database.tables}
+            />
+
+            <div className="flex gap-4 border-t border-border-subtle bg-surface-1 px-3.5 py-1.5 font-mono text-[11px] text-text-muted">
+              {engineInfo ? (
+                <>
+                  <span className="text-success">&#9679; SQLite {engineInfo.sqliteVersion}</span>
+                  <span>Mode baca saja</span>
+                  <span className="ml-auto">Ctrl+Enter: jalankan query di kursor</span>
+                </>
+              ) : (
+                "…"
+              )}
+            </div>
+          </section>
+
+          {celebrated ? (
+            <div
+              key={celebrated.id}
+              className="g-banner-in relative flex shrink-0 items-center gap-3.5 overflow-hidden rounded-xl border border-success/40 bg-gradient-to-r from-success/20 to-success/5 px-4 py-3"
+              role="status"
             >
-              {activeRuntime.running ? "Menjalankan…" : "Jalankan Query"}
-              <kbd className="rounded bg-on-primary/10 px-1.5 py-0.5 font-mono text-[10px]">Ctrl ↵</kbd>
-            </button>
-          </div>
+              <svg viewBox="0 0 36 36" className="h-9 w-9 shrink-0" aria-hidden="true">
+                <circle cx="18" cy="18" r="16" fill="rgba(52,211,158,.15)" stroke="var(--success)" strokeWidth="2" />
+                <path
+                  d="M11 18.5l5 5 9-10"
+                  className="g-draw"
+                  fill="none"
+                  stroke="var(--success)"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray="30"
+                  strokeDashoffset="30"
+                  style={{ animationDelay: "0.2s", animationDuration: "0.4s" }}
+                />
+              </svg>
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-[22px] font-extrabold uppercase leading-none tracking-[0.06em] text-success">
+                  Bukti Ditemukan!
+                </p>
+                <p className="mt-1 truncate text-[13px] text-text-secondary" title={celebrated.onComplete}>
+                  {celebrated.title} selesai{celebrated.onComplete ? ` · ${celebrated.onComplete}` : ""}
+                </p>
+              </div>
+              {celebratedPoints > 0 ? (
+                <span
+                  className="g-pop shrink-0 font-display text-[34px] font-black text-primary [text-shadow:0_0_18px_rgba(242,184,75,.5)]"
+                  style={{ animationDelay: "0.3s" }}
+                >
+                  +{celebratedPoints}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setSaveNoteOpen(true)}
+                className="shrink-0 rounded-md border-[1.5px] border-success px-3 py-1.5 text-[13px] font-bold text-success transition-colors hover:bg-success/10"
+              >
+                Simpan ke Catatan
+              </button>
+              <button
+                type="button"
+                onClick={() => setSuggestedStepId(undefined)}
+                className="shrink-0 rounded-md px-2 py-1.5 text-[13px] font-semibold text-text-muted hover:text-text-primary"
+              >
+                Nanti
+              </button>
+            </div>
+          ) : null}
 
-          <SqlEditor
-            // Satu instance CodeMirror per tab: riwayat undo & posisi kursor
-            // tidak tercampur saat berpindah tab.
-            key={`${activeStep.id}:${activeRuntime.activeTabId}`}
-            editorRef={editorRef}
-            autoFocus={editorFocusRequested}
-            value={activeRuntime.sql}
-            onChange={(value) => setSql(activeStep.id, value)}
-            onRun={handleRun}
-            tables={manifest.database.tables}
-          />
-
-          <div className="border-b border-border-subtle py-1 font-mono text-xs text-text-muted">
-            {engineInfo ? `SQLite ${engineInfo.sqliteVersion} · Mode baca saja · Ctrl+Enter: jalankan query di kursor` : "…"}
-          </div>
-
-          <div className="flex-1 overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-hidden">
             <ResultsPanel
               // Hasil yang tampil milik tab yang sedang dibuka; "menjalankan…"
               // hanya di tab tempat run dimulai.
@@ -483,20 +615,30 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
           </div>
         </main>
 
-        <aside className="flex flex-col overflow-hidden border-l border-border-subtle">
-          <div className="flex border-b border-border-subtle">
-            {(["skema", "bantuan", "buku-saku"] as const).map((tab) => (
+        <aside className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-1">
+          <div className="relative flex border-b border-border-subtle" role="tablist" aria-label="Panel bantu">
+            {rightTabs.map((tab) => (
               <button
                 key={tab}
                 type="button"
+                role="tab"
+                aria-selected={rightTab === tab}
                 onClick={() => setRightTab(tab)}
-                className={`flex-1 px-3 py-2 text-xs font-semibold uppercase tracking-wide ${
-                  rightTab === tab ? "border-b-2 border-primary text-primary" : "text-text-muted hover:text-text-secondary"
+                className={`flex-1 px-2 py-3 font-display text-[15px] font-extrabold uppercase tracking-[0.1em] transition-colors ${
+                  rightTab === tab ? "text-primary" : "text-text-muted hover:text-text-secondary"
                 }`}
               >
                 {tab === "skema" ? "Skema" : tab === "bantuan" ? "Bantuan" : "Buku Saku"}
+                {tab === "bantuan" && hintOffered && rightTab !== "bantuan" ? (
+                  <span className="g-pop ml-1.5 inline-block h-[7px] w-[7px] rounded-full bg-hint align-[2px]" aria-label="(ada tawaran bantuan)" />
+                ) : null}
               </button>
             ))}
+            <span
+              className="absolute -bottom-px left-0 h-0.5 w-1/3 bg-primary shadow-[0_0_10px_var(--primary)] transition-transform duration-200 ease-[var(--ease-standard)]"
+              style={{ transform: `translateX(${rightTabIndex * 100}%)` }}
+              aria-hidden="true"
+            />
           </div>
           <div className="flex-1 overflow-hidden">
             {rightTab === "skema" ? (
@@ -533,23 +675,12 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
         onSolved={() => router.push(`/kasus/${slug}/penangkapan`)}
       />
       {solved && !reportOpen ? (
-        <div className="fixed bottom-4 right-4 rounded-md border border-success/40 bg-surface-2 px-4 py-3 text-sm text-success shadow-lg">
-          Kasus ditutup!{" "}
-          <Link href={`/kasus/${slug}/ringkasan`} className="underline">
+        <div className="g-banner-in fixed bottom-4 right-4 z-20 flex items-center gap-3 rounded-xl border border-success/40 bg-surface-2 px-4 py-3 text-sm text-success shadow-lg">
+          <span className="g-stamp -rotate-6 text-sm text-success">Ditutup</span>
+          Kasus ditutup!
+          <Link href={`/kasus/${slug}/ringkasan`} className="font-semibold underline underline-offset-2">
             Lihat ringkasan
           </Link>
-        </div>
-      ) : null}
-
-      {suggestedStepId && !saveNoteOpen ? (
-        <div className="fixed bottom-4 left-4 flex items-center gap-3 rounded-md border border-primary/40 bg-surface-2 px-4 py-3 text-sm text-text-primary shadow-lg">
-          <span>Step selesai! Simpan hasil ini ke catatan?</span>
-          <button type="button" onClick={() => setSaveNoteOpen(true)} className="font-semibold text-primary hover:underline">
-            Simpan
-          </button>
-          <button type="button" onClick={() => setSuggestedStepId(undefined)} className="text-text-muted hover:text-text-secondary">
-            Nanti
-          </button>
         </div>
       ) : null}
 

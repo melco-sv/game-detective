@@ -62,9 +62,11 @@ export function NotesPageView({ chapters }: NotesPageViewProps) {
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] px-8 py-12">
-      <p className="font-display text-xs font-bold uppercase tracking-[0.12em] text-primary">Divisi Investigasi Data</p>
-      <h1 className="mt-2 font-display text-4xl font-extrabold text-text-primary">Buku Catatan</h1>
+    <div className="mx-auto max-w-[1440px] px-6 pb-16 pt-8 md:px-12">
+      <p className="g-fade-up font-mono text-xs uppercase tracking-[0.16em] text-primary">Divisi Investigasi Data</p>
+      <h1 className="g-fade-up mt-2 font-display text-6xl font-black uppercase leading-none text-text-primary" style={{ animationDelay: "0.1s" }}>
+        Buku Catatan
+      </h1>
       <p className="mt-2 text-text-secondary">Hasil query yang kamu simpan. Pakai untuk menyusun kesimpulan sebelum melapor.</p>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">

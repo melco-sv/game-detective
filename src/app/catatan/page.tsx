@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { ChapterSummary } from "@/engine/content/manifest";
+import { SiteHeader } from "@/components/site-header";
 import { NotesPageView } from "@/features/buku-catatan/components/NotesPageView";
 
 // Halaman Buku Catatan lintas-bab — /catatan (docs/02-arsitektur.md §8.3,
@@ -19,5 +20,11 @@ function loadChapterIndex(): ChapterSummary[] {
 
 export default function CatatanPage() {
   const chapters = loadChapterIndex().sort((a, b) => a.order - b.order);
-  return <NotesPageView chapters={chapters} />;
+  return (
+    <div className="relative isolate min-h-screen">
+      <div className="g-lamp absolute inset-x-0 top-0 -z-10 h-[420px] opacity-60" aria-hidden="true" />
+      <SiteHeader totalChapters={chapters.length} active="/catatan" />
+      <NotesPageView chapters={chapters} />
+    </div>
+  );
 }

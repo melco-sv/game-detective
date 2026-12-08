@@ -1,23 +1,37 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import type { ChapterManifest, ChapterSummary } from "@/engine/content/manifest";
+import { SiteHeader } from "@/components/site-header";
+import { Reveal } from "@/components/reveal";
+import { NewsTicker } from "@/features/beranda/components/NewsTicker";
+import { EvidenceBoard } from "@/features/beranda/components/EvidenceBoard";
+import { StartButton } from "@/features/beranda/components/StartButton";
+import { CaseStrip } from "@/features/beranda/components/CaseStrip";
 
-// Beranda / Landing (docs/03-design.md §4.1). MVP: navigasi tanpa akun
-// (v1 menambah tautan "Papan Peringkat" dan "Masuk", lihat §4.1 & ADR-12).
+// Beranda / Landing (docs/03-design.md §4.1), redesign "layar judul game"
+// (design/redesign/beranda.html): ticker kabar kota, judul besar dengan menu
+// ala game, papan bukti beranimasi, lalu tutorial, pilih level, dan Tentang.
 
 const CARA_MAIN = [
   {
     title: "Baca Berkas",
-    body: "Pelajari kronologi, saksi, dan arahan dari Kepala Unit.",
+    body: "Pelajari kronologi, keterangan saksi, dan arahan Bu Laras, Kepala Unit DID.",
+    icon: "▤",
+    reward: "+ cerita & petunjuk",
   },
   {
     title: "Tulis Query",
-    body: "Bongkar data warga, kartu akses, kamera, dan log telepon dengan SQL.",
+    body: "Bongkar data warga, buku tamu, kamera, dan log telepon dengan SQL sungguhan.",
+    icon: ">_",
+    reward: "+ poin tiap langkah",
   },
   {
-    title: "Tangkap Tersangka",
-    body: "Ajukan nama pelaku di laporan polisi. Salah tuduh ada harganya.",
+    title: "Tangkap Pelaku",
+    body: "Ajukan nama tersangka di laporan polisi. Salah tuduh ada harganya.",
+    icon: "⌖",
+    reward: "+ bintang & stempel DITANGKAP",
   },
 ] as const;
 
@@ -27,7 +41,7 @@ const FITUR = [
     body: "Query yang kamu tulis adalah SQL standar, bukan bahasa buatan.",
   },
   {
-    title: "Satu Kota, Dua Belas Kasus",
+    title: "Satu Kota, Banyak Kasus",
     body: "Wiralaga, kota pesisir fiktif dengan festival kuliner, posko banjir, kos-kosan, pinjol gelap, ruang lelang, apartemen berkunci pintar, ruang sidang, dan perusahaan berlapis.",
   },
   {
@@ -40,16 +54,18 @@ const FITUR = [
   },
 ] as const;
 
-/** Jumlah bab yang direncanakan (B4 di docs/00-keputusan.md). */
-const TOTAL_BAB_DIRENCANAKAN = 8;
+interface Katalog {
+  chapters: ChapterSummary[];
+  /** Jumlah step semua bab ("tantangan query"; laporan polisi tidak dihitung). */
+  steps: number;
+}
 
 /**
- * Statistik beranda diturunkan dari katalog hasil `content:build`
+ * Katalog beranda diturunkan dari hasil `content:build`
  * (public/generated/chapters/), bukan ditulis tangan, supaya tidak basi
  * setiap kali bab baru ditambahkan. Dibaca saat build (situs statis).
- * "Tantangan query" = jumlah step semua bab (laporan polisi tidak dihitung).
  */
-function loadStatistik(): string[] {
+function loadKatalog(): Katalog {
   const publicDir = path.join(process.cwd(), "public");
   let chapters: ChapterSummary[];
   try {
@@ -57,7 +73,7 @@ function loadStatistik(): string[] {
       readFileSync(path.join(publicDir, "generated", "chapters", "index.json"), "utf-8")
     ) as ChapterSummary[];
   } catch {
-    return ["Berkas kasus sedang disiapkan"];
+    return { chapters: [], steps: 0 };
   }
   let steps = 0;
   for (const c of chapters) {
@@ -71,176 +87,253 @@ function loadStatistik(): string[] {
       // Manifest hilang: bab tetap dihitung, step-nya tidak.
     }
   }
-  const sisa = TOTAL_BAB_DIRENCANAKAN - chapters.length;
-  return [
-    `${chapters.length} bab siap dimainkan`,
-    `${steps} tantangan query`,
-    ...(sisa > 0 ? [`${sisa} bab lagi segera hadir`] : []),
-  ];
+  return { chapters: chapters.sort((a, b) => a.order - b.order), steps };
 }
 
-export default function BerandaPage() {
-  const statistik = loadStatistik();
+const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
+
+function Eyebrow({ children }: { children: React.ReactNode }) {
+  return <p className="font-mono text-xs uppercase tracking-[0.16em] text-primary">{children}</p>;
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-border-subtle">
-        <nav className="mx-auto flex max-w-[1200px] items-center justify-between gap-6 px-8 py-4">
-          <span className="font-display text-lg font-bold tracking-wide text-text-primary">Detektif SQL</span>
-          <div className="hidden items-center gap-6 text-sm text-text-secondary md:flex">
-            <a href="#cara-main" className="hover:text-text-primary">
-              Cara Main
-            </a>
-            <Link href="/kasus" className="hover:text-text-primary">
-              Daftar Kasus
-            </Link>
-            <a href="#tentang" className="hover:text-text-primary">
-              Tentang
-            </a>
-          </div>
-          <Link
-            href="/kasus"
-            className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover"
-          >
-            Main Sekarang
-          </Link>
-        </nav>
-      </header>
+    <h2 className="mt-2.5 font-display text-5xl font-extrabold uppercase leading-[0.95] text-text-primary md:text-6xl">
+      {children}
+    </h2>
+  );
+}
 
-      <main className="flex-1">
-        <section className="mx-auto max-w-[1200px] px-8 py-16 md:py-24">
-          <p className="font-display text-xs font-bold uppercase tracking-[0.12em] text-primary">
-            Divisi Investigasi Data &middot; Wiralaga
-          </p>
-          <h1 className="mt-4 max-w-3xl font-display text-4xl font-extrabold leading-tight text-text-primary md:text-6xl">
-            Setiap Kejahatan Meninggalkan Jejak di Data.
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg text-text-secondary">
-            Baca berkas kasus, tulis query SQL, dan tangkap tersangka sebelum jejaknya hilang. Gratis,
-            langsung di browser.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Link
-              href="/kasus"
-              className="rounded-md bg-primary px-6 py-3 font-semibold text-on-primary transition-colors hover:bg-primary-hover"
+const DUST = [
+  { left: "62%", top: "40%", at: 0 },
+  { left: "70%", top: "55%", at: 2 },
+  { left: "78%", top: "35%", at: 4 },
+  { left: "66%", top: "62%", at: 6 },
+  { left: "84%", top: "48%", at: 3 },
+];
+
+export default function BerandaPage() {
+  const { chapters, steps } = loadKatalog();
+  const first = chapters[0];
+  const ticker = [
+    ...chapters.slice(0, 6).map((c) => `${c.title}: ${c.tagline}`),
+    "DID membuka lowongan Detektif Data. Syarat: bisa SELECT",
+  ];
+  const titleTop = "DETEKTIF".split("");
+
+  return (
+    <div className="flex min-h-screen flex-col overflow-x-hidden">
+      {chapters.length > 0 ? <NewsTicker items={ticker} /> : null}
+
+      <div className="relative isolate overflow-hidden">
+        <div className="g-lamp absolute inset-0 -z-20" aria-hidden="true" />
+        <div className="g-floor absolute inset-x-0 bottom-0 -z-10 h-[45%] opacity-35" aria-hidden="true" />
+        <div className="g-grain pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
+        {DUST.map((d) => (
+          <span key={d.left} className="g-dust -z-10" style={{ left: d.left, top: d.top, ...delay(d.at) }} aria-hidden="true" />
+        ))}
+
+        <SiteHeader totalChapters={chapters.length} />
+
+        <main className="mx-auto grid min-h-[calc(100vh-104px)] max-w-[1440px] items-center gap-10 px-6 pb-16 pt-8 md:px-12 lg:grid-cols-[1fr_1.05fr]">
+          <div>
+            <span
+              className="g-fade-up inline-flex items-center gap-2.5 rounded border border-primary/35 bg-primary/5 px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-primary"
+              style={delay(0.2)}
             >
-              Mulai Investigasi
-            </Link>
-            <a
-              href="#cara-main"
-              className="rounded-md border border-border-strong px-6 py-3 font-semibold text-text-primary transition-colors hover:bg-surface-2"
+              <i className="g-blink h-2 w-2 rounded-full bg-danger shadow-[0_0_10px_var(--danger)]" aria-hidden="true" />
+              Berkas aktif &middot; {chapters.length} kasus menunggu
+            </span>
+            <h1
+              className="mt-5 font-display font-black uppercase leading-[0.82] tracking-[0.01em]"
+              aria-label="Detektif SQL"
             >
-              Lihat Cara Main
-            </a>
-          </div>
-          <p className="mt-4 text-sm text-text-muted">Tanpa instalasi &middot; Gratis penuh &middot; Tanpa iklan</p>
-          <p className="mt-1 text-sm text-text-muted">
-            Dibuat untuk mahasiswa, calon data analyst, dan penggemar teka-teki.
-          </p>
-        </section>
-
-        <section id="cara-main" className="border-t border-border-subtle bg-surface-1">
-          <div className="mx-auto max-w-[1200px] px-8 py-16">
-            <h2 className="font-display text-2xl font-bold text-text-primary">
-              Tiga Langkah Menjadi Detektif Data
-            </h2>
-            <ol className="mt-8 grid gap-6 md:grid-cols-3">
-              {CARA_MAIN.map((step, i) => (
-                <li key={step.title} className="rounded-lg border border-border-subtle bg-surface-2 p-6">
-                  <span className="font-display text-3xl font-extrabold text-primary">{i + 1}</span>
-                  <h3 className="mt-2 text-lg font-bold text-text-primary">{step.title}</h3>
-                  <p className="mt-2 text-sm text-text-secondary">{step.body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section id="tentang" className="mx-auto max-w-[1200px] px-8 py-16">
-          <h2 className="font-display text-2xl font-bold text-text-primary">Kenapa Detektif SQL?</h2>
-          <div className="mt-8 grid gap-6 sm:grid-cols-2">
-            {FITUR.map((f) => (
-              <div key={f.title} className="rounded-lg border border-border-subtle p-6">
-                <h3 className="text-lg font-bold text-text-primary">{f.title}</h3>
-                <p className="mt-2 text-sm text-text-secondary">{f.body}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
-            <div className="flex flex-col rounded-lg border border-primary/40 bg-surface-1 p-6">
-              <h3 className="text-lg font-bold text-text-primary">Dukung Pengembangan</h3>
-              <p className="mt-2 flex-1 text-sm text-text-secondary">
-                Detektif SQL gratis dan akan tetap gratis. Kalau game ini bermanfaat buatmu, kamu bisa
-                ikut mendukung lewat Saweria. Setiap dukungan dipakai untuk pengembangan ke depannya:
-                kasus baru, fitur baru, dan biaya menjaga situs tetap hidup.
-              </p>
-              <a
-                href="https://saweria.co/freenextshit"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-4 inline-block self-start rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover"
-              >
-                Dukung lewat Saweria
-              </a>
-            </div>
-            <div className="flex flex-col rounded-lg border border-border-subtle p-6">
-              <h3 className="text-lg font-bold text-text-primary">Hubungi Pembuat</h3>
-              <p className="mt-2 text-sm text-text-secondary">
-                Punya saran, menemukan bug, atau ingin bekerja sama? Silakan hubungi saya.
-              </p>
-              <dl className="mt-4 space-y-2 text-sm">
-                <div className="flex gap-3">
-                  <dt className="w-20 shrink-0 text-text-muted">Email</dt>
-                  <dd>
-                    <a
-                      href="mailto:melco05lauwento.1@gmail.com"
-                      className="break-all text-primary underline-offset-2 hover:underline"
-                    >
-                      melco05lauwento.1@gmail.com
-                    </a>
-                  </dd>
-                </div>
-                <div className="flex gap-3">
-                  <dt className="w-20 shrink-0 text-text-muted">Instagram</dt>
-                  <dd>
-                    <a
-                      href="https://www.instagram.com/melco_lau"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary underline-offset-2 hover:underline"
-                    >
-                      @melco_lau
-                    </a>
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-        </section>
-
-        <section className="border-y border-border-subtle bg-surface-1">
-          <div className="mx-auto flex max-w-[1200px] flex-wrap gap-8 px-8 py-8 text-sm font-semibold text-text-secondary">
-            {statistik.map((s) => (
-              <span key={s} className="tabular-nums">
-                {s}
+              <span className="block text-[88px] text-text-primary sm:text-[120px] xl:text-[150px]" aria-hidden="true">
+                {titleTop.map((ch, i) => (
+                  <span key={i} className="g-drop" style={delay(0.3 + i * 0.06)}>
+                    {ch}
+                  </span>
+                ))}
               </span>
-            ))}
+              <span className="g-glow block text-[112px] text-primary sm:text-[150px] xl:text-[190px]" aria-hidden="true">
+                {["S", "Q", "L"].map((ch, i) => (
+                  <span key={ch} className="g-drop" style={delay(0.9 + i * 0.1)}>
+                    {ch}
+                  </span>
+                ))}
+                <span className="g-blink ml-[0.08em] inline-block h-[0.66em] w-[0.11em] bg-primary" />
+              </span>
+            </h1>
+            <p className="g-fade-up mt-6 max-w-[520px] text-lg leading-relaxed text-text-secondary md:text-[19px]" style={delay(1.1)}>
+              <b className="font-bold text-text-primary">Game detektif berbasis data.</b> Baca berkas kasus, tulis query SQL
+              sungguhan, dan tangkap pelaku sebelum jejaknya hilang. Gratis, langsung di browser.
+            </p>
+            <div className="g-fade-up mt-8 flex max-w-[470px] flex-col gap-3" style={delay(1.3)}>
+              <StartButton chapters={chapters} />
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { href: "/kasus", icon: "▤", label: "Pilih Kasus" },
+                  { href: "#cara-main", icon: "?", label: "Cara Main" },
+                ].map((b) => (
+                  <Link
+                    key={b.label}
+                    href={b.href}
+                    className="flex items-center gap-2.5 rounded-[10px] border-[1.5px] border-border-strong bg-surface-1/60 px-4 py-3.5 text-[15px] font-bold text-text-primary transition-all duration-200 hover:translate-x-1 hover:border-primary hover:bg-primary/10"
+                  >
+                    <span className="font-mono text-primary" aria-hidden="true">
+                      {b.icon}
+                    </span>
+                    {b.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+            <div className="g-fade-up mt-8 flex gap-6" style={delay(1.5)}>
+              {[
+                { v: chapters.length, l: "Kasus" },
+                { v: steps, l: "Tantangan query" },
+                { v: "0 Rp", l: "Tanpa iklan" },
+              ].map((b, i) => (
+                <div key={b.l} className={i > 0 ? "border-l border-border-subtle pl-6" : ""}>
+                  <b className="block font-display text-[38px] font-extrabold leading-none text-text-primary tabular-nums">{b.v}</b>
+                  <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-text-muted">{b.l}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        </section>
 
-        <section className="mx-auto max-w-[1200px] px-8 py-16 text-center">
-          <p className="text-lg text-text-secondary">Berkas pertamamu sudah di meja.</p>
-          <Link
-            href="/kasus"
-            className="mt-4 inline-block rounded-md bg-primary px-6 py-3 font-semibold text-on-primary transition-colors hover:bg-primary-hover"
-          >
-            Buka Bab 1
-          </Link>
-        </section>
-      </main>
+          {first ? (
+            <EvidenceBoard
+              fileNo={`${String(first.order).padStart(2, "0")}/DID/2026`}
+              title={first.title}
+              tagline={first.tagline}
+            />
+          ) : null}
+        </main>
+      </div>
+
+      <Reveal id="cara-main" className="mx-auto w-full max-w-[1440px] scroll-mt-8 px-6 py-24 md:px-12 md:py-28">
+        <Eyebrow>Tutorial &middot; 3 langkah</Eyebrow>
+        <SectionTitle>Cara Main</SectionTitle>
+        <ol className="mt-12 grid gap-[22px] md:grid-cols-3">
+          {CARA_MAIN.map((step, i) => (
+            <li
+              key={step.title}
+              className="g-lift relative overflow-hidden rounded-2xl border border-border-subtle bg-gradient-to-b from-surface-1 to-bg-base p-7 hover:-translate-y-1.5 hover:border-primary"
+            >
+              <span className="g-outline-num absolute right-[18px] top-1.5 font-display text-[110px] font-black leading-none" aria-hidden="true">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <span
+                className="grid h-[58px] w-[58px] place-items-center rounded-xl border border-primary/35 bg-primary/10 font-mono text-xl text-primary"
+                aria-hidden="true"
+              >
+                {step.icon}
+              </span>
+              <h3 className="mt-5 font-display text-3xl font-extrabold uppercase text-text-primary">{step.title}</h3>
+              <p className="relative mt-2 text-[15px] leading-relaxed text-text-secondary">{step.body}</p>
+              <span className="mt-4 inline-block rounded border border-success/35 px-2 py-0.5 font-mono text-[11px] text-success">
+                {step.reward}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Reveal>
+
+      {chapters.length > 0 ? (
+        <Reveal id="kasus" className="mx-auto w-full max-w-[1440px] px-6 pb-24 md:px-12 md:pb-28">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <Eyebrow>Pilih level &middot; Kota Wiralaga</Eyebrow>
+              <SectionTitle>{chapters.length} Berkas Menunggu</SectionTitle>
+            </div>
+            <Link href="/kasus" className="font-semibold text-primary underline-offset-4 hover:underline">
+              Lihat semua di Papan Kasus &rarr;
+            </Link>
+          </div>
+          <CaseStrip chapters={chapters} />
+        </Reveal>
+      ) : null}
+
+      <Reveal id="tentang" className="mx-auto w-full max-w-[1440px] scroll-mt-8 px-6 pb-24 md:px-12 md:pb-28">
+        <Eyebrow>Tentang</Eyebrow>
+        <SectionTitle>Kenapa Detektif SQL?</SectionTitle>
+        <div className="mt-12 grid gap-[18px] sm:grid-cols-2 lg:grid-cols-4">
+          {FITUR.map((f) => (
+            <div key={f.title} className="border-t-2 border-primary pt-[18px]">
+              <h3 className="font-display text-2xl font-extrabold uppercase text-text-primary">{f.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-text-secondary">{f.body}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-10 grid gap-[22px] md:grid-cols-2">
+          <div className="flex flex-col rounded-2xl border border-primary/45 bg-[radial-gradient(circle_at_100%_0,rgba(242,184,75,.12),transparent_60%)] bg-surface-1 p-7">
+            <h3 className="font-display text-[28px] font-extrabold uppercase text-text-primary">Dukung Pengembangan</h3>
+            <p className="mt-2 flex-1 text-sm leading-relaxed text-text-secondary">
+              Detektif SQL gratis dan akan tetap gratis. Kalau game ini bermanfaat buatmu, kamu bisa ikut mendukung lewat
+              Saweria. Setiap dukungan dipakai untuk pengembangan ke depannya: kasus baru, fitur baru, dan biaya menjaga
+              situs tetap hidup.
+            </p>
+            <a
+              href="https://saweria.co/freenextshit"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex items-center gap-2 self-start rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-on-primary transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary-hover"
+            >
+              <span aria-hidden="true">♥</span> Dukung lewat Saweria
+            </a>
+          </div>
+          <div className="flex flex-col rounded-2xl border border-border-subtle bg-surface-1 p-7">
+            <h3 className="font-display text-[28px] font-extrabold uppercase text-text-primary">Hubungi Pembuat</h3>
+            <p className="mt-2 text-sm leading-relaxed text-text-secondary">
+              Punya saran, menemukan bug, atau ingin bekerja sama? Silakan hubungi saya.
+            </p>
+            <dl className="mt-4 space-y-2 text-sm">
+              <div className="flex gap-3">
+                <dt className="w-24 shrink-0 text-text-muted">Email</dt>
+                <dd>
+                  <a
+                    href="mailto:melco05lauwento.1@gmail.com"
+                    className="break-all text-primary underline-offset-2 hover:underline"
+                  >
+                    melco05lauwento.1@gmail.com
+                  </a>
+                </dd>
+              </div>
+              <div className="flex gap-3">
+                <dt className="w-24 shrink-0 text-text-muted">Instagram</dt>
+                <dd>
+                  <a
+                    href="https://www.instagram.com/melco_lau"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary underline-offset-2 hover:underline"
+                  >
+                    @melco_lau
+                  </a>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </Reveal>
+
+      <Reveal
+        as="div"
+        className="border-t border-border-subtle bg-[radial-gradient(ellipse_50%_80%_at_50%_100%,rgba(242,184,75,.15),transparent_70%)] px-6 py-28 text-center"
+      >
+        <Eyebrow>Berkas pertamamu sudah di meja</Eyebrow>
+        <p className="mt-2.5 font-display text-5xl font-extrabold uppercase leading-[0.95] text-text-primary md:text-[78px]">
+          Siap Bertugas, Detektif?
+        </p>
+        <div className="mt-8">
+          <StartButton chapters={chapters} compact />
+        </div>
+      </Reveal>
 
       <footer className="border-t border-border-subtle">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-8 py-6 text-xs text-text-muted">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-6 font-mono text-xs text-text-muted md:px-12">
           <span>&copy; 2026 Detektif SQL</span>
           <span>Semua kasus, tokoh, tempat, dan instansi dalam game ini fiktif.</span>
         </div>
