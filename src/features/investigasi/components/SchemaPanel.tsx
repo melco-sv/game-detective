@@ -16,7 +16,30 @@ export interface SchemaPanelProps {
   onDeleteSheet?: (sheet: SavedSheet) => void;
 }
 
+const tableAnchorId = (table: string) => `skema-${table}`;
+const columnAnchorId = (table: string, column: string) => `skema-${table}-${column}`;
+
+/**
+ * Lompat ke tabel/kolom tujuan sebuah FK: buka tabelnya bila tertutup,
+ * gulir ke sana, lalu sorot sebentar kolom tujuannya.
+ */
+function jumpToReference(reference: string) {
+  const [table, column] = reference.split(".");
+  if (!table) return;
+  const details = document.getElementById(tableAnchorId(table));
+  if (!(details instanceof HTMLDetailsElement)) return;
+  details.open = true;
+  const target = (column && document.getElementById(columnAnchorId(table, column))) || details;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+  target.animate(
+    [{ backgroundColor: "color-mix(in srgb, var(--primary) 28%, transparent)" }, { backgroundColor: "transparent" }],
+    { duration: reduceMotion ? 0 : 1800, easing: "ease-out" },
+  );
+}
+
 export function SchemaPanel({ tables, onInsertName, savedSheets = [], stepTitleById = {}, onDeleteSheet }: SchemaPanelProps) {
+  const tableNames = new Set(tables.map((t) => t.name));
   return (
     <div className="flex h-full flex-col gap-2 overflow-y-auto overscroll-contain p-4">
       <section aria-labelledby="sheet-buatan-heading" className="mb-2">
@@ -100,25 +123,49 @@ export function SchemaPanel({ tables, onInsertName, savedSheets = [], stepTitleB
       <p className="text-xs text-text-muted">{tables.length} sheet tersedia untuk bab ini.</p>
 
       {tables.map((table) => (
-        <details key={table.name} className="rounded-md border border-border-subtle bg-surface-2" open>
+        <details key={table.name} id={tableAnchorId(table.name)} className="rounded-md border border-border-subtle bg-surface-2" open>
           <summary className="cursor-pointer select-none px-3 py-2 font-mono text-sm text-text-primary">
             {table.name} <span className="ml-1 text-xs text-text-muted">&mdash; {table.description}</span>
           </summary>
           <ul className="border-t border-border-subtle px-3 py-2">
-            {table.columns.map((col) => (
-              <li key={col.name} className="flex items-center justify-between py-1 font-mono text-xs">
-                <button
-                  type="button"
-                  onClick={() => onInsertName(col.name)}
-                  className="text-text-primary hover:text-primary"
-                  title="Sisipkan ke editor"
-                >
-                  {col.name}
-                  {col.key ? <span className="ml-1 text-hint">{col.key}</span> : null}
-                </button>
-                <span className="text-text-muted">{col.type}</span>
-              </li>
-            ))}
+            {table.columns.map((col) => {
+              const reference = col.key === "FK" ? col.references : undefined;
+              const referenceTable = reference?.split(".")[0];
+              return (
+                <li key={col.name} id={columnAnchorId(table.name, col.name)} className="-mx-1.5 rounded px-1.5 py-1 font-mono text-xs">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => onInsertName(col.name)}
+                      className="text-text-primary hover:text-primary"
+                      title="Sisipkan ke editor"
+                    >
+                      {col.name}
+                      {col.key ? (
+                        <span className="ml-1 text-hint" title={col.key === "PK" ? "Kunci utama: nilainya unik per baris" : "Kunci tamu: merujuk kolom di tabel lain"}>
+                          {col.key}
+                        </span>
+                      ) : null}
+                    </button>
+                    <span className="text-text-muted">{col.type}</span>
+                  </div>
+                  {reference ? (
+                    referenceTable && tableNames.has(referenceTable) ? (
+                      <button
+                        type="button"
+                        onClick={() => jumpToReference(reference)}
+                        className="mt-0.5 text-[11px] text-text-muted hover:text-primary"
+                        title={`Lihat tabel ${referenceTable}`}
+                      >
+                        &rarr; {reference}
+                      </button>
+                    ) : (
+                      <span className="mt-0.5 block text-[11px] text-text-muted">&rarr; {reference}</span>
+                    )
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </details>
       ))}
