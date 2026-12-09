@@ -27,7 +27,56 @@ function bold(text: string): string {
   return `**${text}**`;
 }
 
+/** Ekor pesan untuk perintah tulis yang gagal: SQLite membatalkan seluruh statement. */
+const NOTHING_SAVED = " Perintahnya dibatalkan, jadi tidak ada baris yang ditambahkan.";
+
 const RULES: Rule[] = [
+  // ── Mode tulis (Season 2): pelanggaran aturan tabel ──
+  {
+    pattern: /UNIQUE constraint failed:\s*([^\s,]+)/i,
+    build: (m) =>
+      `Sudah ada baris dengan nilai ${bold(m[1] ?? "")} yang sama, padahal kolom itu harus unik (PRIMARY KEY/UNIQUE). Cek dulu dengan SELECT apakah barisnya sudah tercatat.${NOTHING_SAVED}`,
+  },
+  {
+    pattern: /NOT NULL constraint failed:\s*(\S+)/i,
+    build: (m) =>
+      `Kolom ${bold(m[1] ?? "")} wajib diisi (NOT NULL). Sebutkan kolom itu beserta nilainya di INSERT.${NOTHING_SAVED}`,
+  },
+  {
+    pattern: /CHECK constraint failed:\s*(.+)$/i,
+    build: (m) =>
+      `Nilainya ditolak aturan CHECK tabel: \`${(m[1] ?? "").trim()}\`. Ingat, teks di SQL peka huruf besar-kecil: 'Bangunan' tidak sama dengan 'bangunan'.${NOTHING_SAVED}`,
+  },
+  {
+    pattern: /FOREIGN KEY constraint failed/i,
+    build: () =>
+      `Ada nilai rujukan (FOREIGN KEY) yang tidak ditemukan di tabel asalnya, misalnya NIK yang tidak ada di sheet penduduk. Periksa lagi nilai rujukannya.${NOTHING_SAVED}`,
+  },
+  {
+    pattern: /table (\S+) has (\d+) columns but (\d+) values were supplied/i,
+    build: (m) =>
+      `Sheet ${bold(m[1] ?? "")} punya ${m[2]} kolom, tapi kamu memberi ${m[3]} nilai. Sebutkan daftar kolomnya: \`INSERT INTO ${m[1]} (kolom1, kolom2, …) VALUES (…)\`.`,
+  },
+  {
+    pattern: /(\d+) values for (\d+) columns/i,
+    build: (m) => `Jumlah nilai (${m[1]}) tidak sama dengan jumlah kolom yang kamu sebutkan (${m[2]}).`,
+  },
+  {
+    pattern: /all VALUES must have the same number of terms/i,
+    build: () => "Setiap baris di VALUES harus punya jumlah nilai yang sama.",
+  },
+  {
+    pattern: /table (\S+) has no column named (\S+)/i,
+    build: (m, ctx) => {
+      const suggestion = closestMatch(m[2] ?? "", ctx.columns);
+      const hint = suggestion ? ` Mungkin maksudmu ${bold(suggestion)}?` : "";
+      return `Sheet ${bold(m[1] ?? "")} tidak punya kolom ${bold(m[2] ?? "")}.${hint}`;
+    },
+  },
+  {
+    pattern: /datatype mismatch/i,
+    build: () => `Tipe nilainya tidak cocok dengan kolomnya, misalnya teks untuk kolom INTEGER PRIMARY KEY.${NOTHING_SAVED}`,
+  },
   {
     pattern: /no such table:\s*(\S+)/i,
     build: (m, ctx) => {

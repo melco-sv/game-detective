@@ -24,6 +24,35 @@ function formatCount(n: number): string {
   return n.toLocaleString("id-ID");
 }
 
+export interface StateDiagnosisInput {
+  /** Tabel yang baru saja ditulisi (untuk pesan); jatuh ke sheet terkait pertama. */
+  table?: string;
+  rows: number; // jumlah baris query pemeriksa sekarang
+  expectedRows: number; // jumlah baris query pemeriksa pada kondisi yang benar
+  blockedReason?: string;
+  /** Pesan jebakan yang diantisipasi penulis konten (kondisi tabel cocok dengan `feedback.mistakes`). */
+  mistake?: string;
+}
+
+/**
+ * Langkah tulis (`tableState`) yang belum cocok setelah perintah tulis
+ * tersimpan (docs/04-season-2.md §4.2). Perubahan pemain sudah masuk ke
+ * database, jadi pesannya selalu mengarahkan ke perbaikan atau "Kembalikan
+ * ke awal langkah".
+ */
+export function diagnoseWrongState(input: StateDiagnosisInput): string {
+  if (input.blockedReason) return input.blockedReason;
+  if (input.mistake) return input.mistake;
+  const where = input.table ? `tabel \`${input.table}\`` : "tabelnya";
+  if (input.rows > input.expectedRows) {
+    return `Perubahannya tersimpan, tapi ${where} sekarang berisi ${formatCount(input.rows)} baris, seharusnya ${formatCount(input.expectedRows)}. Ada baris yang berlebih: kembalikan ke awal langkah, lalu ulangi.`;
+  }
+  if (input.rows < input.expectedRows) {
+    return `Perubahannya tersimpan, tapi ${where} baru berisi ${formatCount(input.rows)} baris, seharusnya ${formatCount(input.expectedRows)}. Masih ada baris yang belum ditambahkan.`;
+  }
+  return `Jumlah baris ${where} sudah ${formatCount(input.rows)}, tapi ada nilai yang belum sesuai tugas. Periksa lagi nilai tiap kolom; bila sudah terlanjur salah, kembalikan ke awal langkah lalu ulangi.`;
+}
+
 export function diagnoseWrongResult(input: DiagnosisInput): string {
   const { step, fp, columnCount, rowCount, meta, orderOnlyWrong, blockedReason } = input;
 

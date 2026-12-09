@@ -5,6 +5,12 @@ export interface RunMeta {
   sql: string;
   tablesRead: string[]; // dari authorizer (SQLITE_READ)
   functionsUsed: string[]; // dari authorizer (SQLITE_FUNCTION)
+  /**
+   * Sidik query pemeriksa `tableState` yang dijalankan sistem SETELAH perintah
+   * tulis pemain tersimpan (docs/04-season-2.md §4.2). Tidak ada = run ini tidak
+   * mengubah data, jadi `tableState` tidak bisa lolos.
+   */
+  state?: { fingerprint: string; rows: number };
 }
 
 export interface StepVerdict {

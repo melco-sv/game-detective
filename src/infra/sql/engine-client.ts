@@ -13,18 +13,32 @@
  * begitu ia mencoba membundel file itu (detail di scripts/build-worker.ts).
  */
 import * as Comlink from "comlink";
-import { DEFAULT_QUERY_LIMITS, type QueryLimits, type RunOutcome, type RunRequest, type SqlEngine } from "@/engine/sql/types";
+import type { SandboxSpec } from "@/engine/content/types";
+import {
+  DEFAULT_QUERY_LIMITS,
+  type EngineInitOptions,
+  type QueryLimits,
+  type RunOutcome,
+  type RunRequest,
+  type SqlEngine,
+} from "@/engine/sql/types";
 
 export interface EngineClientOptions {
   dbUrl: string;
   sha256: string;
   limits?: Partial<QueryLimits>;
+  /** Ada = bab mode tulis (docs/04-season-2.md §4.1). */
+  sandbox?: SandboxSpec;
+  /** Mode tulis: kondisi tersimpan pemain yang dimuat saat init. */
+  restoreBytes?: Uint8Array;
   onWatchdogRestart?: () => void;
 }
 
 export interface EngineReadyInfo {
   sqliteVersion: string;
   tables: string[];
+  /** Mode tulis: true bila `restoreBytes` berhasil dimuat. */
+  restored: boolean;
 }
 
 export class SqlEngineClient {
@@ -32,10 +46,31 @@ export class SqlEngineClient {
   private remote?: Comlink.Remote<SqlEngine>;
   private readonly limits: QueryLimits;
   private readonly opts: EngineClientOptions;
+  /**
+   * Mode tulis: byte kondisi database terkini. Dipakai saat Worker dimulai
+   * ulang watchdog (supaya perubahan pemain tidak hilang) dan dibaca halaman
+   * untuk disimpan ke IndexedDB lewat `snapshot()`.
+   */
+  private current?: Uint8Array;
 
   constructor(opts: EngineClientOptions) {
     this.opts = opts;
     this.limits = { ...DEFAULT_QUERY_LIMITS, ...opts.limits };
+    this.current = opts.restoreBytes;
+  }
+
+  get writeMode(): boolean {
+    return (this.opts.sandbox?.allow.length ?? 0) > 0;
+  }
+
+  private initOptions(): EngineInitOptions {
+    return {
+      dbUrl: this.opts.dbUrl,
+      sha256: this.opts.sha256,
+      limits: this.limits,
+      sandbox: this.opts.sandbox,
+      restoreBytes: this.writeMode ? this.current : undefined,
+    };
   }
 
   private spawnWorker(): void {
@@ -46,14 +81,17 @@ export class SqlEngineClient {
   async init(): Promise<EngineReadyInfo> {
     this.spawnWorker();
     if (!this.remote) throw new Error("Worker gagal dibuat.");
-    return this.remote.init({ dbUrl: this.opts.dbUrl, sha256: this.opts.sha256, limits: this.limits });
+    const info = await this.remote.init(this.initOptions());
+    if (this.writeMode && !info.restored) this.current = await this.remote.exportBytes();
+    return info;
   }
 
   private async restart(): Promise<void> {
     this.worker?.terminate();
     this.spawnWorker();
     if (!this.remote) throw new Error("Worker gagal dibuat ulang.");
-    await this.remote.init({ dbUrl: this.opts.dbUrl, sha256: this.opts.sha256, limits: this.limits });
+    const info = await this.remote.init(this.initOptions());
+    if (this.writeMode && !info.restored) this.current = await this.remote.exportBytes();
     this.opts.onWatchdogRestart?.();
   }
 
@@ -79,12 +117,30 @@ export class SqlEngineClient {
       // timer tetap hidup sampai `watchdogMs` habis.
       clearTimeout(timer);
     }
-    if (timedOut) await this.restart();
+    if (timedOut) {
+      await this.restart();
+    } else if (result.ok && result.result.write && result.result.write.changes > 0) {
+      this.current = await remote.exportBytes();
+    }
     return result;
   }
 
+  /** Mode tulis: byte kondisi database terkini (selalu terisi setelah init). */
+  snapshot(): Uint8Array | undefined {
+    return this.current;
+  }
+
+  /** Mode tulis: ganti isi database (mis. "Kembalikan ke awal langkah"). */
+  async loadBytes(bytes: Uint8Array): Promise<void> {
+    if (!this.remote) throw new Error("SqlEngineClient belum di-init().");
+    await this.remote.loadBytes(bytes); // structured clone: salinan, `bytes` tetap utuh di sini
+    this.current = bytes;
+  }
+
+  /** Kembali ke kondisi awal bab (byte asli). */
   async reset(): Promise<void> {
     await this.remote?.reset();
+    if (this.writeMode && this.remote) this.current = await this.remote.exportBytes();
   }
 
   dispose(): void {

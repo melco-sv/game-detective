@@ -36,7 +36,21 @@ export type SqlConcept =
   | "cte"
   | "recursive-cte"
   | "window"
-  | "json";
+  | "json"
+  // Season 2 — mode tulis (docs/04-season-2.md §7.1)
+  | "insert"
+  | "insert-select";
+
+/**
+ * Perintah tulis yang boleh dipakai di bab ber-`sandbox` (docs/04-season-2.md
+ * §4.1). Izinnya bertambah per bab; jenis lain (update, delete, transaksi,
+ * DDL) ditambahkan bersama bab yang pertama kali mengajarkannya.
+ */
+export type SandboxWriteKind = "insert";
+
+export interface SandboxSpec {
+  allow: SandboxWriteKind[];
+}
 
 /** Markdown inline, atau rujukan ke file .md relatif terhadap folder chapter. */
 export type RichText = string | { file: string };
@@ -46,7 +60,9 @@ export interface Chapter {
   formatVersion: typeof CONTENT_FORMAT_VERSION;
   id: ChapterId;
   slug: string; // URL: /kasus/raibnya-batik-tulis-sang-maestro
-  order: number; // nomor bab; Bab N+1 terbuka setelah Bab N selesai (B4)
+  /** Season (default 1). Season 1 baca-saja; Season 2 memakai mode tulis (docs/04-season-2.md). */
+  season?: number;
+  order: number; // nomor bab DI DALAM season; Bab N+1 terbuka setelah Bab N selesai (B4)
   version: string; // semver ISI chapter
   locale: "id-ID";
   title: string;
@@ -56,6 +72,8 @@ export interface Chapter {
   estimatedMinutes: number;
   concepts: SqlConcept[];
   engine: EngineKind; // MVP: selalu 'sqlite'
+  /** Ada = mode tulis: database bab boleh diubah dengan perintah di `allow` (docs/04-season-2.md §4.1). */
+  sandbox?: SandboxSpec;
   cover?: string;
   violence: "none" | "offscreen"; // B6: kekerasan selalu di luar layar; 'offscreen' hanya untuk order >= 5
   contentWarning?: ContentWarning; // B6: WAJIB bila violence = 'offscreen', dilarang bila 'none'
@@ -183,6 +201,13 @@ export type Validator =
       severity: "block" | "suggest";
       message: string;
     }
+  /**
+   * Langkah tulis (bab ber-`sandbox`): dinilai dari ISI database, bukan hasil
+   * query pemain. `check` dijalankan sistem setelah perintah tulis pemain;
+   * hasilnya harus sama dengan hasil `check` setelah `solution` diterapkan
+   * pada kondisi awal langkah (docs/04-season-2.md §4.2).
+   */
+  | { type: "tableState"; check: string; solution: string; options?: Partial<NormalizeOptions> }
   | { type: "all"; of: Validator[] }
   | { type: "any"; of: Validator[] }
   | { type: "custom"; name: string; params?: Record<string, unknown> };
@@ -215,6 +240,13 @@ export interface ReportSpec {
    */
   wrongSuspectNotes?: { name: string; note: string; slot?: string }[];
   defaultWrongNote: string;
+  /**
+   * Langkah yang wajib selesai sebelum laporan diterima (Season 2: korban
+   * dipulihkan dulu, E7). Laporan yang ditolak karena syarat ini tidak
+   * dihitung salah tuduh. Wajib bersama `requireStepsMessage`.
+   */
+  requireSteps?: StepId[];
+  requireStepsMessage?: string;
   /** Wajib bila > 1 slot: catatan umum untuk nama jawaban yang ditulis di slot yang keliru. */
   misplacedNote?: string;
   /** `subtitle`: kalimat di bawah "Tersangka Berhasil Ditangkap!" (docs/03-design.md §4.7 F6). */

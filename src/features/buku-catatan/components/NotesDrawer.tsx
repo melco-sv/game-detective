@@ -22,13 +22,14 @@ export interface NotesDrawerProps {
   open: boolean;
   onClose: () => void;
   chapterId: ChapterId;
-  chapterOrder: number;
+  /** "Bab 3" / "S2 · Bab 1". */
+  chapterLabel: string;
   stepTitleById: Record<StepId, string>;
   onCopyToEditor: (sql: string) => void;
   onRerun: (sql: string) => void;
 }
 
-export function NotesDrawer({ open, onClose, chapterId, chapterOrder, stepTitleById, onCopyToEditor, onRerun }: NotesDrawerProps) {
+export function NotesDrawer({ open, onClose, chapterId, chapterLabel, stepTitleById, onCopyToEditor, onRerun }: NotesDrawerProps) {
   const notes = useLiveQuery(() => notesRepository.list(chapterId), [chapterId], [] as DetectiveNote[]);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string>();
@@ -109,7 +110,7 @@ export function NotesDrawer({ open, onClose, chapterId, chapterOrder, stepTitleB
                   <NoteCard
                     key={note.id}
                     note={note}
-                    chapterOrder={chapterOrder}
+                    chapterLabel={chapterLabel}
                     stepTitle={note.stepId ? stepTitleById[note.stepId] : undefined}
                     onSelect={() => setSelectedId(note.id)}
                     onCopyToEditor={() => onCopyToEditor(note.sql)}

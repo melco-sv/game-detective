@@ -1,0 +1,26 @@
+# Metadata season untuk Papan Kasus (docs/04-season-2.md §7.1).
+# Dibaca scripts/build-content.ts, dibangun menjadi generated/chapters/seasons.json.
+- season: 1
+  title: "Jaringan Sekar Arum"
+  tagline: "Data adalah saksi yang jujur. Baca jejaknya sampai ke orang yang membiayai semuanya."
+  mode: "Mode baca"
+- season: 2
+  title: "Data yang Dipalsukan"
+  tagline: "Kali ini datanya sendiri yang berbohong. Pulihkan yang dihapus, lalu jebak orang yang menghapusnya."
+  mode: "Mode tulis"
+  plannedChapters: 8
+  # Kotak "Yang baru di Season 2" di briefing Bab 1. Poin "laporan menunggu
+  # langkah tertentu" ditambahkan otomatis dari report.requireSteps bab itu.
+  whatsNew:
+    - icon: "✎"
+      title: "Kamu sekarang bisa menulis data."
+      body: "Selain `SELECT`, kamu boleh memakai `INSERT` untuk menambah baris, tapi hanya di langkah yang bertanda **INSERT**. Langkah lain tetap baca saja."
+    - icon: "✓"
+      title: "Yang dinilai adalah isi tabel."
+      body: "Di langkah menulis, jawabanmu benar kalau isi tabel setelah query sudah sesuai, bukan karena hasil query-nya."
+    - icon: "💾"
+      title: "Perubahan tersimpan dan terbawa."
+      body: "Baris yang kamu tambahkan tetap ada di langkah berikutnya, juga setelah halaman ditutup."
+    - icon: "↺"
+      title: "Salah tulis? Kembalikan."
+      body: "Tombol **Kembalikan ke awal langkah** membatalkan perubahan di langkah yang sedang dikerjakan. Langkah yang sudah selesai tidak ikut terhapus."

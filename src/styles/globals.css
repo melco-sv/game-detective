@@ -107,6 +107,27 @@
   color-scheme: light;
 }
 
+/* Season 2 "Data yang Dipalsukan" (docs/04-season-2.md §1): aksen toska
+ * ruang server menggantikan amber, map berkas bernuansa dingin. Dipasang
+ * lewat [data-season="2"] di bagian season Papan Kasus dan halaman bab. */
+[data-season="2"] {
+  --primary: #3cc8b4;
+  --primary-hover: #64d8c7;
+  --primary-pressed: #2aa896;
+  --on-primary: #03201b;
+  --focus: #3cc8b4;
+  --paper: #d3e2de;
+  --paper-tab: #bfd4ce;
+}
+[data-theme="light"] [data-season="2"],
+[data-theme="light"][data-season="2"] {
+  --primary: #1a9a89;
+  --primary-hover: #22b09d;
+  --primary-pressed: #137a6c;
+  --on-primary: #ffffff;
+  --focus: #137a6c;
+}
+
 /* ────────────────────────────────────────────────────────────────────────
  * Jembatan token → utilitas Tailwind v4. `--font-*` diisi oleh next/font
  * lewat variabel CSS yang dipasang di <html> (src/app/layout.tsx).
@@ -211,7 +232,7 @@
   /* Sorot lampu meja (menyala berkedip saat dimuat). */
   .g-lamp {
     background:
-      radial-gradient(ellipse 55% 70% at 72% 18%, rgba(242, 184, 75, 0.2), transparent 60%),
+      radial-gradient(ellipse 55% 70% at 72% 18%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 60%),
       radial-gradient(ellipse 40% 50% at 15% 80%, rgba(106, 165, 255, 0.08), transparent 70%),
       linear-gradient(180deg, var(--bg-base) 0%, var(--bg-editor) 100%);
     animation: g-lamp-on 2.4s var(--ease-standard) both;

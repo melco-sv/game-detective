@@ -35,6 +35,8 @@ const sqlConceptSchema = z.enum([
   "recursive-cte",
   "window",
   "json",
+  "insert",
+  "insert-select",
 ]);
 
 const contentWarningSchema = z.object({
@@ -101,6 +103,12 @@ const validatorSchema: z.ZodType<unknown> = z.lazy(() =>
       severity: z.enum(["block", "suggest"]),
       message: z.string(),
     }),
+    z.object({
+      type: z.literal("tableState"),
+      check: z.string().min(1),
+      solution: z.string().min(1),
+      options: normalizeOptionsSchema.optional(),
+    }),
     z.object({ type: z.literal("all"), of: z.array(validatorSchema).min(1) }),
     z.object({ type: z.literal("any"), of: z.array(validatorSchema).min(1) }),
     z.object({ type: z.literal("custom"), name: z.string(), params: z.record(z.string(), z.unknown()).optional() }),
@@ -160,6 +168,8 @@ const reportSpecSchema = z
       .array(z.object({ name: z.string(), note: z.string(), slot: z.string().optional() }))
       .optional(),
     defaultWrongNote: z.string().min(1),
+    requireSteps: z.array(z.string().min(1)).min(1).optional(),
+    requireStepsMessage: z.string().min(1).optional(),
     misplacedNote: z.string().optional(),
     arrest: z.object({
       scene: z.string(),
@@ -171,6 +181,10 @@ const reportSpecSchema = z
   .refine((r) => r.suspects.length <= 1 || r.misplacedNote !== undefined, {
     message: "misplacedNote wajib diisi bila report.suspects punya lebih dari 1 slot (§4.2).",
     path: ["misplacedNote"],
+  })
+  .refine((r) => (r.requireSteps === undefined) === (r.requireStepsMessage === undefined), {
+    message: "requireSteps dan requireStepsMessage harus diisi bersama (E7).",
+    path: ["requireStepsMessage"],
   });
 
 const scoringSpecSchema = z.object({
@@ -186,8 +200,11 @@ const scoringSpecSchema = z.object({
 export const chapterSourceSchema = z
   .object({
     formatVersion: z.literal(CONTENT_FORMAT_VERSION),
-    id: z.string().regex(/^ch\d{2}-[a-z0-9-]+$/, "id harus berformat 'chNN-slug'"),
+    id: z
+      .string()
+      .regex(/^(?:s[2-9]-)?ch\d{2}-[a-z0-9-]+$/, "id harus berformat 'chNN-slug' (Season 1) atau 'sS-chNN-slug'"),
     slug: z.string().regex(/^[a-z0-9-]+$/),
+    season: z.number().int().min(1).max(9).optional(),
     order: z.number().int().positive(),
     version: z.string().regex(/^\d+\.\d+\.\d+$/, "version harus semver, mis. 1.0.0"),
     locale: z.literal("id-ID"),
@@ -198,6 +215,7 @@ export const chapterSourceSchema = z
     estimatedMinutes: z.number().positive(),
     concepts: z.array(sqlConceptSchema).min(1),
     engine: z.enum(["sqlite", "postgres"]),
+    sandbox: z.object({ allow: z.array(z.enum(["insert"])).min(1) }).optional(),
     cover: z.string().optional(),
     violence: z.enum(["none", "offscreen"]),
     contentWarning: contentWarningSchema.optional(),
@@ -233,3 +251,26 @@ export const chapterSourceSchema = z
   });
 
 export type ChapterSource = z.infer<typeof chapterSourceSchema>;
+
+/** content/seasons.yaml — judul & tagline tiap season untuk Papan Kasus (docs/04-season-2.md §7.1). */
+export const seasonsSourceSchema = z
+  .array(
+    z.object({
+      season: z.number().int().min(1).max(9),
+      title: z.string().min(1),
+      tagline: z.string().min(1),
+      mode: z.string().min(1),
+      plannedChapters: z.number().int().positive().optional(),
+      whatsNew: z
+        .array(
+          z.object({
+            icon: z.string().min(1).max(4),
+            title: z.string().min(1),
+            body: z.string().min(1),
+          })
+        )
+        .min(1)
+        .optional(),
+    })
+  )
+  .min(1);

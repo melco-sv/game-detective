@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { ChapterSummary } from "@/engine/content/manifest";
+import type { ChapterSummary, SeasonSummary } from "@/engine/content/manifest";
+import { compareChapters } from "@/engine/content/season";
 import { SiteHeader } from "@/components/site-header";
 import { ChapterGrid } from "@/features/papan-kasus/components/ChapterGrid";
 
@@ -11,17 +12,20 @@ import { ChapterGrid } from "@/features/papan-kasus/components/ChapterGrid";
 // ChapterGrid ("use client") karena progres hanya ada di browser pemain.
 // Peta Wiralaga, pin distrik, dan filter masih pekerjaan lanjutan.
 
-function loadChapterIndex(): ChapterSummary[] {
-  const indexPath = path.join(process.cwd(), "public", "generated", "chapters", "index.json");
+const GENERATED_DIR = path.join(process.cwd(), "public", "generated", "chapters");
+
+function loadJson<T>(file: string, fallback: T): T {
   try {
-    return JSON.parse(readFileSync(indexPath, "utf-8")) as ChapterSummary[];
+    return JSON.parse(readFileSync(path.join(GENERATED_DIR, file), "utf-8")) as T;
   } catch {
-    return [];
+    return fallback;
   }
 }
 
 export default function PapanKasusPage() {
-  const chapters = loadChapterIndex().sort((a, b) => a.order - b.order);
+  const chapters = loadJson<ChapterSummary[]>("index.json", []).sort(compareChapters);
+  // Judul & tagline tiap season (content/seasons.yaml, docs/04-season-2.md §7.5).
+  const seasons = loadJson<SeasonSummary[]>("seasons.json", []);
 
   return (
     <div className="relative isolate min-h-screen">
@@ -41,7 +45,7 @@ export default function PapanKasusPage() {
             <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-sm">npm run content:build</code>.
           </p>
         ) : (
-          <ChapterGrid chapters={chapters} />
+          <ChapterGrid chapters={chapters} seasons={seasons} />
         )}
       </main>
     </div>

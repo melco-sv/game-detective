@@ -29,8 +29,13 @@ vi.mock("@/engine/validation/validators", () => ({
     mem.validatedSql.push(meta.sql);
     return { correct: meta.sql.includes("BENAR") };
   },
+  findTableState: (v: { type?: string }) => (v?.type === "tableState" ? v : undefined),
 }));
-vi.mock("@/engine/assistant/diagnosis", () => ({ diagnoseWrongResult: () => "salah" }));
+vi.mock("@/engine/assistant/diagnosis", () => ({
+  diagnoseWrongResult: () => "salah",
+  // Pesan jebakan (bila cocok) diteruskan apa adanya; selain itu penanda tetap.
+  diagnoseWrongState: (input: { mistake?: string }) => input.mistake ?? "kondisi salah",
+}));
 vi.mock("@/engine/validation/suspect", () => ({
   verifySuspectsLocal: async (_id: string, _r: unknown, names: string[]) => ({ correct: names[0] === "Pelaku" }),
 }));
@@ -107,6 +112,80 @@ describe("investigationStore — query yang dijalankan (bug 5)", () => {
     expect(mem.validatedSql).toEqual(["SELECT * FROM tersangka_awal\nSELECT 'BENAR' FROM penduduk"]);
     expect(store().steps["s1"]!.solvedSql).toBe("SELECT * FROM tersangka_awal");
     expect(store().steps["s1"]!.lastSql).toBe("SELECT * FROM tersangka_awal");
+  });
+});
+
+describe("investigationStore — mode tulis Season 2", () => {
+  const writeStep = {
+    ...step("tulis"),
+    relatedTables: ["aduan"],
+    validator: { type: "tableState", check: "x", fingerprint: "fp-benar", options: {}, expectedRows: 8 },
+    feedback: { mistakes: [{ fingerprint: "fp-jebakan", message: "Jamnya ditulis dengan titik." }] },
+  };
+  const writeManifest = {
+    ...manifest,
+    id: "s2-ch01-test",
+    steps: [writeStep, step("baca")],
+    report: { requireSteps: ["tulis"], requireStepsMessage: "Pulihkan aduan dulu." },
+  } as unknown as ChapterManifest;
+
+  function writeOutcome(changes: number): RunOutcome {
+    if (!okOutcome.ok) throw new Error("okOutcome harus berhasil");
+    return {
+      ok: true,
+      result: { ...okOutcome.result, fingerprints: undefined, write: { changes, tables: ["aduan"], inTransaction: false } },
+    } as RunOutcome;
+  }
+
+  beforeEach(async () => {
+    await store().loadChapter(writeManifest);
+  });
+
+  it("SELECT di langkah tulis netral: tidak selesai, tidak dihitung salah", () => {
+    store().beginRun("tulis", "SELECT * FROM aduan");
+    store().applyRunOutcome("tulis", okOutcome);
+    const rt = store().steps["tulis"]!;
+    expect(rt.completed).toBe(false);
+    expect(rt.failedRuns).toBe(0);
+    expect(rt.runs).toBe(1);
+    expect(rt.feedback?.kind).toBe("info");
+  });
+
+  it("perintah tulis dengan kondisi benar menyelesaikan langkah", () => {
+    store().beginRun("tulis", "INSERT INTO aduan SELECT 'BENAR'");
+    store().applyRunOutcome("tulis", writeOutcome(7), undefined, { state: { fingerprint: "fp-benar", rows: 8 } });
+    const rt = store().steps["tulis"]!;
+    expect(rt.completed).toBe(true);
+    expect(rt.lastWrite?.changes).toBe(7);
+    expect(store().activeStepId).toBe("baca");
+  });
+
+  it("kondisi yang cocok dengan jebakan memberi pesan jebakan itu", () => {
+    store().beginRun("tulis", "INSERT INTO aduan VALUES ('salah')");
+    store().applyRunOutcome("tulis", writeOutcome(1), undefined, { state: { fingerprint: "fp-jebakan", rows: 8 } });
+    const rt = store().steps["tulis"]!;
+    expect(rt.completed).toBe(false);
+    expect(rt.failedRuns).toBe(1);
+    expect(rt.feedback).toEqual({ kind: "wrong", message: "Jamnya ditulis dengan titik." });
+  });
+
+  it("perintah tulis tanpa baris yang berubah diberi tahu terpisah", () => {
+    store().beginRun("tulis", "INSERT INTO aduan SELECT * FROM register_loket WHERE 0");
+    store().applyRunOutcome("tulis", writeOutcome(0), undefined, { state: { fingerprint: "fp-awal", rows: 1 } });
+    expect(store().steps["tulis"]!.feedback?.message).toMatch(/tidak ada baris yang ditambahkan/);
+  });
+
+  it("laporan ditahan sampai langkah pemulihan selesai, tanpa dihitung percobaan", async () => {
+    const blocked = await store().submitReport(["Pelaku"]);
+    expect(blocked).toEqual({ correct: false, blocked: true, note: "Pulihkan aduan dulu." });
+    expect(store().report.attempts).toBe(0);
+    expect(store().solved).toBe(false);
+
+    store().beginRun("tulis", "INSERT INTO aduan SELECT 'BENAR'");
+    store().applyRunOutcome("tulis", writeOutcome(7), undefined, { state: { fingerprint: "fp-benar", rows: 8 } });
+    const res = await store().submitReport(["Pelaku"]);
+    expect(res.correct).toBe(true);
+    expect(store().report.attempts).toBe(1);
   });
 });
 
@@ -255,5 +334,25 @@ describe("investigationStore — tab editor", () => {
     store().beginRun("s1", "SELECT 'salah'");
     store().applyRunOutcome("s1", okOutcome);
     expect(store().steps["s1"]!.lastSql).toBe("SELECT 'salah'");
+  });
+});
+
+describe("investigationStore — pesan galat", () => {
+  it("penolakan QueryGuard tampil apa adanya, tanpa bungkus 'SQLite berkata'", () => {
+    store().beginRun("s1", "DELETE FROM penduduk");
+    store().applyRunOutcome("s1", {
+      ok: false,
+      error: { code: "GUARD_REJECTED", rawMessage: "Detektif hanya boleh membaca barang bukti." },
+    });
+    expect(store().steps["s1"]!.feedback).toEqual({ kind: "error", message: "Detektif hanya boleh membaca barang bukti." });
+  });
+
+  it("galat SQLite mentah tetap diterjemahkan", () => {
+    store().beginRun("s1", "SELECT * FROM pendudk");
+    store().applyRunOutcome("s1", { ok: false, error: { code: "SQL_ERROR", rawMessage: "no such table: pendudk" } });
+    const fb = store().steps["s1"]!.feedback!;
+    expect(fb.kind).toBe("error");
+    expect(fb.message).not.toMatch(/^SQLite berkata/);
+    expect(fb.raw).toBe("no such table: pendudk");
   });
 });

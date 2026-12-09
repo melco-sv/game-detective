@@ -39,6 +39,10 @@ const RE = {
   window: /\bover\s*\(|\bover\s+[a-z_]/i,
   // json_extract(...), json_each(...), json_array_length(...), dst., atau operator -> / ->>
   json: /\bjson(_[a-z_]+)?\s*\(|->/i,
+  // Season 2 (mode tulis). INSERT OR IGNORE/… tetap INSERT.
+  insert: /\binsert\s+(?:or\s+[a-z]+\s+)?into\b/i,
+  // INSERT INTO t [(kolom, …)] SELECT|WITH … — bukan VALUES (subquery di dalam VALUES tidak dihitung).
+  insertSelect: /\binsert\s+(?:or\s+[a-z]+\s+)?into\s+[a-z_][a-z0-9_]*\s*(?:\([^()]*\))?\s*(?:select|with)\b/i,
 } as const;
 
 /** FROM/JOIN <tabel> muncul lebih dari sekali (dengan alias berbeda) → indikasi self-join. */
@@ -79,6 +83,8 @@ const DETECTORS: Partial<Record<SqlConcept, Detector>> = {
   "recursive-cte": (m) => RE.recursiveCte.test(m),
   window: (m) => RE.window.test(m),
   json: (m) => RE.json.test(m),
+  insert: (m) => RE.insert.test(m),
+  "insert-select": (m) => RE.insertSelect.test(m),
   // 'correlated-subquery' sengaja tidak diautodeteksi (butuh analisis alias lintas scope).
 };
 

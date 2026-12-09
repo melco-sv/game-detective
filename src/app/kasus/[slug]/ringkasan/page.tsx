@@ -9,6 +9,7 @@ import { deobfuscateText } from "@/engine/content/obfuscate";
 import { staticContentSource } from "@/infra/content/static-content-source";
 import { progressRepository } from "@/infra/storage/progress-repository";
 import { clearDraftsForChapter } from "@/infra/storage/drafts";
+import { sandboxRepository } from "@/infra/storage/sandbox-repository";
 import { sheetsRepository } from "@/infra/storage/sheets-repository";
 import { RingkasanView } from "@/features/ringkasan/components/RingkasanView";
 
@@ -48,6 +49,7 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
       setData(
         buildRingkasan(
           {
+            season: manifest.season,
             order: manifest.order,
             title: manifest.title,
             steps: manifest.steps.map((s) => ({ id: s.id, title: s.title, points: s.points, concepts: s.concepts })),
@@ -83,6 +85,7 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
       progress ? progressRepository.put(resetForReplay(progress, Date.now())) : Promise.resolve(),
       clearDraftsForChapter(chapterId),
       sheetsRepository.clearForChapter(chapterId),
+      sandboxRepository.clearForChapter(chapterId),
     ]);
     router.push(`/kasus/${slug}/investigasi`);
   }

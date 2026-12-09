@@ -9,7 +9,8 @@ import type { ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import type { ChapterManifest } from "@/engine/content/manifest";
 import { staticContentSource } from "@/infra/content/static-content-source";
 import { SqlEngineClient, type EngineReadyInfo } from "@/infra/sql/engine-client";
-import { resolveFingerprintOptions } from "@/engine/validation/validators";
+import { findTableState, resolveFingerprintOptions } from "@/engine/validation/validators";
+import { isWriteStep } from "@/engine/sandbox/state";
 import { createNote } from "@/engine/notes/factory";
 import { buildResultSnapshot } from "@/engine/notes/snapshot";
 import { notesRepository } from "@/infra/storage/notes-repository";
@@ -22,7 +23,7 @@ import {
   expandSavedSheets,
   type SavedSheet,
 } from "@/engine/sql/saved-sheets";
-import { useInvestigationStore } from "@/stores/investigation";
+import { useInvestigationStore, type RunContext } from "@/stores/investigation";
 import { MAX_EDITOR_TABS } from "@/stores/editor-tabs";
 import { SqlEditor } from "@/features/investigasi/components/SqlEditor";
 import {
@@ -41,6 +42,13 @@ import { NotesDrawer } from "@/features/buku-catatan/components/NotesDrawer";
 import { SaveNoteDialog } from "@/features/buku-catatan/components/SaveNoteDialog";
 import { SaveSheetDialog } from "@/features/investigasi/components/SaveSheetDialog";
 import { PanelResizer } from "@/features/investigasi/components/PanelResizer";
+import {
+  SandboxSession,
+  checkTableState,
+  loadUsableSandboxRecord,
+} from "@/features/investigasi/sandbox-session";
+import { sandboxModeLabel } from "@/engine/sql/guard";
+import { chapterBadge, chapterLabel } from "@/engine/content/season";
 
 type RightTab = "skema" | "bantuan" | "buku-saku";
 
@@ -111,6 +119,13 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
   const [suggestedStepId, setSuggestedStepId] = useState<string>();
 
   const engineRef = useRef<SqlEngineClient>(undefined);
+  /** Mode tulis (Season 2): sesi simpanan database; tidak ada di bab baca-saja. */
+  const sandboxRef = useRef<SandboxSession>(undefined);
+  const [sandboxDirty, setSandboxDirty] = useState(false);
+  /** Konfirmasi dua langkah tombol "Kembalikan ke awal langkah" (tanpa dialog browser). */
+  // Konfirmasi "Kembalikan ke awal langkah" terikat ke langkahnya: pindah
+  // langkah otomatis membatalkan konfirmasi yang belum dijawab.
+  const [confirmRestoreFor, setConfirmRestoreFor] = useState<string | null>(null);
   const [editorHeight, setEditorHeightState] = useState(readEditorHeight);
   const resultsAreaRef = useRef<HTMLDivElement>(null);
   const mainColumnRef = useRef<HTMLElement>(null);
@@ -150,6 +165,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
   const solved = useInvestigationStore((s) => s.solved);
   const startedAt = useInvestigationStore((s) => s.startedAt);
   const setActiveStep = useInvestigationStore((s) => s.setActiveStep);
+  const showNotice = useInvestigationStore((s) => s.showNotice);
   const setSql = useInvestigationStore((s) => s.setSql);
   const addTab = useInvestigationStore((s) => s.addTab);
   const closeTab = useInvestigationStore((s) => s.closeTab);
@@ -187,26 +203,40 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
   useEffect(() => {
     if (!manifest) return;
     let cancelled = false;
-    const client = new SqlEngineClient({
-      dbUrl: manifest.database.url,
-      sha256: manifest.database.sha256,
-      // Query pemain sendiri tetap dibatasi maxSqlLength bawaan (dicek di
-      // handleRun); ruang tambahan untuk isi sheet buatan yang disisipkan.
-      limits: { maxSqlLength: MAX_EXPANDED_SQL_LENGTH },
-    });
-    engineRef.current = client;
-    client
-      .init()
-      .then((info) => {
-        if (!cancelled) setEngineInfo(info);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setEngineError(err instanceof Error ? err.message : String(err));
+    let client: SqlEngineClient | undefined;
+    (async () => {
+      // Mode tulis: progres sudah dimuat (manifest baru di-set setelah
+      // loadChapter), jadi simpanan database bisa dicocokkan dengannya.
+      const completed = useInvestigationStore.getState().completedStepIds;
+      const record = manifest.sandbox ? await loadUsableSandboxRecord(manifest, completed) : undefined;
+      if (cancelled) return;
+      client = new SqlEngineClient({
+        dbUrl: manifest.database.url,
+        sha256: manifest.database.sha256,
+        // Query pemain sendiri tetap dibatasi maxSqlLength bawaan (dicek di
+        // handleRun); ruang tambahan untuk isi sheet buatan yang disisipkan.
+        limits: { maxSqlLength: MAX_EXPANDED_SQL_LENGTH },
+        sandbox: manifest.sandbox,
+        restoreBytes: record?.bytes,
       });
+      engineRef.current = client;
+      const info = await client.init();
+      if (cancelled) return;
+      if (manifest.sandbox) {
+        const session = await SandboxSession.start(client, manifest, record, info.restored, completed);
+        if (cancelled) return;
+        sandboxRef.current = session;
+        setSandboxDirty(session.dirty);
+      }
+      setEngineInfo(info);
+    })().catch((err: unknown) => {
+      if (!cancelled) setEngineError(err instanceof Error ? err.message : String(err));
+    });
     return () => {
       cancelled = true;
-      client.dispose();
+      client?.dispose();
       if (engineRef.current === client) engineRef.current = undefined;
+      sandboxRef.current = undefined;
     };
   }, [manifest, engineAttempt]);
 
@@ -265,6 +295,9 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
 
   const activeStep = manifest?.steps.find((s) => s.id === activeStepId);
   const activeRuntime = activeStepId ? steps[activeStepId] : undefined;
+  /** Langkah tulis yang sedang dikerjakan: satu-satunya tempat perintah tulis boleh dijalankan. */
+  const writeStepActive = Boolean(manifest?.sandbox && activeStep && isWriteStep(activeStep) && !activeRuntime?.completed);
+
   const timer = useElapsedTimer(startedAt);
 
   // Step sumber untuk dialog Simpan ke Catatan: biasanya sama dengan step
@@ -315,7 +348,23 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
       queueMicrotask(() => applyRunOutcome(activeStep.id, outcome, sql, context));
     };
     const guard = checkQueryGuard(sql, DEFAULT_QUERY_LIMITS);
-    if (!guard.ok) return rejectEarly(guard.rejection.message);
+    const tableState = findTableState(activeStep.validator);
+    const canWrite = Boolean(manifest.sandbox && tableState && !wasCompleted);
+    if (!guard.ok) {
+      // Bab mode tulis: perintah tulis hanya di langkah tulis yang sedang
+      // dikerjakan, supaya data untuk langkah baca tidak ikut berubah.
+      const writeGuard = manifest.sandbox
+        ? checkQueryGuard(sql, DEFAULT_QUERY_LIMITS, { allowWrite: manifest.sandbox.allow })
+        : guard;
+      if (!writeGuard.ok) return rejectEarly(writeGuard.rejection.message);
+      if (!canWrite) {
+        return rejectEarly(
+          tableState
+            ? "Langkah ini sudah selesai dan perubahan datanya sudah tersimpan. Di sini kamu cukup membaca data (SELECT)."
+            : "Langkah ini cukup membaca data (SELECT). Perintah tulis dipakai di langkah yang meminta perubahan data."
+        );
+      }
+    }
     if (expanded.sql.length > MAX_EXPANDED_SQL_LENGTH) {
       return rejectEarly(
         `Query ini bersama sheet buatan yang dipakainya (${expanded.used.map((u) => u.name).join(", ")}) terlalu panjang. Pakai lebih sedikit sheet buatan sekaligus.`
@@ -327,15 +376,33 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
       salt: manifest.build.salt,
       options: resolveFingerprintOptions(activeStep.validator),
     };
-    engineRef.current
+    const client = engineRef.current;
+    client
       .run({ sql: expanded.sql, purpose: "player", fingerprint })
-      .then((outcome) => {
-        applyRunOutcome(activeStep.id, outcome, sql, context);
+      .then(async (outcome) => {
+        // Langkah tulis dinilai dari isi database SETELAH perintah tulis
+        // (docs/04-season-2.md §4.2): jalankan query pemeriksa dulu.
+        const write = outcome.ok ? outcome.result.write : undefined;
+        let runContext: RunContext = context;
+        if (write && tableState && canWrite) {
+          runContext = {
+            ...context,
+            state: await checkTableState(client, tableState, activeStep.id, manifest.build.salt),
+          };
+        }
+        applyRunOutcome(activeStep.id, outcome, sql, runContext);
         // Tawarkan simpan-ke-catatan hanya persis saat step INI baru saja
         // selesai lewat run ini (§8.3 "tawaran"), bukan tiap render/hidrasi
         // progres lama.
-        if (!wasCompleted && useInvestigationStore.getState().steps[activeStep.id]?.completed) {
-          setSuggestedStepId(activeStep.id);
+        const justCompleted = !wasCompleted && useInvestigationStore.getState().steps[activeStep.id]?.completed;
+        if (justCompleted) setSuggestedStepId(activeStep.id);
+
+        const session = sandboxRef.current;
+        if (session) {
+          const completed = useInvestigationStore.getState().completedStepIds;
+          if (justCompleted) await session.afterStepCompleted(completed);
+          else if (write && write.changes > 0) await session.afterWrite(completed);
+          setSandboxDirty(session.dirty);
         }
       })
       .catch((err: unknown) => {
@@ -350,6 +417,22 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
         );
       });
   }, [manifest, activeStep, activeRuntime, beginRun, applyRunOutcome, savedSheets]);
+
+  async function handleRestoreCheckpoint() {
+    const session = sandboxRef.current;
+    if (!session || !activeStep) return;
+    setConfirmRestoreFor(null);
+    try {
+      await session.restoreCheckpoint(useInvestigationStore.getState().completedStepIds);
+      setSandboxDirty(false);
+      showNotice(
+        activeStep.id,
+        "Database dikembalikan ke kondisi di awal langkah ini. Semua perubahan dari percobaan sebelumnya sudah dibatalkan."
+      );
+    } catch (err) {
+      showNotice(activeStep.id, `Database gagal dikembalikan: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
   /** Query yang dijalankan tombol "Jalankan": seleksi, atau query di posisi kursor. */
   function runFromEditor() {
@@ -493,11 +576,15 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
   const rightTabs = ["skema", "bantuan", "buku-saku"] as const;
   const rightTabIndex = rightTabs.indexOf(rightTab);
   const celebrated = suggestedStepId && !saveNoteOpen ? manifest.steps.find((s) => s.id === suggestedStepId) : undefined;
+  // Langkah tulis tidak menghasilkan tabel hasil untuk dicatat; rayakan sebagai data tersimpan.
+  const celebratedWrite = celebrated ? isWriteStep(celebrated) : false;
   const celebratedPoints = celebrated ? (steps[celebrated.id]?.points ?? 0) : 0;
   const hintOffered = activeRuntime.hint.status === "offering";
 
   return (
-    <div className="flex h-screen flex-col bg-[radial-gradient(ellipse_50%_40%_at_50%_0,rgba(242,184,75,.07),transparent_70%)] bg-bg-base">
+    <div
+      className="flex h-screen flex-col bg-[radial-gradient(ellipse_50%_40%_at_50%_0,color-mix(in_srgb,var(--primary)_7%,transparent),transparent_70%)] bg-bg-base"
+    >
       <header className="relative flex h-[60px] shrink-0 items-center gap-4 border-b border-border-subtle bg-bg-base/90 px-4 after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-gradient-to-r after:from-transparent after:via-primary/50 after:to-transparent">
         <Link
           href="/kasus"
@@ -505,14 +592,14 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
         >
           &#9666; Papan Kasus
         </Link>
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="shrink-0 rounded-[4px_4px_4px_0] bg-primary px-2 pb-0.5 pt-1 font-display text-[15px] font-black tracking-[0.1em] text-on-primary">
-            BAB {String(manifest.order).padStart(2, "0")}
-          </span>
-          <h1 className="truncate font-display text-[22px] font-extrabold uppercase tracking-[0.03em] text-text-primary">
-            {manifest.title}
-          </h1>
-        </div>
+        {/* Lencana langsung di header (bukan di pembungkus min-w-0) supaya tidak
+            tertimpa deretan langkah saat layar sempit; judul yang mengalah. */}
+        <span className="shrink-0 whitespace-nowrap rounded-[4px_4px_4px_0] bg-primary px-2 pb-0.5 pt-1 font-display text-[15px] font-black tracking-[0.1em] text-on-primary">
+          {chapterBadge(manifest)}
+        </span>
+        <h1 className="-ml-1 min-w-0 truncate font-display text-[22px] font-extrabold uppercase tracking-[0.03em] text-text-primary">
+          {manifest.title}
+        </h1>
         <div
           className="flex shrink-0 items-center gap-1.5"
           role="img"
@@ -521,7 +608,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
           {manifest.steps.map((s) => (
             <i
               key={s.id}
-              className={`h-2 w-6 -skew-x-[20deg] rounded-[2px] transition-colors duration-300 ${
+              className={`h-2 w-4 -skew-x-[20deg] rounded-[2px] transition-colors duration-300 xl:w-6 ${
                 s.id === activeStep.id
                   ? "g-glow-pulse bg-primary shadow-[0_0_12px_var(--primary)]"
                   : completedStepIds.has(s.id)
@@ -530,7 +617,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
               }`}
             />
           ))}
-          <span className="ml-1.5 font-mono text-[11px] text-text-muted tabular-nums">
+          <span className="ml-1.5 hidden font-mono text-[11px] text-text-muted tabular-nums xl:inline">
             LANGKAH {completedStepIds.size + (completedStepIds.has(activeStep.id) ? 0 : 1)}/{manifest.steps.length}
           </span>
         </div>
@@ -569,7 +656,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
         <button
           type="button"
           onClick={() => setReportOpen(true)}
-          className="shrink-0 rounded-lg bg-primary px-4 py-2 font-display text-[17px] font-extrabold uppercase tracking-[0.08em] text-on-primary shadow-[0_6px_20px_rgba(242,184,75,.25)] transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary-hover"
+          className="shrink-0 rounded-lg bg-primary px-4 py-2 font-display text-[17px] font-extrabold uppercase tracking-[0.08em] text-on-primary shadow-[0_6px_20px_color-mix(in_srgb,var(--primary)_25%,transparent)] transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary-hover"
         >
           &#9873; Ajukan Laporan
         </button>
@@ -674,6 +761,41 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
                   </button>
                 </div>
               </div>
+              {writeStepActive ? (
+                confirmRestoreFor !== null && confirmRestoreFor === activeStepId ? (
+                  <div className="flex shrink-0 items-center gap-1.5 text-xs" role="group" aria-label="Konfirmasi kembali ke awal langkah">
+                    <span className="text-text-secondary">Buang semua perubahan di langkah ini?</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleRestoreCheckpoint()}
+                      className="rounded-md border border-danger/60 bg-danger/10 px-2.5 py-1 font-bold text-danger transition-colors hover:bg-danger/20"
+                    >
+                      Ya, kembalikan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRestoreFor(null)}
+                      className="rounded-md px-2 py-1 font-semibold text-text-muted hover:text-text-primary"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRestoreFor(activeStepId ?? null)}
+                    disabled={!engineInfo || activeRuntime.running || !sandboxDirty}
+                    title={
+                      sandboxDirty
+                        ? "Buang semua perubahan data sejak langkah sebelumnya selesai"
+                        : "Belum ada perubahan data di langkah ini"
+                    }
+                    className="flex shrink-0 items-center gap-1.5 rounded-md border border-border-strong px-2.5 py-1.5 text-xs font-bold text-text-secondary transition-colors hover:border-primary hover:text-text-primary disabled:opacity-40 disabled:hover:border-border-strong disabled:hover:text-text-secondary"
+                  >
+                    <span aria-hidden="true">&#8634;</span> Kembalikan ke awal langkah
+                  </button>
+                )
+              ) : null}
               <button
                 type="button"
                 onClick={runFromEditor}
@@ -709,7 +831,13 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
               {engineInfo ? (
                 <>
                   <span className="text-success">&#9679; SQLite {engineInfo.sqliteVersion}</span>
-                  <span>Mode baca saja</span>
+                  {manifest.sandbox ? (
+                    <span className="text-info" title="Perubahan data tersimpan otomatis di perangkat ini">
+                      {sandboxModeLabel(manifest.sandbox.allow)} · tersimpan otomatis
+                    </span>
+                  ) : (
+                    <span>Mode baca saja</span>
+                  )}
                   <span className="ml-auto">Ctrl+Enter: jalankan query di kursor</span>
                 </>
               ) : (
@@ -749,7 +877,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
               </svg>
               <div className="min-w-0 flex-1">
                 <p className="font-display text-[22px] font-extrabold uppercase leading-none tracking-[0.06em] text-success">
-                  Bukti Ditemukan!
+                  {celebratedWrite ? "Data Tersimpan!" : "Bukti Ditemukan!"}
                 </p>
                 <p className="mt-1 truncate text-[13px] text-text-secondary" title={celebrated.onComplete}>
                   {celebrated.title} selesai{celebrated.onComplete ? ` · ${celebrated.onComplete}` : ""}
@@ -757,25 +885,27 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
               </div>
               {celebratedPoints > 0 ? (
                 <span
-                  className="g-pop shrink-0 font-display text-[34px] font-black text-primary [text-shadow:0_0_18px_rgba(242,184,75,.5)]"
+                  className="g-pop shrink-0 font-display text-[34px] font-black text-primary [text-shadow:0_0_18px_color-mix(in_srgb,var(--primary)_50%,transparent)]"
                   style={{ animationDelay: "0.3s" }}
                 >
                   +{celebratedPoints}
                 </span>
               ) : null}
-              <button
-                type="button"
-                onClick={() => setSaveNoteOpen(true)}
-                className="shrink-0 rounded-md border-[1.5px] border-success px-3 py-1.5 text-[13px] font-bold text-success transition-colors hover:bg-success/10"
-              >
-                Simpan ke Catatan
-              </button>
+              {celebratedWrite ? null : (
+                <button
+                  type="button"
+                  onClick={() => setSaveNoteOpen(true)}
+                  className="shrink-0 rounded-md border-[1.5px] border-success px-3 py-1.5 text-[13px] font-bold text-success transition-colors hover:bg-success/10"
+                >
+                  Simpan ke Catatan
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSuggestedStepId(undefined)}
                 className="shrink-0 rounded-md px-2 py-1.5 text-[13px] font-semibold text-text-muted hover:text-text-primary"
               >
-                Nanti
+                {celebratedWrite ? "Tutup" : "Nanti"}
               </button>
             </div>
           ) : null}
@@ -791,6 +921,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
               totalRows={activeRuntime.lastTotalRows}
               truncated={activeRuntime.lastTruncated}
               durationMs={activeRuntime.lastDurationMs}
+              write={activeRuntime.lastWrite}
               feedback={activeRuntime.feedback}
               onSaveNote={() => setSaveNoteOpen(true)}
               onSaveSheet={() => setSaveSheetOpen(true)}
@@ -897,7 +1028,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
         open={notesDrawerOpen}
         onClose={() => setNotesDrawerOpen(false)}
         chapterId={manifest.id}
-        chapterOrder={manifest.order}
+        chapterLabel={chapterLabel(manifest)}
         stepTitleById={stepTitleById}
         onCopyToEditor={addStatementToEditor}
         onRerun={(sql) => {

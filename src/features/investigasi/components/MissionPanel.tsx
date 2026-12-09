@@ -105,7 +105,7 @@ export function MissionPanel({
                 <span className="absolute -top-[17px] left-0 rounded-t bg-primary px-2.5 py-0.5 font-display text-[11px] font-extrabold tracking-[0.14em] text-on-primary">
                   {completed ? "DIBUKA ULANG" : "TUGAS AKTIF"}
                 </span>
-                <div className="g-pop rounded-[4px_10px_10px_10px] bg-paper text-on-paper shadow-[0_0_0_2px_var(--primary),0_0_24px_rgba(242,184,75,.3)]">
+                <div className="g-pop rounded-[4px_10px_10px_10px] bg-paper text-on-paper shadow-[0_0_0_2px_var(--primary),0_0_24px_color-mix(in_srgb,var(--primary)_30%,transparent)]">
                   <div className="flex items-center gap-2.5 px-3.5 pt-3">
                     <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full bg-on-paper font-display text-[15px] font-black text-primary">
                       {completed ? "✓" : i + 1}

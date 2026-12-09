@@ -5,6 +5,7 @@ import type { ChapterManifest } from "@/engine/content/manifest";
 import { normalizeName } from "@/engine/validation/suspect";
 import { canSubmitReport, formatCooldown, WRONG_SUSPECT_ALERT_TEXT } from "@/engine/report/policy";
 import { useInvestigationStore } from "@/stores/investigation";
+import { caseFileNumber, chapterLabel } from "@/engine/content/season";
 
 // Formulir Laporan Polisi (docs/03-design.md §4.6; A4, A6, B2, B7). Field
 // SELALU tanpa autocomplete/datalist agar daftar kandidat tidak bocor.
@@ -31,6 +32,10 @@ function ReportModalForm({ onClose, manifest, onSolved }: ReportModalProps) {
   const report = useInvestigationStore((s) => s.report);
   const solved = useInvestigationStore((s) => s.solved);
   const submitReport = useInvestigationStore((s) => s.submitReport);
+  const completedStepIds = useInvestigationStore((s) => s.completedStepIds);
+  // Season 2 (E7): kasus baru bisa ditutup setelah langkah pemulihan selesai.
+  const missingSteps = (manifest.report.requireSteps ?? []).filter((id) => !completedStepIds.has(id));
+  const blockedNote = missingSteps.length > 0 ? manifest.report.requireStepsMessage : undefined;
 
   const slots = manifest.report.suspects;
   const [names, setNames] = useState<string[]>(() => slots.map(() => ""));
@@ -66,13 +71,15 @@ function ReportModalForm({ onClose, manifest, onSolved }: ReportModalProps) {
       const result = await submitReport(names);
       if (result.correct) {
         onSolved();
+      } else if (result.blocked) {
+        setValidationError(result.note);
       }
     } finally {
       setSubmitting(false);
     }
   }
 
-  const disabled = submitting || !gate.canSubmit || solved;
+  const disabled = submitting || !gate.canSubmit || solved || missingSteps.length > 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
@@ -87,7 +94,7 @@ function ReportModalForm({ onClose, manifest, onSolved }: ReportModalProps) {
           <div>
             <label className="block font-mono text-xs uppercase tracking-wide text-paper-muted">Nomor Kasus</label>
             <p className="border-b-2 border-on-paper/40 pb-1 font-mono text-lg">
-              {String(manifest.order).padStart(2, "0")}/DID &middot; Bab {manifest.order} &mdash; {manifest.title}
+              {caseFileNumber(manifest)} &middot; {chapterLabel(manifest)} &mdash; {manifest.title}
             </p>
           </div>
 
@@ -128,6 +135,13 @@ function ReportModalForm({ onClose, manifest, onSolved }: ReportModalProps) {
             <p className="text-sm font-semibold text-stamp-red">
               Kamu bisa melapor lagi dalam {formatCooldown(gate.remainingMs)}.
             </p>
+          ) : null}
+
+          {blockedNote && !solved ? (
+            <div className="rounded border border-on-paper/30 bg-on-paper/5 p-3 text-sm" role="note">
+              <p className="font-semibold">Kasus belum bisa ditutup</p>
+              <p className="mt-1">{blockedNote}</p>
+            </div>
           ) : null}
 
           {solved ? (

@@ -3,6 +3,7 @@ import path from "node:path";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { ChapterManifest, ChapterSummary } from "@/engine/content/manifest";
+import { caseFileNumber, compareChapters } from "@/engine/content/season";
 import { SiteHeader } from "@/components/site-header";
 import { Reveal } from "@/components/reveal";
 import { NewsTicker } from "@/features/beranda/components/NewsTicker";
@@ -87,7 +88,7 @@ function loadKatalog(): Katalog {
       // Manifest hilang: bab tetap dihitung, step-nya tidak.
     }
   }
-  return { chapters: chapters.sort((a, b) => a.order - b.order), steps };
+  return { chapters: chapters.sort(compareChapters), steps };
 }
 
 const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
@@ -204,7 +205,7 @@ export default function BerandaPage() {
 
           {first ? (
             <EvidenceBoard
-              fileNo={`${String(first.order).padStart(2, "0")}/DID/2026`}
+              fileNo={`${caseFileNumber(first)}/2026`}
               title={first.title}
               tagline={first.tagline}
             />

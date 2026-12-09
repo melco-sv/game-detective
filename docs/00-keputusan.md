@@ -1,7 +1,7 @@
 # 00 — Keputusan Produk (Sumber Kebenaran)
 
 > Jika dokumen 01/02/03 bertentangan dengan file ini, **file ini yang berlaku**.
-> Terakhir diperbarui: 28 September 2026.
+> Terakhir diperbarui: 9 Desember 2026.
 
 ## A. Keputusan dari user
 
@@ -117,3 +117,16 @@ Semua pertanyaan sebelumnya sudah dijawab:
 - D1 (3 nama di Bab 8) → A6, B7.
 - D2 (akun & leaderboard) → A7, B8.
 - D3 (tema gelap) → A8, B6.
+
+## E. Season 2 (rancangan lengkap: [04-season-2.md](04-season-2.md))
+
+| # | Topik | Keputusan |
+|---|---|---|
+| E1 | Konsep | **"Data yang Dipalsukan"** dengan **mode tulis** (rencana utama), bukan alternatif "Detektif Senior" yang baca-saja. Disetujui user. |
+| E2 | Biaya | Hosting tetap **gratis**: mode tulis berjalan sepenuhnya di browser pemain, tanpa server, database online, atau Pages Functions. |
+| E3 | Season 1 | Tidak berubah: tetap baca-saja, 12 bab. |
+| E4 | Akses | *(default, bisa diubah)* Bab 1 Season 2 terbuka untuk siapa pun; bab berikutnya terbuka berurutan di dalam season. |
+| E5 | Percontohan | Bab 1 Season 2 dibangun lebih dulu untuk menguji mode tulis sebelum bab lain ditulis. |
+| E6 | Pemulihan | *(default, bisa diubah)* "Kembalikan ke awal langkah" gratis di Bab 1. Biaya mulai Bab 2 masih pertanyaan terbuka. |
+| E7 | Laporan | Tetap berupa nama (A4). Bab Season 2 boleh mewajibkan langkah pemulihan selesai sebelum laporan diterima; laporan yang ditolak karena syarat ini tidak dihitung salah tuduh. |
+

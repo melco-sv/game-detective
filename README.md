@@ -10,6 +10,7 @@ Game web detektif berbahasa Indonesia, gratis penuh, untuk desktop. Pemain menca
 | [docs/01-riset.md](docs/01-riset.md) | Perbandingan 14 game sejenis, pola puzzle anti-tebak, kurikulum SQL, sistem bantuan, 8 bab di kota fiktif Wiralaga |
 | [docs/02-arsitektur.md](docs/02-arsitektur.md) | Stack (Next.js + SQLite WASM di Web Worker), konten-sebagai-data, sandbox, validasi, skor, struktur folder, roadmap |
 | [docs/03-design.md](docs/03-design.md) | Design system "Berkas Malam", spesifikasi layar, animasi penangkapan, **prompt Google Stitch** (bagian 7) + DESIGN.md (Lampiran A) |
+| [docs/04-season-2.md](docs/04-season-2.md) | Rancangan Season 2 "Data yang Dipalsukan": mode tulis (INSERT, UPDATE, …), rangka 8 bab, Bab 1 percontohan, dan rancangan teknisnya |
 
 ## Menjalankan proyek
 

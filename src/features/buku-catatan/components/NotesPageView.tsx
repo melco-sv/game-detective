@@ -13,6 +13,9 @@ import { downloadTextFile } from "@/lib/download";
 import { NoteCard } from "./NoteCard";
 import { NoteDetailPanel } from "./NoteDetailPanel";
 import { SaveNoteDialog } from "./SaveNoteDialog";
+import { chapterLabel } from "@/engine/content/season";
+
+const labelFor = (c: { season?: number; order: number } | undefined) => (c ? chapterLabel(c) : undefined);
 
 // Halaman penuh Buku Catatan — /catatan (docs/03-design.md §4.5): grid kartu
 // 2-3 kolom + panel detail di kanan, filter bab/label, urutan, ekspor
@@ -85,7 +88,7 @@ export function NotesPageView({ chapters }: NotesPageViewProps) {
           <option value="semua">Semua Bab</option>
           {chapters.map((c) => (
             <option key={c.id} value={c.id}>
-              Bab {c.order} &middot; {c.title}
+              {chapterLabel(c)} &middot; {c.title}
             </option>
           ))}
         </select>
@@ -161,7 +164,7 @@ export function NotesPageView({ chapters }: NotesPageViewProps) {
                 <div key={note.id} className="mb-4 break-inside-avoid">
                   <NoteCard
                     note={note}
-                    chapterOrder={chapterById.get(note.chapterId)?.order}
+                    chapterLabel={labelFor(chapterById.get(note.chapterId))}
                     onSelect={() => setSelectedId(note.id)}
                     onCopyToEditor={() => setSelectedId(note.id)}
                     onTogglePin={() => void notesRepository.put(updateNote(note, { pinned: !note.pinned }, Date.now()))}

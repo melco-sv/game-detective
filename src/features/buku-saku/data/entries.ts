@@ -16,7 +16,8 @@ export type BukuSakuTopic =
   | "window"
   | "tanggal-waktu"
   | "teks"
-  | "json";
+  | "json"
+  | "menulis";
 
 export const BUKU_SAKU_TOPICS: { id: BukuSakuTopic; label: string }[] = [
   { id: "dasar", label: "Dasar" },
@@ -29,6 +30,7 @@ export const BUKU_SAKU_TOPICS: { id: BukuSakuTopic; label: string }[] = [
   { id: "tanggal-waktu", label: "Tanggal & Waktu" },
   { id: "teks", label: "Teks" },
   { id: "json", label: "JSON" },
+  { id: "menulis", label: "Menulis (INSERT)" },
 ];
 
 export interface DialectNote {
@@ -509,5 +511,71 @@ export const BUKU_SAKU_ENTRIES: BukuSakuEntry[] = [
     concepts: ["json"],
     description: "Menghitung jumlah elemen sebuah array JSON.",
     example: "SELECT kode, json_array_length(izin) AS jumlah_izin FROM kunci_tamu;",
+  },
+
+  // ── Menulis (Season 2, mode tulis) ─────────────────────────────────
+  {
+    id: "insert-values",
+    title: "INSERT … VALUES",
+    topic: "menulis",
+    concepts: ["insert"],
+    description:
+      "Menambah satu baris baru. Sebutkan nama tabel dan kolom yang diisi, lalu nilainya di VALUES dengan urutan yang sama. Teks ditulis di antara tanda petik tunggal.",
+    example: "INSERT INTO catatan (judul, isi)\nVALUES ('Saksi kedua', 'Melihat mobil putih pukul 21.10');",
+  },
+  {
+    id: "insert-multi",
+    title: "Beberapa baris sekaligus",
+    topic: "menulis",
+    concepts: ["insert"],
+    description: "Satu INSERT bisa memuat beberapa baris: pisahkan tiap kurung nilai dengan koma.",
+    example: "INSERT INTO catatan (judul, isi) VALUES\n  ('Saksi pertama', 'Mendengar teriakan'),\n  ('Saksi kedua', 'Melihat mobil putih');",
+  },
+  {
+    id: "insert-select",
+    title: "INSERT … SELECT",
+    topic: "menulis",
+    concepts: ["insert-select", "insert"],
+    description:
+      "Menyalin hasil SELECT ke tabel lain: setiap baris hasil menjadi satu baris baru. Urutan kolom SELECT harus sama dengan daftar kolom INSERT, dan kolom boleh diubah dulu (mis. lower, ||). Susun SELECT-nya dulu, periksa hasilnya, baru tambahkan INSERT di depannya.",
+    example:
+      "INSERT INTO arsip (nomor, judul, tahun)\nSELECT nomor, upper(judul), 2025\nFROM laporan\nWHERE nomor NOT IN (SELECT nomor FROM arsip);",
+  },
+  {
+    id: "insert-default",
+    title: "Kolom yang tidak disebut",
+    topic: "menulis",
+    concepts: ["insert"],
+    description:
+      "Kolom yang tidak disebut di INSERT diisi nilai DEFAULT-nya, atau NULL bila tidak punya DEFAULT. Kolom INTEGER PRIMARY KEY yang dikosongkan otomatis mendapat nomor berikutnya.",
+    example: "-- id dan status terisi sendiri\nINSERT INTO tiket (judul) VALUES ('Lampu jalan mati');",
+  },
+  {
+    id: "constraint",
+    title: "Aturan tabel (constraint)",
+    topic: "menulis",
+    concepts: ["insert", "insert-select"],
+    description:
+      "PRIMARY KEY dan UNIQUE menolak nilai ganda, NOT NULL menolak nilai kosong, CHECK menolak nilai di luar aturan (huruf besar-kecil dibedakan), dan FOREIGN KEY menolak rujukan ke baris yang tidak ada. Bila satu baris saja melanggar, seluruh perintah dibatalkan dan tidak ada yang tersimpan.",
+    example: "-- kolom kategori hanya menerima huruf kecil:\n-- 'Jalan' ditolak CHECK, 'jalan' diterima\nINSERT INTO tiket (judul, kategori) VALUES ('Jalan rusak', 'jalan');",
+    dialect: {
+      sqlite: "FOREIGN KEY aktif setelah PRAGMA foreign_keys = ON (di game ini sudah aktif)",
+      postgresql: "FOREIGN KEY selalu aktif",
+      mysql: "FOREIGN KEY aktif di tabel InnoDB",
+    },
+  },
+  {
+    id: "insert-or-ignore",
+    title: "INSERT OR IGNORE",
+    topic: "menulis",
+    concepts: ["insert", "insert-select"],
+    description:
+      "Melewati baris yang bentrok dengan PRIMARY KEY atau UNIQUE, alih-alih membatalkan seluruh perintah. Baris lain tetap masuk.",
+    example: "INSERT OR IGNORE INTO arsip (nomor, judul)\nSELECT nomor, judul FROM laporan;",
+    dialect: {
+      sqlite: "INSERT OR IGNORE INTO ...",
+      postgresql: "INSERT INTO ... ON CONFLICT DO NOTHING",
+      mysql: "INSERT IGNORE INTO ...",
+    },
   },
 ];

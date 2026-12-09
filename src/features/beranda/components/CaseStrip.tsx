@@ -10,6 +10,7 @@ import {
 } from "@/engine/progress/chapter-status";
 import type { ChapterProgress } from "@/engine/progress/types";
 import { db } from "@/infra/storage/db";
+import { chapterBadge } from "@/engine/content/season";
 
 // "Pilih level" di beranda: enam map berkas pertama, status dari progres
 // lokal. Map terkunci tampil gelap dengan judul diburamkan.
@@ -39,7 +40,7 @@ export function CaseStrip({ chapters }: { chapters: ChapterSummary[] }) {
             }`}
           >
             <span className="font-mono text-[10px] tracking-[0.08em] text-paper-muted">
-              BAB {String(c.order).padStart(2, "0")}
+              {chapterBadge(c)}
               {isLastWithMore ? ` + ${rest} LAGI` : ""}
             </span>
             <h3 className={`mt-1.5 font-display text-[21px] font-extrabold uppercase leading-none ${locked ? "blur-[3px]" : ""}`}>

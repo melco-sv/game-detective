@@ -14,6 +14,7 @@ import type {
   HintLevel,
   HintOfferTrigger,
   NormalizeOptions,
+  SandboxSpec,
   ScoringSpec,
   SqlConcept,
   Step,
@@ -25,7 +26,9 @@ export interface ChapterSummary {
   // isi generated/chapters/index.json
   id: ChapterId;
   slug: string;
-  order: number;
+  /** Selalu terisi (default 1). */
+  season: number;
+  order: number; // nomor bab di dalam season
   version: string;
   title: string;
   tagline: string;
@@ -35,12 +38,37 @@ export interface ChapterSummary {
   cover?: string;
   unlock?: { afterChapters?: ChapterId[] };
   contentWarning?: ContentWarning; // badge "Tema Dewasa" di kartu kasus tanpa memuat manifest (B6)
+  /** Ada = bab mode tulis (badge "Mode tulis" di Papan Kasus). */
+  sandbox?: SandboxSpec;
   manifestUrl: string;
+}
+
+/** Isi generated/chapters/seasons.json (dari content/seasons.yaml). */
+export interface SeasonSummary {
+  season: number;
+  title: string;
+  tagline: string;
+  /** Label singkat, mis. "Mode baca" / "Mode tulis". */
+  mode: string;
+  /** Jumlah bab yang direncanakan (untuk "Bab berikutnya segera hadir"). */
+  plannedChapters?: number;
+  /** Kotak "Yang baru di Season N" di briefing Bab 1 season itu. */
+  whatsNew?: SeasonNewsItem[];
+}
+
+export interface SeasonNewsItem {
+  /** Satu emoji/simbol pendek. */
+  icon: string;
+  title: string;
+  /** Markdown satu paragraf (boleh **tebal** dan `kode`). */
+  body: string;
 }
 
 // ChapterManifest mewarisi `violence` & `contentWarning` dari Chapter -> badge yang sama di Briefing.
 export interface ChapterManifest
-  extends Omit<Chapter, "database" | "steps" | "report" | "briefing" | "scoring"> {
+  extends Omit<Chapter, "database" | "steps" | "report" | "briefing" | "scoring" | "season"> {
+  /** Selalu terisi (default 1). */
+  season: number;
   build: { contentHash: string; builtAt: string; sqliteVersion: string; salt: string };
   database: {
     url: string;
@@ -92,6 +120,14 @@ export type CompiledValidator =
       severity: "block" | "suggest";
       message: string;
     }
+  | {
+      type: "tableState";
+      /** Query pemeriksa, disamarkan dengan salt bab (deobfuscateText) seperti Petunjuk 4. */
+      check: string;
+      fingerprint: string; // sidik hasil `check` pada kondisi yang benar
+      options: NormalizeOptions;
+      expectedRows: number; // jumlah baris `check` pada kondisi yang benar (diagnosis)
+    }
   | { type: "all" | "any"; of: CompiledValidator[] }
   | { type: "custom"; name: string; params?: Record<string, unknown> };
 // unorderedFingerprint: hanya untuk rowOrder 'exact' -> "Barisnya sudah benar, urutannya belum."
@@ -123,6 +159,9 @@ export interface CompiledReport {
   wrongNotes: Record<string, string /* petunjuk evaluatif */>;
   defaultWrongNote: string;
   misplacedNote?: string; // ada bila > 1 slot
+  /** Langkah yang wajib selesai sebelum laporan diterima (E7). */
+  requireSteps?: StepId[];
+  requireStepsMessage?: string;
   /** `epilogue` selalu disamarkan dengan salt bab (deobfuscateText) karena menyebut nama pelaku (§6.5). */
   arrest: { scene: string; subtitle?: string; suspectPortrait?: string; epilogue: string };
 }

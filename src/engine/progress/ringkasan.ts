@@ -8,6 +8,7 @@ import type { ScoringSpec, StepId, SqlConcept } from "../content/types";
 import type { HintLevelOpened } from "../hints/machine";
 import { hintPenaltyPctFor, type Stars } from "../scoring/score";
 import type { ChapterProgress } from "./types";
+import { chapterLabel } from "../content/season";
 
 export interface RingkasanManifestStep {
   id: StepId;
@@ -17,6 +18,7 @@ export interface RingkasanManifestStep {
 }
 
 export interface RingkasanManifest {
+  season?: number;
   order: number;
   title: string;
   steps: RingkasanManifestStep[];
@@ -36,6 +38,8 @@ export interface RingkasanStepRow {
 
 export interface RingkasanData {
   chapterOrder: number;
+  /** "Bab 3" / "S2 · Bab 1". */
+  chapterLabel: string;
   chapterTitle: string;
   suspectNames: string[];
   solvedAt: number | undefined;
@@ -83,6 +87,7 @@ export function buildRingkasan(manifest: RingkasanManifest, progress: ChapterPro
 
   return {
     chapterOrder: manifest.order,
+    chapterLabel: chapterLabel(manifest),
     chapterTitle: manifest.title,
     suspectNames: correctLog?.names ?? [],
     solvedAt: progress.report.solvedAt,

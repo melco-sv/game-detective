@@ -36,7 +36,7 @@ export interface RingkasanViewProps {
 export function RingkasanView({ data, slug, nextChapterHref, epilogue, onRestart }: RingkasanViewProps) {
   const [copied, setCopied] = useState(false);
 
-  const shareText = `Aku menutup Bab ${data.chapterOrder} Detektif SQL dalam ${formatDuration(data.timeSpentMs)} dengan skor ${data.total}. Berani coba?`;
+  const shareText = `Aku menutup ${data.chapterLabel} Detektif SQL dalam ${formatDuration(data.timeSpentMs)} dengan skor ${data.total}. Berani coba?`;
 
   async function handleShare() {
     if (navigator.share) {
@@ -66,7 +66,7 @@ export function RingkasanView({ data, slug, nextChapterHref, epilogue, onRestart
           Kasus Ditutup
         </span>
         <h1 className="mt-3 font-display text-3xl font-extrabold">
-          Bab {data.chapterOrder} &middot; {data.chapterTitle}
+          {data.chapterLabel} &middot; {data.chapterTitle}
         </h1>
         <p className="mt-1 font-mono text-sm text-paper-muted">
           Pelaku: {data.suspectNames.join(" & ") || "—"}

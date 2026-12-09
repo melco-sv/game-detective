@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import type { ChapterManifest, ChapterSummary } from "@/engine/content/manifest";
+import type { ChapterManifest, ChapterSummary, SeasonNewsItem, SeasonSummary } from "@/engine/content/manifest";
 import { StoryMarkdown } from "@/components/story-markdown";
 import { SiteHeader } from "@/components/site-header";
+import { caseFileNumber, chapterLabel, seasonOf } from "@/engine/content/season";
 
 // Briefing Kasus (docs/03-design.md §4.3). Server Component: manifest dibaca
 // langsung dari public/generated/ saat build (situs statis). Worker & DB
@@ -32,10 +33,53 @@ function loadManifestBySlug(slug: string): ChapterManifest | undefined {
   }
 }
 
+function loadSeasons(): SeasonSummary[] {
+  try {
+    const seasonsPath = path.join(process.cwd(), "public", "generated", "chapters", "seasons.json");
+    return JSON.parse(readFileSync(seasonsPath, "utf-8")) as SeasonSummary[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Isi kotak "Yang baru di Season N": hanya di Bab 1 season yang punya
+ * `whatsNew` (content/seasons.yaml). Poin soal laporan dibuat dari
+ * `report.requireSteps` bab ini supaya nomor langkahnya selalu benar.
+ */
+function seasonNews(manifest: ChapterManifest, requiredSteps: string | undefined): { season: SeasonSummary; items: SeasonNewsItem[] } | undefined {
+  if (manifest.order !== 1) return undefined;
+  const season = loadSeasons().find((s) => s.season === seasonOf(manifest));
+  if (!season?.whatsNew) return undefined;
+  const items = [...season.whatsNew];
+  if (requiredSteps) {
+    items.push({
+      icon: "🔒",
+      title: "Laporan menunggu data pulih.",
+      body: `Laporan baru bisa diajukan setelah ${requiredSteps} selesai.`,
+    });
+  }
+  return { season, items };
+}
+
+/** "langkah 3 dan 4" untuk bab yang laporannya baru bisa diajukan setelah langkah tertentu selesai. */
+function requiredStepsLabel(manifest: ChapterManifest): string | undefined {
+  const numbers = (manifest.report.requireSteps ?? [])
+    .map((id) => manifest.steps.findIndex((s) => s.id === id) + 1)
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b);
+  if (numbers.length === 0) return undefined;
+  if (numbers.length === 1) return `langkah ${numbers[0]}`;
+  const head = numbers.slice(0, -1).join(", ");
+  return `langkah ${head}${numbers.length > 2 ? "," : ""} dan ${numbers[numbers.length - 1]}`;
+}
+
 export default async function BriefingPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const manifest = loadManifestBySlug(slug);
   if (!manifest) notFound();
+  const requiredSteps = requiredStepsLabel(manifest);
+  const news = seasonNews(manifest, requiredSteps);
 
   return (
     <div className="relative isolate min-h-screen bg-bg-base">
@@ -51,7 +95,7 @@ export default async function BriefingPage({ params }: { params: Promise<{ slug:
           </span>
           <div className="mb-4 flex items-center justify-between">
             <span className="font-mono text-xs uppercase tracking-wide text-paper-muted">
-              Bab {manifest.order} &middot; No. Berkas {String(manifest.order).padStart(2, "0")}/DID
+              {chapterLabel(manifest)} &middot; No. Berkas {caseFileNumber(manifest)}
             </span>
             {manifest.contentWarning ? (
               <span className="rounded bg-on-paper px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-paper">
@@ -106,10 +150,39 @@ export default async function BriefingPage({ params }: { params: Promise<{ slug:
             </ul>
           </div>
 
+          {news ? (
+            <section aria-labelledby="yang-baru" className="rounded-xl border border-primary/50 bg-primary/5 p-5">
+              <h2 id="yang-baru" className="font-display text-lg font-extrabold uppercase tracking-[0.12em] text-primary">
+                Yang baru di Season {news.season.season}
+                {news.season.mode ? <span className="text-text-secondary"> &middot; {news.season.mode}</span> : null}
+              </h2>
+              <ul className="mt-3 space-y-3">
+                {news.items.map((item) => (
+                  <li key={item.title} className="flex gap-3 text-sm">
+                    <span className="mt-0.5 w-5 shrink-0 text-center text-primary" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                    <div className="min-w-0 text-text-secondary">
+                      <p className="font-semibold text-text-primary">{item.title}</p>
+                      <StoryMarkdown
+                        text={item.body}
+                        className="[&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:font-mono [&_code]:text-[12px] [&_code]:text-primary [&_strong]:text-text-primary"
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           <div className="rounded-xl border border-border-subtle bg-surface-1 p-5 text-sm text-text-secondary">
             <p>Tekan Ctrl + Enter untuk menjalankan query.</p>
             <p className="mt-1">Query yang gagal tidak mengurangi skor. Bereksperimenlah.</p>
-            <p className="mt-1">Laporan bisa diajukan kapan saja, tapi step yang belum selesai tidak memberi poin.</p>
+            <p className="mt-1">
+              {requiredSteps
+                ? `Laporan baru bisa diajukan setelah ${requiredSteps} selesai. Step yang belum selesai tidak memberi poin.`
+                : "Laporan bisa diajukan kapan saja, tapi step yang belum selesai tidak memberi poin."}
+            </p>
           </div>
 
           <div className="flex flex-col gap-3">

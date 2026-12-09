@@ -24,7 +24,8 @@ function formatTime(ms: number): string {
 
 export interface NoteCardProps {
   note: DetectiveNote;
-  chapterOrder?: number;
+  /** "Bab 3" / "S2 · Bab 1". */
+  chapterLabel?: string;
   stepTitle?: string;
   onSelect: () => void;
   onCopyToEditor: () => void;
@@ -33,7 +34,7 @@ export interface NoteCardProps {
   onDelete: () => void;
 }
 
-export function NoteCard({ note, chapterOrder, stepTitle, onSelect, onCopyToEditor, onTogglePin, onEdit, onDelete }: NoteCardProps) {
+export function NoteCard({ note, chapterLabel, stepTitle, onSelect, onCopyToEditor, onTogglePin, onEdit, onDelete }: NoteCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const previewRows = note.snapshot?.rows.slice(0, 3) ?? [];
 
@@ -49,7 +50,7 @@ export function NoteCard({ note, chapterOrder, stepTitle, onSelect, onCopyToEdit
           ) : null}
         </div>
         <p className="mt-0.5 font-mono text-xs text-text-muted">
-          {chapterOrder ? `Bab ${chapterOrder}` : null}
+          {chapterLabel ?? null}
           {stepTitle ? ` · ${stepTitle}` : null} · {formatTime(note.updatedAt)}
         </p>
         {note.tags.length > 0 ? (

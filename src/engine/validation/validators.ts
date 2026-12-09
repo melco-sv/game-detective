@@ -24,6 +24,8 @@ export function resolveFingerprintOptions(validator: CompiledValidator): Normali
       return validator.options;
     case "keyColumn":
       return { ...DEFAULT_NORMALIZE_OPTIONS, ...validator.options };
+    case "tableState":
+      return validator.options;
     case "all":
     case "any":
       for (const sub of validator.of) {
@@ -47,6 +49,20 @@ function evaluateQueryUses(
   return { ok, message: ok ? undefined : validator.message };
 }
 
+/** Validator `tableState` di dalam validator langkah (langsung atau di dalam all/any). */
+export function findTableState(
+  validator: CompiledValidator
+): Extract<CompiledValidator, { type: "tableState" }> | undefined {
+  if (validator.type === "tableState") return validator;
+  if (validator.type === "all" || validator.type === "any") {
+    for (const sub of validator.of) {
+      const found = findTableState(sub);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
 export function evaluateValidator(
   validator: CompiledValidator,
   fp: ResultFingerprints,
@@ -68,6 +84,9 @@ export function evaluateValidator(
       );
       return { correct: matched };
     }
+
+    case "tableState":
+      return { correct: meta.state !== undefined && meta.state.fingerprint === validator.fingerprint };
 
     case "queryUses": {
       const { ok, message } = evaluateQueryUses(validator, meta);

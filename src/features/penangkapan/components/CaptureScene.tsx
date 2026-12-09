@@ -128,7 +128,7 @@ export function CaptureScene({ suspectNames, portraits = [], subtitle, onViewSum
       {/* Lampu sorot amber */}
       <motion.div
         className="pointer-events-none absolute rounded-full"
-        style={{ background: "radial-gradient(circle, rgba(242,184,75,0.18) 0%, transparent 70%)" }}
+        style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 18%, transparent) 0%, transparent 70%)" }}
         initial={{ width: 0, height: 0 }}
         animate={past("spotlight") ? { width: isResult ? 700 : 520, height: isResult ? 700 : 520 } : { width: 0, height: 0 }}
         transition={isResult ? { duration: 4, repeat: Infinity, repeatType: "reverse", ease: "easeInOut" } : { duration: 0.6, ease: "easeOut" }}

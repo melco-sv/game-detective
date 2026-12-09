@@ -12,6 +12,7 @@ import {
 } from "@/engine/progress/chapter-status";
 import type { ChapterProgress } from "@/engine/progress/types";
 import { db } from "@/infra/storage/db";
+import { chapterLabel } from "@/engine/content/season";
 
 // Tombol utama layar judul. Pemain baru: "Mulai Kasus Pertama" (briefing
 // Bab 1). Pemain lama: lanjutkan bab yang sedang diselidiki, atau buka bab
@@ -29,9 +30,9 @@ function pickTarget(chapters: ChapterSummary[], progressList: ChapterProgress[])
     status: computeChapterCardStatus(c, chapters, ownStatusForCard(byId.get(c.id)), solved),
   }));
   const inProgress = statuses.find((s) => s.status === "in-progress");
-  if (inProgress) return { label: `Lanjutkan Bab ${inProgress.c.order}`, href: `/kasus/${inProgress.c.slug}/investigasi` };
+  if (inProgress) return { label: `Lanjutkan ${chapterLabel(inProgress.c)}`, href: `/kasus/${inProgress.c.slug}/investigasi` };
   const next = statuses.find((s) => s.status !== "locked" && s.status !== "solved");
-  if (next) return { label: `Mulai Bab ${next.c.order}`, href: `/kasus/${next.c.slug}` };
+  if (next) return { label: `Mulai ${chapterLabel(next.c)}`, href: `/kasus/${next.c.slug}` };
   return { label: "Pilih Kasus", href: "/kasus" };
 }
 

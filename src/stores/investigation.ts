@@ -12,9 +12,10 @@
 import { create } from "zustand";
 import { ulid } from "ulidx";
 import type { ChapterManifest, CompiledStep } from "@/engine/content/manifest";
-import type { Cell, ResultColumn, RunOutcome } from "@/engine/sql/types";
-import { evaluateValidator } from "@/engine/validation/validators";
-import { diagnoseWrongResult } from "@/engine/assistant/diagnosis";
+import type { Cell, ResultColumn, RunOutcome, WriteSummary } from "@/engine/sql/types";
+import type { RunMeta } from "@/engine/validation/types";
+import { evaluateValidator, findTableState } from "@/engine/validation/validators";
+import { diagnoseWrongResult, diagnoseWrongState } from "@/engine/assistant/diagnosis";
 import { translateSqlError } from "@/engine/assistant/error-translator";
 import { createInitialHintState, hintReducer, type HintEvent, type HintState } from "@/engine/hints/machine";
 import { onWrongReport } from "@/engine/report/policy";
@@ -39,7 +40,8 @@ import {
 export type { EditorTab } from "./editor-tabs";
 
 export interface RunFeedback {
-  kind: "error" | "wrong" | "correct";
+  /** `info`: netral, tidak dihitung salah (mis. SELECT di langkah tulis, docs/04-season-2.md §4.2). */
+  kind: "error" | "wrong" | "correct" | "info";
   message: string;
   raw?: string;
 }
@@ -54,6 +56,8 @@ export interface TabResult {
   lastTotalRows?: number;
   lastTruncated?: boolean;
   lastDurationMs?: number;
+  /** Akibat perintah tulis run terakhir (mode tulis). */
+  lastWrite?: WriteSummary;
 }
 
 const TAB_RESULT_KEYS = [
@@ -64,6 +68,7 @@ const TAB_RESULT_KEYS = [
   "lastTotalRows",
   "lastTruncated",
   "lastDurationMs",
+  "lastWrite",
 ] as const satisfies readonly (keyof TabResult)[];
 
 function pickTabResult(source: TabResult): TabResult {
@@ -120,6 +125,18 @@ export interface RunContext {
   /** Nama & kolom sheet buatan, supaya saran nama di pesan error ikut menyebutnya. */
   extraTables?: readonly string[];
   extraColumns?: readonly string[];
+  /**
+   * Langkah tulis: sidik query pemeriksa `tableState` setelah perintah tulis
+   * pemain tersimpan (dihitung halaman lewat engine, docs/04-season-2.md §4.2).
+   */
+  state?: RunMeta["state"];
+}
+
+/** Hasil `submitReport`. `blocked`: ditolak sebelum dinilai (syarat belum lengkap, E7), tidak dihitung percobaan. */
+export interface ReportSubmitResult {
+  correct: boolean;
+  note?: string;
+  blocked?: boolean;
 }
 
 interface InvestigationState {
@@ -151,7 +168,9 @@ interface InvestigationActions {
    */
   applyRunOutcome: (stepId: string, outcome: RunOutcome, executedSql?: string, context?: RunContext) => void;
   dispatchHint: (stepId: string, event: HintEvent) => void;
-  submitReport: (names: string[]) => Promise<{ correct: boolean; note?: string }>;
+  /** Pesan netral dari sistem untuk tab aktif step ini (mis. "database dikembalikan ke awal langkah"). */
+  showNotice: (stepId: string, message: string) => void;
+  submitReport: (names: string[]) => Promise<ReportSubmitResult>;
 }
 
 type InvestigationStore = InvestigationState & InvestigationActions;
@@ -417,13 +436,18 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       const analysisSql = context?.analysisSql ?? sql;
 
       if (!outcome.ok) {
-        const translated = translateSqlError(outcome.error.rawMessage, {
-          tables: [...manifest.database.tables.map((t) => t.name), ...(context?.extraTables ?? [])],
-          columns: [
-            ...manifest.database.tables.flatMap((t) => t.columns.map((c) => c.name)),
-            ...(context?.extraColumns ?? []),
-          ],
-        });
+        // Pesan QueryGuard sudah ditulis untuk pemain: tampilkan apa adanya,
+        // jangan dibungkus "SQLite berkata: …" seperti galat SQLite mentah.
+        const translated =
+          outcome.error.code === "GUARD_REJECTED"
+            ? { message: outcome.error.rawMessage, raw: undefined }
+            : translateSqlError(outcome.error.rawMessage, {
+                tables: [...manifest.database.tables.map((t) => t.name), ...(context?.extraTables ?? [])],
+                columns: [
+                  ...manifest.database.tables.flatMap((t) => t.columns.map((c) => c.name)),
+                  ...(context?.extraColumns ?? []),
+                ],
+              });
         const hint = hintReducer(runtime.hint, { type: "RUN_ERROR", at: Date.now() }, step.hints, manifest.scoring);
         commitRun(stepId, {
           ...runtime,
@@ -438,18 +462,53 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
           lastTotalRows: undefined,
           lastTruncated: undefined,
           lastDurationMs: undefined,
+          lastWrite: undefined,
         });
         persistProgress();
         return;
       }
 
       const result = outcome.result;
-      const verdict = result.fingerprints
-        ? evaluateValidator(step.validator, result.fingerprints, {
-            sql: analysisSql,
-            tablesRead: result.tablesRead,
-            functionsUsed: result.functionsUsed,
-          })
+      const resultFields = {
+        lastColumns: result.columns,
+        lastRows: result.rows,
+        lastTotalRows: result.totalRows,
+        lastTruncated: result.truncated,
+        lastDurationMs: result.durationMs,
+        lastWrite: result.write,
+      };
+      const tableState = findTableState(step.validator);
+
+      // Mode tulis (docs/04-season-2.md §4.2): langkah tulis dinilai dari isi
+      // database setelah perintah tulis, jadi SELECT di langkah tulis netral
+      // (tidak dihitung salah). Perintah tulis di langkah baca tidak dinilai
+      // (halaman sudah mencegahnya; ini hanya jaring pengaman).
+      if ((tableState && !result.write) || (!tableState && result.write)) {
+        const message = result.write
+          ? "Perubahan data tersimpan."
+          : runtime.completed
+            ? "Langkah ini sudah selesai dan perubahan datanya sudah tersimpan. Di sini kamu cukup membaca data."
+            : "Hasilnya tampil di bawah. Langkah ini selesai setelah perubahan data yang diminta tersimpan.";
+        commitRun(stepId, {
+          ...runtime,
+          running: false,
+          lastSql: sql,
+          runs: runtime.runs + 1,
+          feedback: { kind: "info", message },
+          ...resultFields,
+        });
+        persistProgress();
+        return;
+      }
+
+      const meta: RunMeta = {
+        sql: analysisSql,
+        tablesRead: result.tablesRead,
+        functionsUsed: result.functionsUsed,
+        state: context?.state,
+      };
+      const verdict = result.fingerprints || tableState
+        ? evaluateValidator(step.validator, result.fingerprints ?? { ordered: "", perColumn: {} }, meta)
         : { correct: false };
 
       if (verdict.correct) {
@@ -477,11 +536,7 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
             points: earnedPoints,
             hint,
             feedback: { kind: "correct", message: step.onComplete ?? "Step selesai." },
-            lastColumns: result.columns,
-            lastRows: result.rows,
-            lastTotalRows: result.totalRows,
-            lastTruncated: result.truncated,
-            lastDurationMs: result.durationMs,
+            ...resultFields,
             solvedSql: alreadyCompleted ? (runtime.solvedSql ?? sql) : sql,
             completedAt: alreadyCompleted ? (runtime.completedAt ?? Date.now()) : Date.now(),
           },
@@ -491,15 +546,26 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
         return;
       }
 
-      const message = diagnoseWrongResult({
-        step,
-        fp: result.fingerprints ?? { ordered: "", perColumn: {} },
-        columnCount: result.columns.length,
-        rowCount: result.totalRows,
-        meta: { sql: analysisSql, tablesRead: result.tablesRead, functionsUsed: result.functionsUsed },
-        orderOnlyWrong: verdict.orderOnlyWrong,
-        blockedReason: verdict.blockedReason,
-      });
+      const message =
+        tableState && result.write
+          ? result.write.changes === 0 && !verdict.blockedReason
+            ? "Perintahnya berjalan, tapi tidak ada baris yang ditambahkan. Periksa lagi sumber datanya atau syarat WHERE-nya."
+            : diagnoseWrongState({
+                table: result.write.tables[0] ?? step.relatedTables[0],
+                rows: context?.state?.rows ?? 0,
+                expectedRows: tableState.expectedRows,
+                blockedReason: verdict.blockedReason,
+                mistake: step.feedback.mistakes.find((m) => m.fingerprint === context?.state?.fingerprint)?.message,
+              })
+          : diagnoseWrongResult({
+              step,
+              fp: result.fingerprints ?? { ordered: "", perColumn: {} },
+              columnCount: result.columns.length,
+              rowCount: result.totalRows,
+              meta,
+              orderOnlyWrong: verdict.orderOnlyWrong,
+              blockedReason: verdict.blockedReason,
+            });
       const hint = hintReducer(runtime.hint, { type: "RUN_WRONG", at: Date.now() }, step.hints, manifest.scoring);
       commitRun(stepId, {
         ...runtime,
@@ -509,13 +575,24 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
         failedRuns: runtime.failedRuns + 1,
         hint,
         feedback: { kind: "wrong", message },
-        lastColumns: result.columns,
-        lastRows: result.rows,
-        lastTotalRows: result.totalRows,
-        lastTruncated: result.truncated,
-        lastDurationMs: result.durationMs,
+        ...resultFields,
       });
       persistProgress();
+    },
+
+    showNotice(stepId, message) {
+      const runtime = get().steps[stepId];
+      if (!runtime) return;
+      commitRun(stepId, {
+        ...runtime,
+        feedback: { kind: "info", message },
+        lastColumns: undefined,
+        lastRows: undefined,
+        lastTotalRows: undefined,
+        lastTruncated: undefined,
+        lastDurationMs: undefined,
+        lastWrite: undefined,
+      });
     },
 
     dispatchHint(stepId, event) {
@@ -541,6 +618,17 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       if (!manifest) throw new Error("Manifest belum dimuat.");
       // Kasus sudah ditutup: laporan lagi tidak boleh mengubah solvedAt/skor beku (B2).
       if (state.solved) return { correct: true };
+
+      // Season 2 (E7): korban dipulihkan dulu. Ditolak SEBELUM dinilai, jadi
+      // tidak dihitung percobaan maupun salah tuduh.
+      const missing = (manifest.report.requireSteps ?? []).filter((id) => !state.completedStepIds.has(id));
+      if (missing.length > 0) {
+        return {
+          correct: false,
+          blocked: true,
+          note: manifest.report.requireStepsMessage ?? "Selesaikan dulu langkah-langkah pemulihan data.",
+        };
+      }
 
       const verdict = await verifySuspectsLocal(manifest.id, manifest.report, names);
       const now = Date.now();

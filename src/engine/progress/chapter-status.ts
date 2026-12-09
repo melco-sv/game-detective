@@ -4,6 +4,7 @@
  * statis bab (urutan, `unlock`) dengan `ChapterProgress` tersimpan (Dexie)
  * untuk memutuskan apakah kartu terkunci/terbuka/berjalan/selesai.
  */
+import { chapterLabel, compareChapters, seasonOf } from "../content/season";
 import type { ChapterId } from "../content/types";
 import type { ChapterProgress, ChapterStatus } from "./types";
 
@@ -11,19 +12,42 @@ export type ChapterCardStatus = "locked" | "available" | "in-progress" | "solved
 
 export interface ChapterForStatus {
   id: ChapterId;
-  order: number;
+  /** Tidak ada = Season 1. */
+  season?: number;
+  order: number; // nomor bab di dalam season
   unlock?: { afterChapters?: ChapterId[] };
+}
+
+const sameSeason = (a: ChapterForStatus, b: ChapterForStatus) => seasonOf(a) === seasonOf(b);
+
+/**
+ * Season terdekat sebelum season `chapter` yang punya bab terbit, atau
+ * `undefined` untuk season paling awal.
+ */
+export function previousSeasonOf(chapter: ChapterForStatus, allChapters: readonly ChapterForStatus[]): number | undefined {
+  const season = seasonOf(chapter);
+  const earlier = allChapters.map(seasonOf).filter((s) => s < season);
+  return earlier.length > 0 ? Math.max(...earlier) : undefined;
 }
 
 /**
  * Bab lain yang harus SELESAI sebelum `chapter` terbuka. Tanpa `unlock`
- * eksplisit, defaultnya bab dengan `order` tepat satu sebelumnya (komentar
- * `unlock` di content/types.ts: "default: bab sebelumnya"). Bab pertama
- * (tidak ada bab dengan order lebih kecil) tidak butuh syarat apa pun.
+ * eksplisit, defaultnya bab dengan `order` tepat satu sebelumnya DI SEASON
+ * YANG SAMA (komentar `unlock` di content/types.ts: "default: bab
+ * sebelumnya"). Bab 1 sebuah season baru terbuka setelah SEMUA bab season
+ * sebelumnya ditutup; Bab 1 Season 1 tidak butuh syarat apa pun.
  */
 export function requiredChaptersFor(chapter: ChapterForStatus, allChapters: readonly ChapterForStatus[]): ChapterId[] {
   if (chapter.unlock?.afterChapters) return chapter.unlock.afterChapters;
-  return allChapters.filter((c) => c.order === chapter.order - 1).map((c) => c.id);
+  if (chapter.order === 1) {
+    const previousSeason = previousSeasonOf(chapter, allChapters);
+    if (previousSeason === undefined) return [];
+    return [...allChapters]
+      .filter((c) => seasonOf(c) === previousSeason)
+      .sort(compareChapters)
+      .map((c) => c.id);
+  }
+  return allChapters.filter((c) => sameSeason(c, chapter) && c.order === chapter.order - 1).map((c) => c.id);
 }
 
 /**
@@ -45,6 +69,29 @@ export function computeChapterCardStatus(
   const required = requiredChaptersFor(chapter, allChapters);
   const unlocked = required.every((id) => solvedChapterIds.has(id));
   return unlocked ? "available" : "locked";
+}
+
+/**
+ * Kalimat alasan sebuah bab terkunci, untuk kartu Papan Kasus dan layar
+ * "berkas terkunci": "Selesaikan Bab 3 untuk membuka" atau, untuk Bab 1
+ * season baru, "Tamatkan Season 1 untuk membuka (5/12 bab)".
+ */
+export function lockedReason(
+  chapter: ChapterForStatus,
+  allChapters: readonly ChapterForStatus[],
+  solvedChapterIds: ReadonlySet<ChapterId>
+): string {
+  const required = requiredChaptersFor(chapter, allChapters)
+    .map((id) => allChapters.find((c) => c.id === id))
+    .filter((c): c is ChapterForStatus => c !== undefined);
+  const first = required[0];
+  if (!first) return "Belum terbuka";
+  if (seasonOf(first) !== seasonOf(chapter)) {
+    const done = required.filter((c) => solvedChapterIds.has(c.id)).length;
+    return `Tamatkan Season ${seasonOf(first)} untuk membuka (${done}/${required.length} bab)`;
+  }
+  const missing = required.filter((c) => !solvedChapterIds.has(c.id));
+  return `Selesaikan ${chapterLabel(missing[0] ?? first)} untuk membuka`;
 }
 
 /**
@@ -77,15 +124,17 @@ export function ownStatusForCard(
 }
 
 /**
- * Bab sesudah `chapter` (order + 1) bila ada DAN sudah terbuka menurut aturan
- * unlock; selain itu `undefined` (tombol "Lanjut ke Bab Berikutnya" disembunyikan).
+ * Bab sesudah `chapter` (bab berikutnya di season yang sama; setelah bab
+ * terakhir sebuah season, bab pertama season berikutnya) bila ada DAN sudah
+ * terbuka menurut aturan unlock; selain itu `undefined` (tombol "Lanjut ke
+ * Bab Berikutnya" disembunyikan).
  */
 export function nextUnlockedChapter<T extends ChapterForStatus>(
   chapter: ChapterForStatus,
   allChapters: readonly T[],
   solvedChapterIds: ReadonlySet<ChapterId>
 ): T | undefined {
-  const next = allChapters.find((c) => c.order === chapter.order + 1);
+  const next = [...allChapters].sort(compareChapters).find((c) => compareChapters(c, chapter) > 0);
   if (!next) return undefined;
   const required = requiredChaptersFor(next, allChapters);
   return required.every((id) => solvedChapterIds.has(id)) ? next : undefined;

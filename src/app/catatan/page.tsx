@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { ChapterSummary } from "@/engine/content/manifest";
+import { compareChapters } from "@/engine/content/season";
 import { SiteHeader } from "@/components/site-header";
 import { NotesPageView } from "@/features/buku-catatan/components/NotesPageView";
 
@@ -19,7 +20,7 @@ function loadChapterIndex(): ChapterSummary[] {
 }
 
 export default function CatatanPage() {
-  const chapters = loadChapterIndex().sort((a, b) => a.order - b.order);
+  const chapters = loadChapterIndex().sort(compareChapters);
   return (
     <div className="relative isolate min-h-screen">
       <div className="g-lamp absolute inset-x-0 top-0 -z-10 h-[420px] opacity-60" aria-hidden="true" />

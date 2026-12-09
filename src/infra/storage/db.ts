@@ -10,6 +10,7 @@ import Dexie, { type Table } from "dexie";
 import type { ChapterId, StepId } from "@/engine/content/types";
 import type { DetectiveNote } from "@/engine/notes/types";
 import type { ChapterProgress } from "@/engine/progress/types";
+import type { SandboxRecord } from "@/engine/sandbox/state";
 import type { SavedSheet } from "@/engine/sql/saved-sheets";
 
 export interface DraftEntry {
@@ -34,6 +35,7 @@ export class DetektifDB extends Dexie {
   meta!: Table<MetaEntry, string>;
   notes!: Table<DetectiveNote, string>;
   sheets!: Table<SavedSheet, string>;
+  sandboxes!: Table<SandboxRecord, ChapterId>;
 
   constructor() {
     super("detektif-sql");
@@ -46,6 +48,11 @@ export class DetektifDB extends Dexie {
     // v2: "Simpan sebagai sheet" — hasil query yang disimpan per bab.
     this.version(2).stores({
       sheets: "id, chapterId, [chapterId+name]",
+    });
+    // v3: Season 2 mode tulis — kondisi database tiap bab ber-sandbox
+    // (docs/04-season-2.md §7.4). Satu baris per bab, berisi byte database.
+    this.version(3).stores({
+      sandboxes: "chapterId",
     });
   }
 }
