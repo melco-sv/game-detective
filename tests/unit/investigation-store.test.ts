@@ -98,6 +98,16 @@ describe("investigationStore — query yang dijalankan (bug 5)", () => {
     store().applyRunOutcome("s1", okOutcome);
     expect(store().steps["s1"]!.solvedSql).toBe("SELECT 'BENAR dari catatan'");
   });
+
+  it("query dengan sheet buatan: validator memakai analysisSql, tapi yang tersimpan tetap teks pemain", () => {
+    store().beginRun("s1", "SELECT * FROM tersangka_awal");
+    store().applyRunOutcome("s1", okOutcome, undefined, {
+      analysisSql: "SELECT * FROM tersangka_awal\nSELECT 'BENAR' FROM penduduk",
+    });
+    expect(mem.validatedSql).toEqual(["SELECT * FROM tersangka_awal\nSELECT 'BENAR' FROM penduduk"]);
+    expect(store().steps["s1"]!.solvedSql).toBe("SELECT * FROM tersangka_awal");
+    expect(store().steps["s1"]!.lastSql).toBe("SELECT * FROM tersangka_awal");
+  });
 });
 
 describe("investigationStore — navigasi step (bug 1)", () => {

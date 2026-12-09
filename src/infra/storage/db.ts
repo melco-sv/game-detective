@@ -1,15 +1,16 @@
 /**
- * Dexie (IndexedDB) — sumber kebenaran lokal untuk progres, draf editor, dan
- * Buku Catatan (docs/02-arsitektur.md §9.3, §8.1, ADR-06). Belum pernah
- * dirilis ke pengguna nyata, jadi tabel baru masih ditambahkan langsung ke
- * `version(1)` alih-alih lewat migrasi `version(2)` — migrasi formal baru
- * perlu begitu ada skema yang sudah "beredar". `history`/`outbox`/`runEvents`
+ * Dexie (IndexedDB) — sumber kebenaran lokal untuk progres, draf editor,
+ * Buku Catatan, dan sheet buatan pemain (docs/02-arsitektur.md §9.3, §8.1,
+ * ADR-06). Skema `version(1)` sudah beredar di browser pemain (situs live),
+ * jadi JANGAN ubah lagi: tabel/indeks baru selalu lewat versi baru di bawah,
+ * yang hanya mencantumkan tabel yang berubah. `history`/`outbox`/`runEvents`
  * menyusul saat fitur riwayat query & sinkronisasi (v1) dibangun.
  */
 import Dexie, { type Table } from "dexie";
 import type { ChapterId, StepId } from "@/engine/content/types";
 import type { DetectiveNote } from "@/engine/notes/types";
 import type { ChapterProgress } from "@/engine/progress/types";
+import type { SavedSheet } from "@/engine/sql/saved-sheets";
 
 export interface DraftEntry {
   chapterId: ChapterId;
@@ -32,6 +33,7 @@ export class DetektifDB extends Dexie {
   drafts!: Table<DraftEntry, [ChapterId, StepId]>;
   meta!: Table<MetaEntry, string>;
   notes!: Table<DetectiveNote, string>;
+  sheets!: Table<SavedSheet, string>;
 
   constructor() {
     super("detektif-sql");
@@ -40,6 +42,10 @@ export class DetektifDB extends Dexie {
       drafts: "[chapterId+stepId], chapterId",
       meta: "key",
       notes: "id, chapterId, [chapterId+updatedAt], *tags, pinned, deletedAt",
+    });
+    // v2: "Simpan sebagai sheet" — hasil query yang disimpan per bab.
+    this.version(2).stores({
+      sheets: "id, chapterId, [chapterId+name]",
     });
   }
 }

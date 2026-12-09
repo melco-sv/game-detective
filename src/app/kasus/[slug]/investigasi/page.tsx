@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
+import { ulid } from "ulidx";
 import type { ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import type { ChapterManifest } from "@/engine/content/manifest";
 import { staticContentSource } from "@/infra/content/static-content-source";
@@ -12,6 +13,15 @@ import { resolveFingerprintOptions } from "@/engine/validation/validators";
 import { createNote } from "@/engine/notes/factory";
 import { buildResultSnapshot } from "@/engine/notes/snapshot";
 import { notesRepository } from "@/infra/storage/notes-repository";
+import { sheetsRepository } from "@/infra/storage/sheets-repository";
+import { checkQueryGuard } from "@/engine/sql/guard";
+import { DEFAULT_QUERY_LIMITS, type RunOutcome } from "@/engine/sql/types";
+import {
+  MAX_EXPANDED_SQL_LENGTH,
+  MAX_SAVED_SHEETS,
+  expandSavedSheets,
+  type SavedSheet,
+} from "@/engine/sql/saved-sheets";
 import { useInvestigationStore } from "@/stores/investigation";
 import { MAX_EDITOR_TABS } from "@/stores/editor-tabs";
 import { SqlEditor } from "@/features/investigasi/components/SqlEditor";
@@ -29,8 +39,42 @@ import { ReportModal } from "@/features/investigasi/components/ReportModal";
 import { BukuSakuPanel } from "@/features/buku-saku/components/BukuSakuPanel";
 import { NotesDrawer } from "@/features/buku-catatan/components/NotesDrawer";
 import { SaveNoteDialog } from "@/features/buku-catatan/components/SaveNoteDialog";
+import { SaveSheetDialog } from "@/features/investigasi/components/SaveSheetDialog";
+import { PanelResizer } from "@/features/investigasi/components/PanelResizer";
 
 type RightTab = "skema" | "bantuan" | "buku-saku";
+
+/** Tinggi area ketik editor (px): bawaan, batas, dan kunci penyimpanannya. */
+const EDITOR_HEIGHT_DEFAULT = 240;
+const EDITOR_HEIGHT_MIN = 96;
+/** Tinggi minimum kartu hasil saat editor diperbesar. */
+const RESULTS_HEIGHT_MIN = 140;
+const EDITOR_HEIGHT_KEY = "detektif-sql:tinggi-editor";
+
+/**
+ * Ukuran pilihan pemain disimpan di localStorage (preferensi tampilan,
+ * bukan progres). Aman dibaca di inisialisasi state: saat prerender halaman
+ * ini hanya menampilkan layar "Memuat berkas kasus…", editor baru dirender
+ * di browser setelah manifest dimuat.
+ */
+function readEditorHeight(): number {
+  if (typeof window === "undefined") return EDITOR_HEIGHT_DEFAULT;
+  try {
+    const saved = Number(window.localStorage.getItem(EDITOR_HEIGHT_KEY));
+    return Number.isFinite(saved) && saved >= EDITOR_HEIGHT_MIN ? saved : EDITOR_HEIGHT_DEFAULT;
+  } catch {
+    return EDITOR_HEIGHT_DEFAULT;
+  }
+}
+
+function writeEditorHeight(height: number): void {
+  try {
+    if (height === EDITOR_HEIGHT_DEFAULT) window.localStorage.removeItem(EDITOR_HEIGHT_KEY);
+    else window.localStorage.setItem(EDITOR_HEIGHT_KEY, String(height));
+  } catch {
+    // Mode privat/penyimpanan penuh: ukuran tetap berlaku sampai halaman ditutup.
+  }
+}
 
 function useElapsedTimer(startedAt: number | undefined): string {
   const [now, setNow] = useState(() => Date.now());
@@ -63,9 +107,22 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
   const [reportOpen, setReportOpen] = useState(false);
   const [notesDrawerOpen, setNotesDrawerOpen] = useState(false);
   const [saveNoteOpen, setSaveNoteOpen] = useState(false);
+  const [saveSheetOpen, setSaveSheetOpen] = useState(false);
   const [suggestedStepId, setSuggestedStepId] = useState<string>();
 
   const engineRef = useRef<SqlEngineClient>(undefined);
+  const [editorHeight, setEditorHeightState] = useState(readEditorHeight);
+  const resultsAreaRef = useRef<HTMLDivElement>(null);
+  const mainColumnRef = useRef<HTMLElement>(null);
+  const setEditorHeight = useCallback((height: number) => {
+    setEditorHeightState(height);
+    writeEditorHeight(height);
+  }, []);
+  /** Editor boleh membesar selama kartu hasil masih menyisakan RESULTS_HEIGHT_MIN. */
+  const editorMaxHeight = useCallback(
+    () => editorHeight + (resultsAreaRef.current?.clientHeight ?? 0) - RESULTS_HEIGHT_MIN,
+    [editorHeight]
+  );
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   // Fokus ke editor baru setelah pemain sendiri menambah/berpindah tab (bukan saat halaman dimuat).
   const [editorFocusRequested, setEditorFocusRequested] = useState(false);
@@ -74,6 +131,16 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
     () => (manifest ? notesRepository.list(manifest.id).then((n) => n.length) : 0),
     [manifest?.id],
     0
+  );
+
+  const savedSheets = useLiveQuery(
+    () => (manifest ? sheetsRepository.list(manifest.id) : Promise.resolve<SavedSheet[]>([])),
+    [manifest?.id],
+    [] as SavedSheet[]
+  );
+  const sheetSchema = useMemo(
+    () => Object.fromEntries(savedSheets.map((s) => [s.name, s.columns.map((c) => c.name)])),
+    [savedSheets]
   );
 
   const loadChapter = useInvestigationStore((s) => s.loadChapter);
@@ -120,7 +187,13 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
   useEffect(() => {
     if (!manifest) return;
     let cancelled = false;
-    const client = new SqlEngineClient({ dbUrl: manifest.database.url, sha256: manifest.database.sha256 });
+    const client = new SqlEngineClient({
+      dbUrl: manifest.database.url,
+      sha256: manifest.database.sha256,
+      // Query pemain sendiri tetap dibatasi maxSqlLength bawaan (dicek di
+      // handleRun); ruang tambahan untuk isi sheet buatan yang disisipkan.
+      limits: { maxSqlLength: MAX_EXPANDED_SQL_LENGTH },
+    });
     engineRef.current = client;
     client
       .init()
@@ -136,6 +209,41 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
       if (engineRef.current === client) engineRef.current = undefined;
     };
   }, [manifest, engineAttempt]);
+
+  // Jendela mengecil (atau tinggi tersimpan terlalu besar untuk layar ini):
+  // kecilkan editor supaya kartu hasil tidak terjepit habis. Sengaja hanya
+  // saat dimuat & resize jendela, bukan saat banner "Bukti Ditemukan!"
+  // muncul sesaat. Tidak disimpan sebagai pilihan pemain.
+  const hasRoom = Boolean(manifest);
+  useEffect(() => {
+    if (!hasRoom) return;
+    let frame = 0;
+    function fitToWindow() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const main = mainColumnRef.current;
+        const area = resultsAreaRef.current;
+        if (!main || !area) return;
+        // Kartu hasil boleh menyusut sampai 0 (min-h-0); bila kolom tengah
+        // sampai meluap, kekurangannya terlihat dari scrollHeight. Keduanya
+        // dihitung sekaligus supaya cukup satu kali ukur.
+        // Target dihitung dari tinggi editor yang SEDANG tampil (bukan state),
+        // supaya beberapa panggilan sebelum React menggambar ulang tetap
+        // menghasilkan angka yang sama, tidak mengurangi berkali-kali.
+        const shown = editorRef.current?.view?.dom.offsetHeight;
+        if (!shown) return;
+        const overflow = Math.max(0, main.scrollHeight - main.clientHeight);
+        const shortBy = RESULTS_HEIGHT_MIN - area.clientHeight + overflow;
+        if (shortBy > 0) setEditorHeightState(Math.max(EDITOR_HEIGHT_MIN, shown - shortBy));
+      });
+    }
+    fitToWindow();
+    window.addEventListener("resize", fitToWindow);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", fitToWindow);
+    };
+  }, [hasRoom]);
 
   function retryLoad() {
     setLoadError(undefined);
@@ -191,15 +299,38 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
     const sql = sqlOverride ?? activeRuntime.sql;
     const wasCompleted = activeRuntime.completed;
     beginRun(activeStep.id, sql);
+
+    // Sheet buatan disisipkan sebagai CTE (src/engine/sql/saved-sheets.ts).
+    // Batas & pesan guard berlaku untuk teks yang diketik pemain; versi yang
+    // sudah diperluas diperiksa lagi oleh guard di Worker dengan batas lebih longgar.
+    const expanded = expandSavedSheets(sql, savedSheets);
+    const context = {
+      analysisSql: expanded.analysisSql,
+      extraTables: savedSheets.map((s) => s.name),
+      extraColumns: savedSheets.flatMap((s) => s.columns.map((c) => c.name)),
+    };
+    const rejectEarly = (rawMessage: string): void => {
+      const outcome: RunOutcome = { ok: false, error: { code: "GUARD_REJECTED", rawMessage } };
+      // Asinkron seperti run sungguhan, supaya status "menjalankan" sempat tampil konsisten.
+      queueMicrotask(() => applyRunOutcome(activeStep.id, outcome, sql, context));
+    };
+    const guard = checkQueryGuard(sql, DEFAULT_QUERY_LIMITS);
+    if (!guard.ok) return rejectEarly(guard.rejection.message);
+    if (expanded.sql.length > MAX_EXPANDED_SQL_LENGTH) {
+      return rejectEarly(
+        `Query ini bersama sheet buatan yang dipakainya (${expanded.used.map((u) => u.name).join(", ")}) terlalu panjang. Pakai lebih sedikit sheet buatan sekaligus.`
+      );
+    }
+
     const fingerprint = {
       stepId: activeStep.id,
       salt: manifest.build.salt,
       options: resolveFingerprintOptions(activeStep.validator),
     };
     engineRef.current
-      .run({ sql, purpose: "player", fingerprint })
+      .run({ sql: expanded.sql, purpose: "player", fingerprint })
       .then((outcome) => {
-        applyRunOutcome(activeStep.id, outcome, sql);
+        applyRunOutcome(activeStep.id, outcome, sql, context);
         // Tawarkan simpan-ke-catatan hanya persis saat step INI baru saja
         // selesai lewat run ini (§8.3 "tawaran"), bukan tiap render/hidrasi
         // progres lama.
@@ -214,10 +345,11 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
             ok: false,
             error: { code: "ENGINE_CRASH", rawMessage: err instanceof Error ? err.message : String(err) },
           },
-          sql
+          sql,
+          context
         );
       });
-  }, [manifest, activeStep, activeRuntime, beginRun, applyRunOutcome]);
+  }, [manifest, activeStep, activeRuntime, beginRun, applyRunOutcome, savedSheets]);
 
   /** Query yang dijalankan tombol "Jalankan": seleksi, atau query di posisi kursor. */
   function runFromEditor() {
@@ -250,6 +382,45 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
     if (tab && tab.sql.trim() !== "" && !window.confirm(`Tutup ${tab.name}? Isinya akan hilang.`)) return;
     setEditorFocusRequested(true);
     closeTab(activeStep.id, tabId);
+  }
+
+  /** Simpan hasil run terakhir tab aktif sebagai sheet buatan. Mengembalikan pesan galat bila gagal. */
+  async function handleSaveSheet(name: string): Promise<string | undefined> {
+    if (!manifest || !activeStep || !activeRuntime?.lastSql || !activeRuntime.lastColumns) {
+      return "Jalankan query dulu sebelum menyimpannya sebagai sheet.";
+    }
+    if (savedSheets.length >= MAX_SAVED_SHEETS) {
+      return `Maksimal ${MAX_SAVED_SHEETS} sheet buatan per bab. Hapus salah satu dulu.`;
+    }
+    // Isi sheet dibuat berdiri sendiri: sheet lain yang dipakainya ikut diperluas.
+    const body = expandSavedSheets(activeRuntime.lastSql, savedSheets).sql.trim().replace(/;+\s*$/, "");
+    if (body.length > MAX_EXPANDED_SQL_LENGTH) {
+      return "Query ini terlalu panjang untuk disimpan sebagai sheet.";
+    }
+    const sheet: SavedSheet = {
+      id: ulid(),
+      chapterId: manifest.id,
+      name,
+      sql: body,
+      sourceSql: activeRuntime.lastSql,
+      columns: activeRuntime.lastColumns,
+      rowCount: activeRuntime.lastTotalRows ?? activeRuntime.lastRows?.length ?? 0,
+      stepId: activeStep.id,
+      createdAt: Date.now(),
+    };
+    try {
+      await sheetsRepository.put(sheet);
+    } catch (err) {
+      return `Gagal menyimpan sheet: ${err instanceof Error ? err.message : String(err)}`;
+    }
+    setSaveSheetOpen(false);
+    setRightTab("skema");
+    return undefined;
+  }
+
+  function handleDeleteSheet(sheet: SavedSheet) {
+    if (!window.confirm(`Hapus sheet "${sheet.name}"? Query yang memakainya tidak akan bisa dijalankan lagi.`)) return;
+    void sheetsRepository.delete(sheet.id);
   }
 
   function handleSaveNote(input: { title: string; body: string; tags: string[] }) {
@@ -317,6 +488,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
     );
   }
 
+  const stepTitleById = Object.fromEntries(manifest.steps.map((s) => [s.id, s.title]));
   const totalPoints = manifest.steps.reduce((sum, s) => sum + (steps[s.id]?.completed ? (steps[s.id]?.points ?? 0) : 0), 0);
   const rightTabs = ["skema", "bantuan", "buku-saku"] as const;
   const rightTabIndex = rightTabs.indexOf(rightTab);
@@ -436,7 +608,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
           />
         </aside>
 
-        <main className="flex min-w-0 flex-col gap-3 overflow-hidden">
+        <main ref={mainColumnRef} className="flex min-w-0 flex-col gap-3 overflow-hidden">
           <section className="shrink-0 overflow-hidden rounded-xl border border-border-subtle bg-bg-editor">
             <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-surface-2 px-2.5 py-2">
               <div className="flex min-w-0 items-center gap-1">
@@ -529,6 +701,8 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
               onChange={(value) => setSql(activeStep.id, value)}
               onRun={handleRun}
               tables={manifest.database.tables}
+              extraSchema={sheetSchema}
+              height={editorHeight}
             />
 
             <div className="flex gap-4 border-t border-border-subtle bg-surface-1 px-3.5 py-1.5 font-mono text-[11px] text-text-muted">
@@ -543,6 +717,14 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
               )}
             </div>
           </section>
+
+          <PanelResizer
+            value={editorHeight}
+            min={EDITOR_HEIGHT_MIN}
+            getMax={editorMaxHeight}
+            onChange={setEditorHeight}
+            onReset={() => setEditorHeight(EDITOR_HEIGHT_DEFAULT)}
+          />
 
           {celebrated ? (
             <div
@@ -598,7 +780,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
             </div>
           ) : null}
 
-          <div className="min-h-0 flex-1 overflow-hidden">
+          <div ref={resultsAreaRef} className="min-h-0 flex-1 overflow-hidden">
             <ResultsPanel
               // Hasil yang tampil milik tab yang sedang dibuka; "menjalankan…"
               // hanya di tab tempat run dimulai.
@@ -611,6 +793,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
               durationMs={activeRuntime.lastDurationMs}
               feedback={activeRuntime.feedback}
               onSaveNote={() => setSaveNoteOpen(true)}
+              onSaveSheet={() => setSaveSheetOpen(true)}
             />
           </div>
         </main>
@@ -645,6 +828,9 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
               <SchemaPanel
                 tables={manifest.database.tables}
                 onInsertName={insertNameToEditor}
+                savedSheets={savedSheets}
+                stepTitleById={stepTitleById}
+                onDeleteSheet={handleDeleteSheet}
               />
             ) : rightTab === "bantuan" ? (
               <HintPanel
@@ -695,12 +881,24 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
         initialTags={noteStep?.suggestNote?.tags ?? []}
       />
 
+      <SaveSheetDialog
+        open={saveSheetOpen}
+        onClose={() => setSaveSheetOpen(false)}
+        onSave={handleSaveSheet}
+        columns={activeRuntime.lastColumns ?? []}
+        rowCount={activeRuntime.lastTotalRows ?? activeRuntime.lastRows?.length ?? 0}
+        tableNames={manifest.database.tables.map((t) => t.name)}
+        existingNames={savedSheets.map((s) => s.name)}
+        limitReached={savedSheets.length >= MAX_SAVED_SHEETS}
+        limit={MAX_SAVED_SHEETS}
+      />
+
       <NotesDrawer
         open={notesDrawerOpen}
         onClose={() => setNotesDrawerOpen(false)}
         chapterId={manifest.id}
         chapterOrder={manifest.order}
-        stepTitleById={Object.fromEntries(manifest.steps.map((s) => [s.id, s.title]))}
+        stepTitleById={stepTitleById}
         onCopyToEditor={addStatementToEditor}
         onRerun={(sql) => {
           addStatementToEditor(sql);

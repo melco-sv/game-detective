@@ -9,6 +9,7 @@ import { deobfuscateText } from "@/engine/content/obfuscate";
 import { staticContentSource } from "@/infra/content/static-content-source";
 import { progressRepository } from "@/infra/storage/progress-repository";
 import { clearDraftsForChapter } from "@/infra/storage/drafts";
+import { sheetsRepository } from "@/infra/storage/sheets-repository";
 import { RingkasanView } from "@/features/ringkasan/components/RingkasanView";
 
 // Ringkasan Chapter — "Kasus Ditutup" (docs/03-design.md §4.9). Data dibaca
@@ -81,6 +82,7 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
     await Promise.all([
       progress ? progressRepository.put(resetForReplay(progress, Date.now())) : Promise.resolve(),
       clearDraftsForChapter(chapterId),
+      sheetsRepository.clearForChapter(chapterId),
     ]);
     router.push(`/kasus/${slug}/investigasi`);
   }

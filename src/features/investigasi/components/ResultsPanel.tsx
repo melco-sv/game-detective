@@ -17,6 +17,8 @@ export interface ResultsPanelProps {
   durationMs?: number;
   feedback?: RunFeedback;
   onSaveNote?: () => void;
+  /** "Simpan sebagai sheet": pakai hasil ini lagi di query lain lewat panel Skema. */
+  onSaveSheet?: () => void;
 }
 
 function formatCell(value: Cell): { text: string; isNull: boolean } {
@@ -35,7 +37,17 @@ const FEEDBACK_STYLE: Record<RunFeedback["kind"], { box: string; icon: string; l
   correct: { box: "border-success/40 bg-success/10 text-success", icon: "✓", label: "" },
 };
 
-export function ResultsPanel({ running, columns, rows, totalRows, truncated, durationMs, feedback, onSaveNote }: ResultsPanelProps) {
+export function ResultsPanel({
+  running,
+  columns,
+  rows,
+  totalRows,
+  truncated,
+  durationMs,
+  feedback,
+  onSaveNote,
+  onSaveSheet,
+}: ResultsPanelProps) {
   const fb = feedback ? FEEDBACK_STYLE[feedback.kind] : undefined;
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-1">
@@ -53,15 +65,29 @@ export function ResultsPanel({ running, columns, rows, totalRows, truncated, dur
             "Hasil query akan muncul di sini. Tekan Jalankan atau Ctrl + Enter."
           )}
         </span>
-        {columns && rows && onSaveNote ? (
-          <button
-            type="button"
-            onClick={onSaveNote}
-            className="flex shrink-0 items-center gap-1.5 rounded-md border border-primary/60 bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary transition-colors hover:bg-primary/20"
-            title="Simpan ke catatan (Ctrl/Cmd+S)"
-          >
-            <span aria-hidden="true">✎</span> Simpan ke Catatan
-          </button>
+        {columns && rows && !running ? (
+          <div className="flex shrink-0 items-center gap-2">
+            {onSaveSheet ? (
+              <button
+                type="button"
+                onClick={onSaveSheet}
+                className="flex items-center gap-1.5 rounded-md border border-info/60 bg-info/10 px-2.5 py-1 text-xs font-bold text-info transition-colors hover:bg-info/20"
+                title="Simpan hasil ini sebagai sheet yang bisa dipakai di query lain"
+              >
+                <span aria-hidden="true">▦</span> Simpan sebagai Sheet
+              </button>
+            ) : null}
+            {onSaveNote ? (
+              <button
+                type="button"
+                onClick={onSaveNote}
+                className="flex items-center gap-1.5 rounded-md border border-primary/60 bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary transition-colors hover:bg-primary/20"
+                title="Simpan ke catatan (Ctrl/Cmd+S)"
+              >
+                <span aria-hidden="true">✎</span> Simpan ke Catatan
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
 

@@ -16,12 +16,16 @@ export interface SqlEditorProps {
   /** `sql`: statement di posisi kursor/seleksi; `undefined` bila editor kosong. */
   onRun: (sql?: string) => void;
   tables: TableMeta[];
+  /** Sheet buatan pemain (nama → kolom), ikut di autocomplete. */
+  extraSchema?: Record<string, string[]>;
   editorRef?: React.Ref<ReactCodeMirrorRef>;
   /** Fokuskan editor saat dipasang (mis. setelah pemain membuka tab baru). */
   autoFocus?: boolean;
+  /** Tinggi area ketik dalam px (bisa diubah pemain lewat pembatas geser). */
+  height?: number;
 }
 
-export function SqlEditor({ value, onChange, onRun, tables, editorRef, autoFocus }: SqlEditorProps) {
+export function SqlEditor({ value, onChange, onRun, tables, extraSchema, editorRef, autoFocus, height = 240 }: SqlEditorProps) {
   // `onRun` via ref supaya keymap tidak perlu dibuat ulang setiap render
   // (yang akan mereset posisi kursor/histori CodeMirror), tapi tetap
   // memanggil handler TERBARU, bukan closure basi dari render pertama.
@@ -31,8 +35,11 @@ export function SqlEditor({ value, onChange, onRun, tables, editorRef, autoFocus
   }, [onRun]);
 
   const schema: SQLNamespace = useMemo(
-    () => Object.fromEntries(tables.map((t) => [t.name, t.columns.map((c) => c.name)])),
-    [tables]
+    () => ({
+      ...Object.fromEntries(tables.map((t) => [t.name, t.columns.map((c) => c.name)])),
+      ...extraSchema,
+    }),
+    [tables, extraSchema]
   );
 
   const extensions = useMemo(
@@ -64,7 +71,7 @@ export function SqlEditor({ value, onChange, onRun, tables, editorRef, autoFocus
     <CodeMirror
       ref={editorRef}
       value={value}
-      height="240px"
+      height={`${height}px`}
       autoFocus={autoFocus}
       theme="dark"
       placeholder="-- Tulis query-mu di sini, lalu tekan Ctrl + Enter"

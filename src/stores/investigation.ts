@@ -113,6 +113,15 @@ export interface ReportRuntimeState {
   solvedAt?: number;
 }
 
+/** Info tambahan sebuah run yang memakai sheet buatan pemain. */
+export interface RunContext {
+  /** Teks untuk deteksi konsep `queryUses` (query pemain + isi sheet buatan yang dipakai). */
+  analysisSql?: string;
+  /** Nama & kolom sheet buatan, supaya saran nama di pesan error ikut menyebutnya. */
+  extraTables?: readonly string[];
+  extraColumns?: readonly string[];
+}
+
 interface InvestigationState {
   manifest?: ChapterManifest;
   activeStepId?: string;
@@ -135,8 +144,12 @@ interface InvestigationActions {
   selectTab: (stepId: string, tabId: string) => void;
   /** `sql`: teks yang benar-benar dikirim ke engine (default: isi editor saat ini). */
   beginRun: (stepId: string, sql?: string) => void;
-  /** `executedSql`: teks yang dijalankan; default yang ditangkap `beginRun`, bukan isi editor saat hasil tiba. */
-  applyRunOutcome: (stepId: string, outcome: RunOutcome, executedSql?: string) => void;
+  /**
+   * `executedSql`: teks yang dijalankan pemain; default yang ditangkap
+   * `beginRun`, bukan isi editor saat hasil tiba. `context` diisi bila query
+   * memakai sheet buatan (lihat src/engine/sql/saved-sheets.ts).
+   */
+  applyRunOutcome: (stepId: string, outcome: RunOutcome, executedSql?: string, context?: RunContext) => void;
   dispatchHint: (stepId: string, event: HintEvent) => void;
   submitReport: (names: string[]) => Promise<{ correct: boolean; note?: string }>;
 }
@@ -392,7 +405,7 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       });
     },
 
-    applyRunOutcome(stepId, outcome, executedSql) {
+    applyRunOutcome(stepId, outcome, executedSql, context) {
       const state = get();
       const manifest = state.manifest;
       const step = manifest?.steps.find((s) => s.id === stepId);
@@ -401,11 +414,15 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       // Nilai hasil terhadap query yang DIJALANKAN, bukan isi editor saat hasil tiba.
       const sql = executedSql ?? current.runningSql ?? current.sql;
       const runtime: StepRuntime = { ...current, runningSql: undefined };
+      const analysisSql = context?.analysisSql ?? sql;
 
       if (!outcome.ok) {
         const translated = translateSqlError(outcome.error.rawMessage, {
-          tables: manifest.database.tables.map((t) => t.name),
-          columns: manifest.database.tables.flatMap((t) => t.columns.map((c) => c.name)),
+          tables: [...manifest.database.tables.map((t) => t.name), ...(context?.extraTables ?? [])],
+          columns: [
+            ...manifest.database.tables.flatMap((t) => t.columns.map((c) => c.name)),
+            ...(context?.extraColumns ?? []),
+          ],
         });
         const hint = hintReducer(runtime.hint, { type: "RUN_ERROR", at: Date.now() }, step.hints, manifest.scoring);
         commitRun(stepId, {
@@ -429,7 +446,7 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       const result = outcome.result;
       const verdict = result.fingerprints
         ? evaluateValidator(step.validator, result.fingerprints, {
-            sql,
+            sql: analysisSql,
             tablesRead: result.tablesRead,
             functionsUsed: result.functionsUsed,
           })
@@ -479,7 +496,7 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
         fp: result.fingerprints ?? { ordered: "", perColumn: {} },
         columnCount: result.columns.length,
         rowCount: result.totalRows,
-        meta: { sql, tablesRead: result.tablesRead, functionsUsed: result.functionsUsed },
+        meta: { sql: analysisSql, tablesRead: result.tablesRead, functionsUsed: result.functionsUsed },
         orderOnlyWrong: verdict.orderOnlyWrong,
         blockedReason: verdict.blockedReason,
       });
