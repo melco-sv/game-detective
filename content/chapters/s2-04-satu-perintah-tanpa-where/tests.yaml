@@ -1,0 +1,5 @@
+# Uji konten Season 2 · Bab 4 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Bab mode bukti: tidak ada uji per langkah karena query pemain tidak dinilai.
+report:
+  pass: ["Yudha Prakoso", "  yudha   PRAKOSO ", "Sdr. Yudha Prakoso", "Yudha Prakoso."]
+  fail: ["Rendi Saputra", "Mirna Lestari", "Agus Salim", "Sukardi Wiyono", "Sumarni Rahayu", "Fikri Ramadhan", "Hartono Wirawan", "Yudha", "Prakoso", "Bramantyo Setiaji"]

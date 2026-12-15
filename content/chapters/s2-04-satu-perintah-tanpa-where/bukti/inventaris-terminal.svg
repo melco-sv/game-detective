@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 550" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".5"/>
+    </filter></defs>
+  <rect width="800" height="550" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(-0.8 400 275)" filter="url(#bayang)">
+    <rect x="30" y="30" width="740" height="490" fill="#fbf8ef"/>
+    <text x="56" y="74" font-family="'Segoe UI', Arial, sans-serif" font-size="13" letter-spacing="2" fill="#5d6472">DINAS PENATAAN BANGUNAN · SUBBAGIAN UMUM</text>
+    <text x="56" y="102" font-family="'Segoe UI', Arial, sans-serif" font-size="21" font-weight="800" fill="#1d2330">Inventaris Terminal Basis Data (per 1 Oktober 2026)</text>
+    <text x="70" y="138" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5" fill="#5d6472">TERMINAL</text>
+    <text x="240" y="138" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5" fill="#5d6472">RUANGAN</text>
+    <text x="460" y="138" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5" fill="#5d6472">PENGGUNA TETAP</text>
+    <line x1="56" y1="150" x2="744" y2="150" stroke="#1d2330" stroke-width="1.5"/>
+    <rect x="56" y="150" width="688" height="40" fill="#f1ede2"/>
+    <text x="70" y="176" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#1d2330">DPB-INSP-01</text>
+    <text x="240" y="176" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Ruang Inspektur, Lt. 1</text>
+    <text x="460" y="176" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#3d4350">Fikri Ramadhan, Sari Anggraeni</text>
+    
+    <text x="70" y="216" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#1d2330">DPB-INSP-02</text>
+    <text x="240" y="216" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Ruang Inspektur, Lt. 1</text>
+    <text x="460" y="216" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#3d4350">Dodi Kurniadi, Novi Handayani</text>
+    <rect x="56" y="230" width="688" height="40" fill="#f1ede2"/>
+    <text x="70" y="256" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#1d2330">DPB-INSP-03</text>
+    <text x="240" y="256" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Ruang Inspektur, Lt. 1</text>
+    <text x="460" y="256" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#3d4350">Tomi Gunawan</text>
+    
+    <text x="70" y="296" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#1d2330">DPB-OPS-03</text>
+    <text x="240" y="296" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Ruang Operator, Lt. 1</text>
+    <text x="460" y="296" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#3d4350">Wina Kartika</text>
+    <rect x="56" y="310" width="688" height="40" fill="#f1ede2"/>
+    <text x="70" y="336" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#1d2330">DPB-OPS-04</text>
+    <text x="240" y="336" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Ruang Operator, Lt. 1</text>
+    <text x="460" y="336" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#3d4350">Rendi Saputra</text>
+    
+    <text x="70" y="376" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#1d2330">DPB-ARSIP-01</text>
+    <text x="240" y="376" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Loket Arsip, Lt. 1</text>
+    <text x="460" y="376" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#3d4350">bersama (akun svc_arsip)</text>
+    <rect x="56" y="390" width="688" height="40" fill="#f1ede2"/>
+    <text x="70" y="416" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#1d2330">DPB-ARSIP-02</text>
+    <text x="240" y="416" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" font-weight="700">Ruang Arsip, Lt. 2</text>
+    <text x="460" y="416" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#3d4350">bersama (akun svc_arsip)</text>
+    <line x1="56" y1="430" x2="744" y2="430" stroke="#1d2330" stroke-width="1.5"/>
+    <text x="56" y="460" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#3d4350">Terminal hanya bisa dipakai dari dalam gedung. Setiap perubahan data tercatat di</text>
+    <text x="56" y="480" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#3d4350">log perubahan: akun yang dipakai dan terminal asalnya.</text>
+    <ellipse cx="300" cy="410" rx="92" ry="22" fill="none" stroke="#c8372d" stroke-width="2.5" transform="rotate(-2 300 410)"/>
+  </g>
+</svg>

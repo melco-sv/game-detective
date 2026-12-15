@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 800" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".5"/>
+    </filter>
+    <linearGradient id="hijau" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f4f1df"/>
+      <stop offset="1" stop-color="#e6e4c8"/>
+    </linearGradient>
+  </defs>
+  <rect width="560" height="800" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(-1.4 280 400)" filter="url(#bayang)">
+    <rect x="40" y="40" width="480" height="720" fill="url(#hijau)"/>
+    <rect x="54" y="54" width="452" height="692" fill="none" stroke="#3e6b3a" stroke-width="3"/>
+    <rect x="62" y="62" width="436" height="676" fill="none" stroke="#3e6b3a" stroke-width="1"/>
+    <circle cx="280" cy="122" r="30" fill="none" stroke="#3e6b3a" stroke-width="2"/>
+    <text x="280" y="128" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="14" font-weight="700" fill="#3e6b3a">KOTA</text>
+    <text x="280" y="188" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="13" letter-spacing="3" fill="#5b4a2e">KANTOR PERTANAHAN KOTA WIRALAGA</text>
+    <text x="280" y="226" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="26" font-weight="700" letter-spacing="2" fill="#2a2116">SERTIFIKAT</text>
+    <text x="280" y="254" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" letter-spacing="4" fill="#2a2116">HAK MILIK</text>
+    <line x1="100" y1="276" x2="460" y2="276" stroke="#3e6b3a" stroke-width="1.5"/>
+    <text x="80" y="320" font-family="Georgia, 'Times New Roman', serif" font-size="15" fill="#5b4a2e">Nomor</text>
+    <text x="250" y="320" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="700" fill="#2a2116">SHM 05.00053</text>
+    <text x="80" y="356" font-family="Georgia, 'Times New Roman', serif" font-size="15" fill="#5b4a2e">NIB</text>
+    <text x="250" y="356" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="700" fill="#2a2116">WRL-05-00053</text>
+    <text x="80" y="392" font-family="Georgia, 'Times New Roman', serif" font-size="15" fill="#5b4a2e">Kelurahan</text>
+    <text x="250" y="392" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="700" fill="#2a2116">Gerbang Timur</text>
+    <text x="80" y="428" font-family="Georgia, 'Times New Roman', serif" font-size="15" fill="#5b4a2e">Letak</text>
+    <text x="250" y="428" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="700" fill="#2a2116">Jl. Gerbang Timur No. 31</text>
+    <text x="80" y="464" font-family="Georgia, 'Times New Roman', serif" font-size="15" fill="#5b4a2e">Luas</text>
+    <text x="250" y="464" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="700" fill="#2a2116">560 m²</text>
+    <line x1="80" y1="492" x2="480" y2="492" stroke="#b9b089" stroke-width="1" stroke-dasharray="5 4"/>
+    <text x="80" y="528" font-family="Georgia, 'Times New Roman', serif" font-size="15" fill="#5b4a2e">Nama pemegang hak</text>
+    <text x="80" y="562" font-family="Georgia, 'Times New Roman', serif" font-size="24" font-weight="700" fill="#2a2116">WIRYO HADISAPUTRO</text>
+    <text x="80" y="620" font-family="Georgia, 'Times New Roman', serif" font-size="13" fill="#5b4a2e">Asli. Disimpan pemegang hak sejak 1998.</text>
+    <g transform="rotate(-8 400 660)" opacity=".7">
+      <circle cx="400" cy="660" r="46" fill="none" stroke="#7a2f8f" stroke-width="3"/>
+      <text x="400" y="655" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="9" font-weight="700" letter-spacing="1" fill="#7a2f8f">KANTOR PERTANAHAN</text>
+      <text x="400" y="674" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="900" fill="#7a2f8f">WIRALAGA</text>
+    </g>
+  </g>
+</svg>

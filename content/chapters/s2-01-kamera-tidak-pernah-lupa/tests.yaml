@@ -1,0 +1,5 @@
+# Uji konten Season 2 · Bab 1 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Bab mode bukti: tidak ada uji per langkah karena query pemain tidak dinilai.
+report:
+  pass: ["Ronald Siswoyo", "  ronald   SISWOYO ", "Pak Ronald Siswoyo", "Ronald Siswoyo."]
+  fail: ["Benny Halim", "Wawan Setiadi", "Sri Rahayu", "Ronald", "Siswoyo"]

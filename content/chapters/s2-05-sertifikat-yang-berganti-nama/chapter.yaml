@@ -1,0 +1,244 @@
+formatVersion: 1
+id: s2-ch05-sertifikat-yang-berganti-nama
+slug: sertifikat-yang-berganti-nama
+season: 2
+order: 5
+version: 1.0.0
+locale: id-ID
+title: "Sertifikat yang Berganti Nama"
+tagline: "Sertifikat asli masih di lemari Pak Wiryo. Di sistem, tanahnya milik orang lain."
+synopsis: >
+  Pak Wiryo Hadisaputro mengecek sertifikat tanahnya sebelum ganti rugi Jalan Lingkar Timur dibayar.
+  Sertifikat aslinya masih di tangannya, tapi sistem Kantor Pertanahan mencatat nama orang yang tidak
+  pernah ia kenal, tanpa akta jual beli. Kantor itu menyimpan cadangan data setiap bulan. Bandingkan
+  cadangan dengan data hari ini, temukan bidang lain yang bernasib sama, lalu cari siapa yang
+  mengurus semuanya.
+difficulty: menengah
+estimatedMinutes: 40
+concepts: [set-ops, join, subquery, exists, group-by]
+engine: sqlite
+# Season 2: investigasi bebas dari foto bukti (docs/04-season-2.md). Hanya membaca data.
+mode: bukti
+violence: none
+setting: { city: Wiralaga, district: "Gerbang Timur", date: "2026-10-26", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; memotret bukti dan menulis petunjuk di panel Bantuan" }
+  - { id: nadia, name: "Nadia Pramesti", role: "Kepala Seksi Integritas Data, Pusat Data Kota Wiralaga; membuka akses baca basis data Kantor Pertanahan untuk DID" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/s2ch05.ts (npm run content:seed:s2ch05). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pegawai.sql
+    - seed/03_bidang_tanah.sql
+    - seed/04_cadangan_bidang_tanah.sql
+    - seed/05_akta_peralihan.sql
+    - seed/06_permohonan.sql
+  tables:
+    - name: bidang_tanah
+      label: "Data Bidang Tanah (aktif)"
+      icon: peta
+      description: "Isi sistem pertanahan pagi ini (Senin 26 Oktober). Hanya menyimpan perubahan TERAKHIR tiap bidang."
+      columns:
+        - { name: nib, type: TEXT, key: PK, description: "Nomor Identifikasi Bidang", example: "WRL-05-00053" }
+        - { name: no_sertifikat, type: TEXT, description: "Nomor sertifikat hak milik", example: "SHM 05.00053" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan letak bidang" }
+        - { name: alamat, type: TEXT, description: "Letak bidang" }
+        - { name: luas_m2, type: INTEGER, description: "Luas (meter persegi)" }
+        - { name: nik_pemilik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemegang hak yang tercatat" }
+        - { name: diubah_pada, type: TEXT, description: "Waktu perubahan terakhir (YYYY-MM-DD HH:MM, WIB)" }
+        - { name: diubah_oleh, type: TEXT, description: "Akun yang melakukan perubahan terakhir", example: "indra.p" }
+    - name: cadangan_bidang_tanah
+      label: "Cadangan Bulanan Bidang Tanah"
+      icon: buku
+      description: "Salinan seluruh bidang_tanah pada 1 Agustus, 1 September, dan 1 Oktober 2026 (pukul 00.30)."
+      columns:
+        - { name: tanggal_cadangan, type: TEXT, key: PK, description: "Tanggal salinan (YYYY-MM-DD)", example: "2026-10-01" }
+        - { name: nib, type: TEXT, key: PK, description: "Nomor Identifikasi Bidang" }
+        - { name: no_sertifikat, type: TEXT, description: "Nomor sertifikat saat itu" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan" }
+        - { name: alamat, type: TEXT, description: "Letak bidang" }
+        - { name: luas_m2, type: INTEGER, description: "Luas saat itu" }
+        - { name: nik_pemilik, type: TEXT, description: "NIK pemegang hak saat itu" }
+    - name: akta_peralihan
+      label: "Akta Peralihan Hak (PPAT)"
+      icon: dokumen
+      description: "Akta jual beli dan peralihan hak yang dibuat PPAT dan didaftarkan di Kantor Pertanahan."
+      columns:
+        - { name: no_akta, type: TEXT, key: PK, description: "Nomor akta" }
+        - { name: tanggal, type: TEXT, description: "Tanggal akta (YYYY-MM-DD)" }
+        - { name: nib, type: TEXT, key: FK, references: bidang_tanah.nib, description: "Bidang yang dialihkan" }
+        - { name: nik_penjual, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemilik lama" }
+        - { name: nik_pembeli, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemilik baru" }
+        - { name: ppat, type: TEXT, description: "Nama PPAT pembuat akta" }
+    - name: permohonan
+      label: "Permohonan Layanan"
+      icon: dokumen
+      description: "Permohonan layanan di loket Kantor Pertanahan, Juli – Oktober 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor permohonan" }
+        - { name: tanggal, type: TEXT, description: "Tanggal permohonan (YYYY-MM-DD)" }
+        - { name: nib, type: TEXT, key: FK, references: bidang_tanah.nib, description: "Bidang yang dimohonkan" }
+        - { name: jenis, type: TEXT, description: "Jenis layanan", example: "pengecekan sertifikat" }
+        - { name: nik_pemohon, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemohon" }
+        - { name: telepon, type: TEXT, description: "Nomor yang bisa dihubungi, angka saja", example: "081200000000" }
+    - name: pegawai
+      label: "Pegawai Kantor Pertanahan"
+      icon: orang
+      description: "Pegawai Kantor Pertanahan Kota Wiralaga dan akun sistemnya."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor pegawai" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pegawai" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jabatan, type: TEXT, description: "Jabatan" }
+        - { name: akun, type: TEXT, description: "Akun sistem pribadi. NULL = tidak punya akun." }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # Bab mode bukti: SATU kasus. Tidak ada validator; kasus dinilai dari laporan.
+  - id: kasus
+    title: "Sertifikat yang Berganti Nama"
+    story: { file: story/kasus.md }
+    objective: >
+      Siapa yang mengurus semua bidang tanah yang berganti pemilik tanpa akta?
+    concepts: [set-ops, join, subquery, exists, group-by]
+    relatedTables: [bidang_tanah, cadangan_bidang_tanah, akta_peralihan, permohonan, penduduk, pegawai]
+    starterSql: "SELECT * FROM bidang_tanah WHERE nib = 'WRL-05-00053';"
+    evidence:
+      - image: bukti/sertifikat-wiryo.svg
+        caption: "Sertifikat asli Pak Wiryo"
+        note: "Dibawa Pak Wiryo ke kantor DID dalam map plastik."
+        alt: >
+          Sertifikat Hak Milik Kantor Pertanahan Kota Wiralaga, nomor SHM 05.00053, NIB WRL-05-00053,
+          Kelurahan Gerbang Timur, letak Jl. Gerbang Timur No. 31. Nama pemegang hak: WIRYO HADISAPUTRO.
+          Catatan: asli, disimpan pemegang hak sejak 1998.
+      - image: bukti/layar-pengecekan.svg
+        caption: "Layar pengecekan sertifikat"
+        note: "Dipotret Pak Wiryo dengan ponselnya di loket pengecekan."
+        alt: >
+          Layar Sistem Informasi Pertanahan Wiralaga, hasil pengecekan NIB WRL-05-00053 pada Jumat 23-10-2026
+          pukul 10.12. Nomor sertifikat dan luas sama dengan sertifikat asli, tapi pemegang hak tercatat
+          Bayu Aji Pamungkas. Terakhir diubah 16-10-2026 pukul 02:17 oleh svc_arsip (dilingkari merah).
+          Catatan loket: nama pada sertifikat asli berbeda dengan data sistem.
+      - image: bukti/pengumuman-seksi-data.svg
+        caption: "Pengumuman Seksi Data"
+        note: "Tertempel di dinding ruang Seksi Data. Kertas kuningnya ditempel belakangan."
+        alt: >
+          Pengumuman Seksi Data Kantor Pertanahan. Satu: isi data bidang tanah disalin otomatis setiap
+          tanggal 1 pukul 00.30 ke tabel cadangan_bidang_tanah. Dua: pemegang hak hanya boleh diganti
+          berdasarkan akta PPAT di akta_peralihan; tanpa akta tidak sah. Tiga: perubahan data hanya oleh
+          petugas pada hari kerja pukul 08.00–16.00; pemeliharaan malam Pusat Data pukul 02.00–03.00.
+          Kertas tempel kuning: pemeliharaan malam dibekukan sejak 5 Oktober (perintah pengadilan), Nadia, PDKW.
+      - image: bukti/papan-kartu-nama.svg
+        caption: "Papan kartu nama di lobi"
+        note: "Dipotret Gilang di lobi Kantor Pertanahan. Nomor telepon ini tidak tercatat atas nama siapa pun di database."
+        alt: >
+          Papan gabus di lobi Kantor Pertanahan dengan empat kartu nama biro jasa: Biro Jasa Amanah, Sulastri
+          Handoko, 0812-3345-1102; Cepat Urus Sertifikat, Robby Tanoto, 0857-4410-2296; Wirasena Jasa
+          Pertanahan, Gunadi Wirasena, 0813-2290-4471; Mitra Tanah Wiralaga, Hasan Basri, 0821-7765-0034.
+          Tulisan di bawah: biro jasa bukan petugas Kantor Pertanahan.
+      - image: bukti/peta-jalan-lingkar.svg
+        caption: "Peta rencana Jalan Lingkar Timur"
+        note: "Lampiran pengumuman pembebasan lahan. Alasan Pak Wiryo mengecek sertifikatnya."
+        alt: >
+          Peta rencana Jalan Lingkar Timur Wiralaga. Jalur merah putus-putus melewati Kelurahan Gerbang Timur
+          dan Pelabuhan Lama, di tepi Teluk Wiralaga. Kotak keterangan: ganti rugi dibayar mulai 2 November
+          2026 kepada pemegang hak tercatat.
+    hints:
+      - level: 1
+        kind: direction
+        body: >
+          Pak Wiryo bukan satu-satunya. Perubahan ini terjadi pada jam yang tidak wajar. Kantor menyimpan
+          salinan data setiap tanggal 1: bandingkan pemilik di salinan dengan pemilik hari ini, lalu buang
+          yang punya akta. Sisanya korban. Siapa yang kemudian mengurus bidang-bidang itu di loket?
+        focus: { evidence: 1, x: 7, y: 50, w: 78, h: 22 }
+      - level: 2
+        kind: tables
+        body: >
+          `cadangan_bidang_tanah` (pilih satu `tanggal_cadangan`) di-JOIN ke `bidang_tanah` lewat `nib`,
+          ambil yang `nik_pemilik`-nya berbeda. Buang yang punya baris di `akta_peralihan` untuk pemilik
+          barunya (`NOT EXISTS`). Lalu lihat `permohonan` untuk bidang-bidang itu: nomor `telepon` mana
+          yang selalu muncul? Nomor itu tidak ada di database, tapi ada di salah satu foto.
+        focus: { evidence: 3, x: 3, y: 4, w: 94, h: 86 }
+      - level: 3
+        kind: skeleton
+        body: "Bidang yang berganti pemilik tanpa akta, lalu telepon di permohonannya:"
+        insertSql: |
+          SELECT p.telepon, COUNT(DISTINCT p.nib) AS jumlah_bidang
+          FROM permohonan AS p
+          WHERE p.nib IN (
+            SELECT b.nib
+            FROM bidang_tanah AS b
+            JOIN cadangan_bidang_tanah AS c
+              ON c.nib = b.nib AND c.tanggal_cadangan = '____'
+            WHERE c.nik_pemilik <> b.nik_pemilik
+              AND NOT EXISTS (SELECT 1 FROM akta_peralihan AS a
+                              WHERE a.nib = b.nib AND a.nik_pembeli = ____)
+          )
+          GROUP BY p.telepon
+          ORDER BY jumlah_bidang DESC;
+      - level: 4
+        kind: solution
+        body: |
+          - Dibanding cadangan 1 September, enam bidang di Gerbang Timur dan Pelabuhan Lama berganti pemilik tanpa akta, semuanya oleh `svc_arsip` pukul 02.00–03.00.
+          - Beberapa hari kemudian setiap "pemilik baru" meminta sertifikat pengganti, dan keenamnya mencantumkan nomor telepon yang sama.
+          - Cocokkan nomor itu dengan kartu nama di papan lobi. Tulis namanya di laporan.
+        insertSql: |
+          SELECT p.telepon, COUNT(DISTINCT p.nib) AS jumlah_bidang
+          FROM permohonan AS p
+          WHERE p.nib IN (
+            SELECT b.nib
+            FROM bidang_tanah AS b
+            JOIN cadangan_bidang_tanah AS c
+              ON c.nib = b.nib AND c.tanggal_cadangan = '2026-09-01'
+            WHERE c.nik_pemilik <> b.nik_pemilik
+              AND NOT EXISTS (SELECT 1 FROM akta_peralihan AS a
+                              WHERE a.nib = b.nib AND a.nik_pembeli = b.nik_pemilik)
+          )
+          GROUP BY p.telepon
+          ORDER BY jumlah_bidang DESC;
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Gunadi Wirasena"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+    - { table: pegawai, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Sulastri Handoko", note: "Nomor Biro Jasa Amanah memang paling sering muncul di permohonan, tapi semuanya permohonan sah. Tidak satu pun untuk bidang yang berganti pemilik tanpa akta." }
+    - { name: "Robby Tanoto", note: "Nomor Cepat Urus Sertifikat hanya muncul di permohonan sah." }
+    - { name: "Hasan Basri", note: "Nomor Mitra Tanah Wiralaga hanya muncul di permohonan sah." }
+    - { name: "Bayu Aji Pamungkas", note: "Namanya kini tercatat di tanah Pak Wiryo, tapi ia hanya orang yang dipinjam namanya. Nomor telepon di permohonannya bukan miliknya." }
+    - { name: "Rudi Hartanto", note: "Salah satu nama pinjaman. Ia tidak pernah memegang sertifikat yang ia mohonkan penggantinya." }
+    - { name: "Yeni Marlina", note: "Salah satu nama pinjaman. Ia tidak pernah memegang sertifikat yang ia mohonkan penggantinya." }
+    - { name: "Agus Triyono", note: "Salah satu nama pinjaman. Ia tidak pernah memegang sertifikat yang ia mohonkan penggantinya." }
+    - { name: "Dewi Sartika Lubis", note: "Salah satu nama pinjaman. Ia tidak pernah memegang sertifikat yang ia mohonkan penggantinya." }
+    - { name: "Nurul Hidayah", note: "Salah satu nama pinjaman. Ia tidak pernah memegang sertifikat yang ia mohonkan penggantinya." }
+    - { name: "Wiryo Hadisaputro", note: "Pak Wiryo korban. Sertifikat aslinya membuktikan tanah itu miliknya." }
+    - { name: "Melinda Kusumawati", note: "Melinda PPAT yang sah. Tidak ada satu pun akta untuk keenam bidang itu." }
+    - { name: "Rahmi Fauziah", note: "Staf arsip memakai svc_arsip pada jam kantor untuk merapikan nomor sertifikat, bukan pukul dua pagi." }
+    - { name: "Lestiani Putri", note: "Kepala Seksi Data yang menulis pengumuman itu. Akunnya tidak pernah mengubah keenam bidang." }
+    - { name: "Bramantyo Setiaji", note: "Bramantyo tidak muncul di data Kantor Pertanahan. Tetap saja, jam pemeliharaan malam patut diingat." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: enam bidang berganti pemilik tanpa akta pukul 02.00–03.00, lalu sertifikat penggantinya diurus lewat satu nomor telepon."
+  arrest:
+    scene: penangkapan-graha-layanan
+    subtitle: "Cadangan menyimpan kebenaran yang sudah ditimpa. Enam bidang tanah kembali ke pemiliknya sebelum ganti rugi dibayar. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

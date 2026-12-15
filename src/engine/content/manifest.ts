@@ -8,8 +8,10 @@ import type { PortraitTraits } from "../portrait/traits";
 import type {
   Chapter,
   ChapterId,
+  ChapterMode,
   ContentWarning,
   Difficulty,
+  EvidenceFocus,
   Hint,
   HintLevel,
   HintOfferTrigger,
@@ -40,6 +42,8 @@ export interface ChapterSummary {
   contentWarning?: ContentWarning; // badge "Tema Dewasa" di kartu kasus tanpa memuat manifest (B6)
   /** Ada = bab mode tulis (badge "Mode tulis" di Papan Kasus). */
   sandbox?: SandboxSpec;
+  /** Selalu terisi. 'bukti' = investigasi bebas dari foto (Daftar Bukti). */
+  mode: ChapterMode;
   manifestUrl: string;
 }
 
@@ -66,9 +70,11 @@ export interface SeasonNewsItem {
 
 // ChapterManifest mewarisi `violence` & `contentWarning` dari Chapter -> badge yang sama di Briefing.
 export interface ChapterManifest
-  extends Omit<Chapter, "database" | "steps" | "report" | "briefing" | "scoring" | "season"> {
+  extends Omit<Chapter, "database" | "steps" | "report" | "briefing" | "scoring" | "season" | "mode"> {
   /** Selalu terisi (default 1). */
   season: number;
+  /** Selalu terisi (default 'langkah'). */
+  mode: ChapterMode;
   build: { contentHash: string; builtAt: string; sqliteVersion: string; salt: string };
   database: {
     url: string;
@@ -83,8 +89,21 @@ export interface ChapterManifest
   report: CompiledReport;
 }
 
+/** Gambar bukti siap tampil: URL berkas di public/generated (nama memuat hash isi). */
+export interface CompiledEvidence {
+  url: string;
+  alt: string;
+  caption?: string;
+  /** Keterangan singkat di bawah foto di Daftar Bukti. */
+  note?: string;
+  /** Dari viewBox SVG, untuk rasio tampilan (tanpa lompatan tata letak). */
+  width: number;
+  height: number;
+}
+
 export interface CompiledStep
-  extends Omit<Step, "validator" | "feedback" | "hints" | "story" | "onComplete"> {
+  extends Omit<Step, "validator" | "feedback" | "hints" | "story" | "onComplete" | "evidence"> {
+  evidence?: CompiledEvidence[];
   points: number; // hasil pembagian rata, jumlah seluruh step = maxScore
   story: string;
   onComplete?: string;
@@ -139,6 +158,8 @@ export interface CompiledHint {
   offer: HintOfferTrigger;
   body: string; // level 4: disamarkan (lihat §6.5)
   insertSql?: string; // level 4: disamarkan
+  /** Sorotan pada gambar bukti (petunjuk bergambar); tidak disamarkan. */
+  focus?: EvidenceFocus;
   obfuscated: boolean;
 }
 

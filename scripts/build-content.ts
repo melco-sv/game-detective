@@ -19,18 +19,34 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { parse as parseYaml } from "yaml";
 
-import { chapterSourceSchema, seasonsSourceSchema } from "../src/engine/content/schema.zod";
-import { assignUniquePortrait, type PortraitTraits } from "../src/engine/portrait/traits";
+import {
+  chapterSourceSchema,
+  seasonsSourceSchema,
+} from "../src/engine/content/schema.zod";
+import {
+  assignUniquePortrait,
+  type PortraitTraits,
+} from "../src/engine/portrait/traits";
 import {
   DEFAULT_HINT_OFFER,
   DEFAULT_NORMALIZE_OPTIONS,
   DEFAULT_SCORING,
+  REPORT_ONLY_VALIDATOR,
   type Chapter,
   type Hint,
   type NormalizeOptions,
@@ -42,16 +58,31 @@ import {
 import type {
   ChapterManifest,
   ChapterSummary,
+  CompiledEvidence,
   CompiledHint,
   CompiledReport,
   CompiledStep,
   CompiledValidator,
   SeasonSummary,
 } from "../src/engine/content/manifest";
-import { canonicalColumn, canonicalResult } from "../src/engine/validation/canonical";
-import { fingerprintOf, keyColumnFingerprintKey } from "../src/engine/validation/fingerprint";
-import { evaluateValidator, findTableState, resolveFingerprintOptions } from "../src/engine/validation/validators";
-import { hashSuspectName, normalizeName, verifySuspectsLocal } from "../src/engine/validation/suspect";
+import {
+  canonicalColumn,
+  canonicalResult,
+} from "../src/engine/validation/canonical";
+import {
+  fingerprintOf,
+  keyColumnFingerprintKey,
+} from "../src/engine/validation/fingerprint";
+import {
+  evaluateValidator,
+  findTableState,
+  resolveFingerprintOptions,
+} from "../src/engine/validation/validators";
+import {
+  hashSuspectName,
+  normalizeName,
+  verifySuspectsLocal,
+} from "../src/engine/validation/suspect";
 import { basePointsPerStep } from "../src/engine/scoring/score";
 import { obfuscateText } from "../src/engine/content/obfuscate";
 import { sha256Hex } from "../src/lib/sha256";
@@ -76,10 +107,14 @@ function fail(message: string): never {
 
 // ─────────────────────────── util: baca konten ───────────────────────────
 
-function resolveRichText(rt: string | { file: string }, chapterDir: string): string {
+function resolveRichText(
+  rt: string | { file: string },
+  chapterDir: string,
+): string {
   if (typeof rt === "string") return rt;
   const filePath = path.join(chapterDir, rt.file);
-  if (!existsSync(filePath)) fail(`Berkas RichText tidak ditemukan: ${rt.file}`);
+  if (!existsSync(filePath))
+    fail(`Berkas RichText tidak ditemukan: ${rt.file}`);
   return readFileSync(filePath, "utf-8").trim();
 }
 
@@ -103,10 +138,13 @@ function loadPolicy(): Policy {
  * Sebagai gantinya, DB dibangun di berkas sementara lalu byte-nya dibaca
  * langsung dari disk.
  */
-function buildDatabase(chapterDir: string, source: Chapter): { db: DatabaseSync; tmpPath: string } {
+function buildDatabase(
+  chapterDir: string,
+  source: Chapter,
+): { db: DatabaseSync; tmpPath: string } {
   const tmpPath = path.join(
     os.tmpdir(),
-    `detektif-sql-build-${source.id}-${Date.now()}-${Math.random().toString(36).slice(2)}.db`
+    `detektif-sql-build-${source.id}-${Date.now()}-${Math.random().toString(36).slice(2)}.db`,
   );
   const db = new DatabaseSync(tmpPath);
   const schemaPath = path.join(chapterDir, source.database.schema);
@@ -123,13 +161,21 @@ function buildDatabase(chapterDir: string, source: Chapter): { db: DatabaseSync;
 
 function introspectAndValidateTables(db: DatabaseSync, source: Chapter): void {
   for (const table of source.database.tables) {
-    if (!IDENT_RE.test(table.name)) fail(`Nama tabel tidak valid: ${table.name}`);
-    const cols = db.prepare(`PRAGMA table_info(${table.name})`).all() as { name: string }[];
-    if (cols.length === 0) fail(`Tabel '${table.name}' dideklarasikan di chapter.yaml tapi tidak ada di schema.sql`);
+    if (!IDENT_RE.test(table.name))
+      fail(`Nama tabel tidak valid: ${table.name}`);
+    const cols = db.prepare(`PRAGMA table_info(${table.name})`).all() as {
+      name: string;
+    }[];
+    if (cols.length === 0)
+      fail(
+        `Tabel '${table.name}' dideklarasikan di chapter.yaml tapi tidak ada di schema.sql`,
+      );
     const actual = new Set(cols.map((c) => c.name));
     for (const col of table.columns) {
       if (!actual.has(col.name)) {
-        fail(`Kolom '${col.name}' pada tabel '${table.name}' tidak ada di schema.sql (chapter.yaml tidak sinkron)`);
+        fail(
+          `Kolom '${col.name}' pada tabel '${table.name}' tidak ada di schema.sql (chapter.yaml tidak sinkron)`,
+        );
       }
     }
   }
@@ -163,10 +209,69 @@ interface BuildDb {
 
 interface CompileCtx {
   sandbox?: SandboxSpec;
+  chapterId: string;
+  /** Berkas gambar bukti yang harus disalin ke folder keluaran bab. */
+  assets: { from: string; name: string }[];
+}
+
+/**
+ * Gambar bukti langkah (Season 2): divalidasi (SVG dengan viewBox, tanpa
+ * skrip/tautan luar), lalu disalin dengan nama ber-hash isi supaya cache
+ * browser langsung diperbarui bila gambarnya berubah.
+ */
+function compileEvidence(
+  step: Step,
+  chapterDir: string,
+  ctx: CompileCtx,
+): CompiledEvidence[] | undefined {
+  if (!step.evidence) return undefined;
+  return step.evidence.map((ev) => {
+    const filePath = path.join(chapterDir, ev.image);
+    if (!existsSync(filePath))
+      fail(`[${step.id}] gambar bukti tidak ditemukan: ${ev.image}`);
+    const svg = readFileSync(filePath, "utf-8");
+    if (/<script|\son[a-z]+\s*=|href\s*=\s*["']https?:/i.test(svg)) {
+      fail(
+        `[${step.id}] ${ev.image}: SVG bukti tidak boleh memuat skrip, atribut event, atau tautan luar.`,
+      );
+    }
+    const viewBox =
+      /viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/.exec(
+        svg,
+      );
+    if (!viewBox) fail(`[${step.id}] ${ev.image}: SVG wajib punya viewBox.`);
+    // Browser menolak SVG dengan atribut ganda di satu tag (gambar jadi kosong).
+    for (const tag of svg.matchAll(
+      /<([a-zA-Z][\w:-]*)((?:\s+[\w:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/g,
+    )) {
+      const names = [...(tag[2] ?? "").matchAll(/([\w:-]+)\s*=/g)].map(
+        (m) => m[1],
+      );
+      const dupe = names.find((n, i) => names.indexOf(n) !== i);
+      if (dupe)
+        fail(
+          `[${step.id}] ${ev.image}: atribut '${dupe}' ganda di <${tag[1]}>.`,
+        );
+    }
+    const hash = createHash("sha256").update(svg).digest("hex").slice(0, 10);
+    const name = `bukti/${path.basename(ev.image, ".svg")}.${hash}.svg`;
+    ctx.assets.push({ from: filePath, name });
+    return {
+      url: `/generated/chapters/${ctx.chapterId}/${name}`,
+      alt: ev.alt,
+      caption: ev.caption,
+      note: ev.note,
+      width: Number(viewBox[1]),
+      height: Number(viewBox[2]),
+    };
+  });
 }
 
 /** Salinan sekali pakai dari kondisi `source` saat ini (semua perintah sudah ter-commit). */
-async function withScratchCopy<T>(source: BuildDb, fn: (scratch: DatabaseSync) => Promise<T> | T): Promise<T> {
+async function withScratchCopy<T>(
+  source: BuildDb,
+  fn: (scratch: DatabaseSync) => Promise<T> | T,
+): Promise<T> {
   const scratchPath = `${source.path}-scratch-${Math.random().toString(36).slice(2)}.db`;
   copyFileSync(source.path, scratchPath);
   const scratch = new DatabaseSync(scratchPath);
@@ -182,12 +287,15 @@ async function withScratchCopy<T>(source: BuildDb, fn: (scratch: DatabaseSync) =
 function tryApplyWriteSql(
   db: DatabaseSync,
   sql: string,
-  ctx: CompileCtx
+  ctx: CompileCtx,
 ): { ok: true } | { ok: false; reason: string } {
   for (const span of splitStatements(sql)) {
     const statement = span.text.trim();
-    const guard = checkQueryGuard(statement, DEFAULT_QUERY_LIMITS, { allowWrite: ctx.sandbox?.allow ?? [] });
-    if (!guard.ok) return { ok: false, reason: `ditolak guard: ${guard.rejection.message}` };
+    const guard = checkQueryGuard(statement, DEFAULT_QUERY_LIMITS, {
+      allowWrite: ctx.sandbox?.allow ?? [],
+    });
+    if (!guard.ok)
+      return { ok: false, reason: `ditolak guard: ${guard.rejection.message}` };
     try {
       db.exec(statement);
     } catch (e) {
@@ -197,13 +305,21 @@ function tryApplyWriteSql(
   return { ok: true };
 }
 
-function applyWriteSqlStrict(db: DatabaseSync, sql: string, ctx: CompileCtx, label: string): void {
+function applyWriteSqlStrict(
+  db: DatabaseSync,
+  sql: string,
+  ctx: CompileCtx,
+  label: string,
+): void {
   const result = tryApplyWriteSql(db, sql, ctx);
-  if (!result.ok) fail(`${label} gagal dijalankan (${result.reason}): ${sql.trim()}`);
+  if (!result.ok)
+    fail(`${label} gagal dijalankan (${result.reason}): ${sql.trim()}`);
 }
 
 /** Validator `tableState` versi SUMBER (query pemeriksa belum disamarkan). */
-function findTableStateSource(v: Validator): Extract<Validator, { type: "tableState" }> | undefined {
+function findTableStateSource(
+  v: Validator,
+): Extract<Validator, { type: "tableState" }> | undefined {
   if (v.type === "tableState") return v;
   if (v.type === "all" || v.type === "any") {
     for (const sub of v.of) {
@@ -219,10 +335,17 @@ async function stateFingerprint(
   check: string,
   salt: string,
   stepId: string,
-  options: NormalizeOptions
+  options: NormalizeOptions,
 ): Promise<{ fingerprint: string; rows: number }> {
   const { columns, rows } = runQuery(db, check);
-  return { fingerprint: await fingerprintOf(salt, stepId, canonicalResult(columns, rows, options)), rows: rows.length };
+  return {
+    fingerprint: await fingerprintOf(
+      salt,
+      stepId,
+      canonicalResult(columns, rows, options),
+    ),
+    rows: rows.length,
+  };
 }
 
 // ─────────────────────────── kompilasi validator/step ───────────────────────────
@@ -275,7 +398,7 @@ async function compileValidator(
   stepId: string,
   salt: string,
   validator: Validator,
-  ctx: CompileCtx
+  ctx: CompileCtx,
 ): Promise<CompiledValidator> {
   const db = dbx.db;
   switch (validator.type) {
@@ -286,10 +409,18 @@ async function compileValidator(
       const fingerprint = await fingerprintOf(salt, stepId, canonical);
       let unorderedFingerprint: string | undefined;
       if (options.rowOrder === "exact") {
-        const unordered = canonicalResult(columns, rows, { ...options, rowOrder: "any" });
+        const unordered = canonicalResult(columns, rows, {
+          ...options,
+          rowOrder: "any",
+        });
         unorderedFingerprint = await fingerprintOf(salt, stepId, unordered);
       }
-      return { type: "resultEquals", fingerprint, unorderedFingerprint, options };
+      return {
+        type: "resultEquals",
+        fingerprint,
+        unorderedFingerprint,
+        options,
+      };
     }
     case "keyColumn": {
       const columnOptions = {
@@ -303,12 +434,25 @@ async function compileValidator(
       const { columns, rows } = runQuery(db, validator.solution);
       const colIndex = columns.indexOf(validator.column);
       if (colIndex === -1) {
-        fail(`Kolom '${validator.column}' tidak ada di hasil query solusi step '${stepId}' (keyColumn)`);
+        fail(
+          `Kolom '${validator.column}' tidak ada di hasil query solusi step '${stepId}' (keyColumn)`,
+        );
       }
       const values = rows.map((r) => r[colIndex] ?? null);
-      const canonical = canonicalColumn(values, columnOptions, compare, ignoreNulls);
+      const canonical = canonicalColumn(
+        values,
+        columnOptions,
+        compare,
+        ignoreNulls,
+      );
       const fingerprint = await fingerprintOf(salt, stepId, canonical);
-      return { type: "keyColumn", fingerprint, compare, ignoreNulls, options: columnOptions };
+      return {
+        type: "keyColumn",
+        fingerprint,
+        compare,
+        ignoreNulls,
+        options: columnOptions,
+      };
     }
     case "singleValue": {
       // Gula sintaks (§4.3): dikompilasi menjadi resultEquals 1 baris x 1 kolom.
@@ -321,7 +465,7 @@ async function compileValidator(
       const { columns, rows } = runQuery(db, validator.solution);
       if (rows.length !== 1 || columns.length !== 1) {
         fail(
-          `Validator singleValue step '${stepId}' harus 1 baris x 1 kolom (dapat ${rows.length}x${columns.length})`
+          `Validator singleValue step '${stepId}' harus 1 baris x 1 kolom (dapat ${rows.length}x${columns.length})`,
         );
       }
       const canonical = canonicalResult(columns, rows, options);
@@ -338,17 +482,42 @@ async function compileValidator(
         message: validator.message,
       };
     case "tableState": {
-      if (!ctx.sandbox) fail(`Validator tableState di step '${stepId}' hanya untuk bab ber-sandbox (mode tulis).`);
+      if (!ctx.sandbox)
+        fail(
+          `Validator tableState di step '${stepId}' hanya untuk bab ber-sandbox (mode tulis).`,
+        );
       const checkGuard = checkQueryGuard(validator.check);
-      if (!checkGuard.ok) fail(`Query pemeriksa tableState step '${stepId}' harus SELECT baca-saja: ${checkGuard.rejection.message}`);
+      if (!checkGuard.ok)
+        fail(
+          `Query pemeriksa tableState step '${stepId}' harus SELECT baca-saja: ${checkGuard.rejection.message}`,
+        );
       const options = { ...DEFAULT_NORMALIZE_OPTIONS, ...validator.options };
-      const before = await stateFingerprint(db, validator.check, salt, stepId, options);
+      const before = await stateFingerprint(
+        db,
+        validator.check,
+        salt,
+        stepId,
+        options,
+      );
       const after = await withScratchCopy(dbx, async (scratch) => {
-        applyWriteSqlStrict(scratch, validator.solution, ctx, `Solusi tableState step '${stepId}'`);
-        return stateFingerprint(scratch, validator.check, salt, stepId, options);
+        applyWriteSqlStrict(
+          scratch,
+          validator.solution,
+          ctx,
+          `Solusi tableState step '${stepId}'`,
+        );
+        return stateFingerprint(
+          scratch,
+          validator.check,
+          salt,
+          stepId,
+          options,
+        );
       });
       if (after.fingerprint === before.fingerprint) {
-        fail(`Solusi tableState step '${stepId}' tidak mengubah hasil query pemeriksa (langkah akan lolos tanpa dikerjakan).`);
+        fail(
+          `Solusi tableState step '${stepId}' tidak mengubah hasil query pemeriksa (langkah akan lolos tanpa dikerjakan).`,
+        );
       }
       return {
         type: "tableState",
@@ -359,9 +528,19 @@ async function compileValidator(
       };
     }
     case "all":
-      return { type: "all", of: await Promise.all(validator.of.map((v) => compileValidator(dbx, stepId, salt, v, ctx))) };
+      return {
+        type: "all",
+        of: await Promise.all(
+          validator.of.map((v) => compileValidator(dbx, stepId, salt, v, ctx)),
+        ),
+      };
     case "any":
-      return { type: "any", of: await Promise.all(validator.of.map((v) => compileValidator(dbx, stepId, salt, v, ctx))) };
+      return {
+        type: "any",
+        of: await Promise.all(
+          validator.of.map((v) => compileValidator(dbx, stepId, salt, v, ctx)),
+        ),
+      };
     case "custom":
       return { type: "custom", name: validator.name, params: validator.params };
   }
@@ -371,7 +550,7 @@ async function compileHint(
   hint: Hint,
   chapterDir: string,
   salt: string,
-  scoring: ScoringSpec
+  scoring: ScoringSpec,
 ): Promise<CompiledHint> {
   const level = hint.level;
   const defaultOffer = DEFAULT_HINT_OFFER[level];
@@ -385,7 +564,12 @@ async function compileHint(
     penaltyPct,
     offer,
     body: obfuscated ? obfuscateText(bodyText, salt) : bodyText,
-    insertSql: hint.insertSql ? (obfuscated ? obfuscateText(hint.insertSql, salt) : hint.insertSql) : undefined,
+    insertSql: hint.insertSql
+      ? obfuscated
+        ? obfuscateText(hint.insertSql, salt)
+        : hint.insertSql
+      : undefined,
+    focus: hint.focus,
     obfuscated,
   };
 }
@@ -397,10 +581,16 @@ async function compileStep(
   scoring: ScoringSpec,
   step: Step,
   points: number,
-  ctx: CompileCtx
+  ctx: CompileCtx,
 ): Promise<CompiledStep> {
   const db = dbx.db;
-  const validator = await compileValidator(dbx, step.id, salt, step.validator, ctx);
+  const validator = await compileValidator(
+    dbx,
+    step.id,
+    salt,
+    step.validator,
+    ctx,
+  );
 
   const primarySql = findPrimarySolutionSql(step.validator);
   const primaryOptions = findPrimaryOptions(step.validator);
@@ -420,11 +610,24 @@ async function compileStep(
       // Langkah tulis: jebakan = KONDISI tabel setelah perintah tulis yang keliru
       // diterapkan pada kondisi awal langkah (salinan sekali pakai).
       const state = await withScratchCopy(dbx, async (scratch) => {
-        applyWriteSqlStrict(scratch, m.sql, ctx, `[${step.id}] feedback.mistakes`);
-        return stateFingerprint(scratch, writeSource.check, salt, step.id, writeCompiled.options);
+        applyWriteSqlStrict(
+          scratch,
+          m.sql,
+          ctx,
+          `[${step.id}] feedback.mistakes`,
+        );
+        return stateFingerprint(
+          scratch,
+          writeSource.check,
+          salt,
+          step.id,
+          writeCompiled.options,
+        );
       });
       if (state.fingerprint === writeCompiled.fingerprint) {
-        fail(`[${step.id}] feedback.mistakes menghasilkan kondisi yang BENAR: ${m.sql}`);
+        fail(
+          `[${step.id}] feedback.mistakes menghasilkan kondisi yang BENAR: ${m.sql}`,
+        );
       }
       mistakes.push({ fingerprint: state.fingerprint, message: m.message });
       continue;
@@ -435,7 +638,20 @@ async function compileStep(
     mistakes.push({ fingerprint, message: m.message });
   }
 
-  const hints = await Promise.all(step.hints.map((h) => compileHint(h, chapterDir, salt, scoring)));
+  const hints = await Promise.all(
+    step.hints.map((h) => compileHint(h, chapterDir, salt, scoring)),
+  );
+  const evidence = compileEvidence(step, chapterDir, ctx);
+  for (const h of step.hints) {
+    if (!h.focus) continue;
+    const index = h.focus.evidence ?? 0;
+    if (!evidence?.[index])
+      fail(
+        `[${step.id}] petunjuk ${h.level}: focus merujuk gambar bukti #${index} yang tidak ada.`,
+      );
+    if (h.focus.x + h.focus.w > 100 || h.focus.y + h.focus.h > 100)
+      fail(`[${step.id}] petunjuk ${h.level}: area focus keluar dari gambar.`);
+  }
 
   return {
     id: step.id,
@@ -446,9 +662,12 @@ async function compileStep(
     relatedTables: step.relatedTables,
     starterSql: step.starterSql,
     points,
-    onComplete: step.onComplete ? resolveRichText(step.onComplete, chapterDir) : undefined,
+    onComplete: step.onComplete
+      ? resolveRichText(step.onComplete, chapterDir)
+      : undefined,
     suggestNote: step.suggestNote,
     replaces: step.replaces,
+    evidence,
     validator,
     feedback: {
       rowCount: step.feedback?.rowCount ?? "relative",
@@ -469,24 +688,39 @@ async function compileStep(
  * `usedLooks` dibagi lintas bab (dibangun urut) sehingga tidak ada dua
  * pelaku berwajah mirip; wajah bab lama tidak berubah saat bab baru ditambah.
  */
-function resolveSuspectPortraits(db: DatabaseSync, source: Chapter, usedLooks: PortraitTraits[]): PortraitTraits[] {
+function resolveSuspectPortraits(
+  db: DatabaseSync,
+  source: Chapter,
+  usedLooks: PortraitTraits[],
+): PortraitTraits[] {
   const settingDate = new Date(`${source.setting.date}T00:00:00Z`);
   const portraits = source.report.suspects.map((slot) => {
     const name = slot.answers[0] as string;
     const rows = db
-      .prepare("SELECT DISTINCT jenis_kelamin AS g, tanggal_lahir AS lahir FROM penduduk WHERE nama = ?")
+      .prepare(
+        "SELECT DISTINCT jenis_kelamin AS g, tanggal_lahir AS lahir FROM penduduk WHERE nama = ?",
+      )
       .all(name) as { g: unknown; lahir: unknown }[];
     if (rows.length !== 1) {
-      fail(`[${source.id}] Pelaku '${name}' (slot '${slot.id}') harus tepat 1 baris di penduduk untuk potret, ada ${rows.length}.`);
+      fail(
+        `[${source.id}] Pelaku '${name}' (slot '${slot.id}') harus tepat 1 baris di penduduk untuk potret, ada ${rows.length}.`,
+      );
     }
     const { g, lahir } = rows[0] as { g: unknown; lahir: unknown };
-    if (g !== "L" && g !== "P") fail(`[${source.id}] jenis_kelamin '${String(g)}' untuk '${name}' tidak valid.`);
+    if (g !== "L" && g !== "P")
+      fail(
+        `[${source.id}] jenis_kelamin '${String(g)}' untuk '${name}' tidak valid.`,
+      );
     const birth = new Date(`${String(lahir)}T00:00:00Z`);
-    if (Number.isNaN(birth.getTime())) fail(`[${source.id}] tanggal_lahir '${String(lahir)}' untuk '${name}' tidak valid.`);
+    if (Number.isNaN(birth.getTime()))
+      fail(
+        `[${source.id}] tanggal_lahir '${String(lahir)}' untuk '${name}' tidak valid.`,
+      );
     let age = settingDate.getUTCFullYear() - birth.getUTCFullYear();
     const beforeBirthday =
       settingDate.getUTCMonth() < birth.getUTCMonth() ||
-      (settingDate.getUTCMonth() === birth.getUTCMonth() && settingDate.getUTCDate() < birth.getUTCDate());
+      (settingDate.getUTCMonth() === birth.getUTCMonth() &&
+        settingDate.getUTCDate() < birth.getUTCDate());
     if (beforeBirthday) age -= 1;
     return assignUniquePortrait(name, g as "L" | "P", age, usedLooks);
   });
@@ -494,8 +728,15 @@ function resolveSuspectPortraits(db: DatabaseSync, source: Chapter, usedLooks: P
   // jadi jenis kelamin anggota grup wajib sama.
   source.report.suspects.forEach((slot, i) => {
     source.report.suspects.forEach((other, j) => {
-      if (j > i && slot.group && slot.group === other.group && portraits[i]?.gender !== portraits[j]?.gender) {
-        fail(`[${source.id}] Slot grup '${slot.group}' berisi jenis kelamin berbeda; potret tidak bisa dipilih per posisi.`);
+      if (
+        j > i &&
+        slot.group &&
+        slot.group === other.group &&
+        portraits[i]?.gender !== portraits[j]?.gender
+      ) {
+        fail(
+          `[${source.id}] Slot grup '${slot.group}' berisi jenis kelamin berbeda; potret tidak bisa dipilih per posisi.`,
+        );
       }
     });
   });
@@ -507,14 +748,20 @@ async function compileReport(
   chapterDir: string,
   salt: string,
   report: Chapter["report"],
-  portraits: PortraitTraits[]
+  portraits: PortraitTraits[],
 ): Promise<CompiledReport> {
   const suspects = [];
   for (const [i, slot] of report.suspects.entries()) {
     const hashes = await Promise.all(
-      slot.answers.map((a) => hashSuspectName(chapterId, normalizeName(a)))
+      slot.answers.map((a) => hashSuspectName(chapterId, normalizeName(a))),
     );
-    suspects.push({ id: slot.id, label: slot.label, group: slot.group, hashes, portrait: portraits[i] });
+    suspects.push({
+      id: slot.id,
+      label: slot.label,
+      group: slot.group,
+      hashes,
+      portrait: portraits[i],
+    });
   }
   const wrongNotes: Record<string, string> = {};
   for (const note of report.wrongSuspectNotes ?? []) {
@@ -535,20 +782,32 @@ async function compileReport(
       subtitle: report.arrest.subtitle,
       suspectPortrait: report.arrest.suspectPortrait,
       // Epilog menyebut nama pelaku: samarkan seperti petunjuk level 4 (§6.5).
-      epilogue: obfuscateText(resolveRichText(report.arrest.epilogue, chapterDir), salt),
+      epilogue: obfuscateText(
+        resolveRichText(report.arrest.epilogue, chapterDir),
+        salt,
+      ),
     },
   };
 }
 
 /** Tahap 6 (§4.2): uji keunikan nama pelaku di semua slot laporan. */
-function checkSuspectUniqueness(db: DatabaseSync, chapterId: string, source: Chapter): void {
+function checkSuspectUniqueness(
+  db: DatabaseSync,
+  chapterId: string,
+  source: Chapter,
+): void {
   const identityMap = new Map<string, Set<string>>(); // normalizedName -> {kunci identitas}
 
   for (const src of source.report.identity) {
     for (const field of [src.table, src.key, src.name]) {
-      if (!IDENT_RE.test(field)) fail(`report.identity memuat nama tidak valid: ${field}`);
+      if (!IDENT_RE.test(field))
+        fail(`report.identity memuat nama tidak valid: ${field}`);
     }
-    const rows = db.prepare(`SELECT DISTINCT ${src.key} AS k, ${src.name} AS n FROM ${src.table}`).all() as {
+    const rows = db
+      .prepare(
+        `SELECT DISTINCT ${src.key} AS k, ${src.name} AS n FROM ${src.table}`,
+      )
+      .all() as {
       k: unknown;
       n: unknown;
     }[];
@@ -571,13 +830,15 @@ function checkSuspectUniqueness(db: DatabaseSync, chapterId: string, source: Cha
       const keys = identityMap.get(norm);
       if (!keys || keys.size !== 1) {
         fail(
-          `[${chapterId}] Nama jawaban '${norm}' pada slot '${slot.id}' cocok dengan ${keys ? keys.size : 0} kunci identitas (harus tepat 1).`
+          `[${chapterId}] Nama jawaban '${norm}' pada slot '${slot.id}' cocok dengan ${keys ? keys.size : 0} kunci identitas (harus tepat 1).`,
         );
       }
       for (const k of keys) resolvedKeys.add(k);
     }
     if (resolvedKeys.size !== 1) {
-      fail(`[${chapterId}] Alias jawaban pada slot '${slot.id}' merujuk ke orang yang berbeda-beda.`);
+      fail(
+        `[${chapterId}] Alias jawaban pada slot '${slot.id}' merujuk ke orang yang berbeda-beda.`,
+      );
     }
     slotKeys.push({ slotId: slot.id, key: [...resolvedKeys][0] as string });
   }
@@ -585,7 +846,9 @@ function checkSuspectUniqueness(db: DatabaseSync, chapterId: string, source: Cha
   for (let i = 0; i < slotKeys.length; i++) {
     for (let j = i + 1; j < slotKeys.length; j++) {
       if (slotKeys[i]?.key === slotKeys[j]?.key) {
-        fail(`[${chapterId}] Slot '${slotKeys[i]?.slotId}' dan '${slotKeys[j]?.slotId}' menunjuk orang yang sama.`);
+        fail(
+          `[${chapterId}] Slot '${slotKeys[i]?.slotId}' dan '${slotKeys[j]?.slotId}' menunjuk orang yang sama.`,
+        );
       }
     }
   }
@@ -595,7 +858,7 @@ function checkSuspectUniqueness(db: DatabaseSync, chapterId: string, source: Cha
       for (const a of slotAnswerNorms[i]?.norms ?? []) {
         if (slotAnswerNorms[j]?.norms.includes(a)) {
           fail(
-            `[${chapterId}] Nama jawaban '${a}' ditulis di lebih dari satu slot (${slotAnswerNorms[i]?.slotId}, ${slotAnswerNorms[j]?.slotId}).`
+            `[${chapterId}] Nama jawaban '${a}' ditulis di lebih dari satu slot (${slotAnswerNorms[i]?.slotId}, ${slotAnswerNorms[j]?.slotId}).`,
           );
         }
       }
@@ -607,24 +870,35 @@ function checkSuspectUniqueness(db: DatabaseSync, chapterId: string, source: Cha
   for (const note of source.report.wrongSuspectNotes ?? []) {
     const norm = normalizeName(note.name);
     if (!identityMap.has(norm)) {
-      fail(`[${chapterId}] Nama '${note.name}' di wrongSuspectNotes tidak ditemukan di data.`);
+      fail(
+        `[${chapterId}] Nama '${note.name}' di wrongSuspectNotes tidak ditemukan di data.`,
+      );
     }
     if (note.slot !== undefined && !validSlotIds.has(note.slot)) {
-      fail(`[${chapterId}] wrongSuspectNotes untuk '${note.name}' merujuk slot '${note.slot}' yang tidak ada.`);
+      fail(
+        `[${chapterId}] wrongSuspectNotes untuk '${note.name}' merujuk slot '${note.slot}' yang tidak ada.`,
+      );
     }
     if (note.slot === undefined && allAnswerNorms.has(norm)) {
       fail(
-        `[${chapterId}] wrongSuspectNotes untuk '${note.name}' ditulis tanpa 'slot', padahal itu jawaban benar di salah satu slot.`
+        `[${chapterId}] wrongSuspectNotes untuk '${note.name}' ditulis tanpa 'slot', padahal itu jawaban benar di salah satu slot.`,
       );
     }
   }
 }
 
 /** Tahap 6b (§4.2): aturan label konten (B6). */
-function checkContentWarningPolicy(chapterId: string, source: Chapter, policy: Policy): void {
-  if (source.violence === "offscreen" && source.order < policy.violenceFromOrder) {
+function checkContentWarningPolicy(
+  chapterId: string,
+  source: Chapter,
+  policy: Policy,
+): void {
+  if (
+    source.violence === "offscreen" &&
+    source.order < policy.violenceFromOrder
+  ) {
     fail(
-      `[${chapterId}] violence='offscreen' hanya diperbolehkan mulai Bab ${policy.violenceFromOrder} (content/policy.yaml).`
+      `[${chapterId}] violence='offscreen' hanya diperbolehkan mulai Bab ${policy.violenceFromOrder} (content/policy.yaml).`,
     );
   }
 }
@@ -643,7 +917,11 @@ interface ContentTestsSpec {
   report?: { pass?: unknown[]; fail?: unknown[] };
 }
 
-function runMetaFor(sql: string, tablesRead: string[] = [], state?: RunMeta["state"]): RunMeta {
+function runMetaFor(
+  sql: string,
+  tablesRead: string[] = [],
+  state?: RunMeta["state"],
+): RunMeta {
   return { sql, tablesRead, functionsUsed: [], state };
 }
 
@@ -660,43 +938,82 @@ async function runWriteStepTests(
   check: string,
   spec: StepTestSpec,
   salt: string,
-  ctx: CompileCtx
+  ctx: CompileCtx,
 ): Promise<void> {
   const tableState = findTableState(compiledStep.validator);
-  if (!tableState) fail(`[${chapterId}/${compiledStep.id}] runWriteStepTests tanpa tableState`);
+  if (!tableState)
+    fail(
+      `[${chapterId}/${compiledStep.id}] runWriteStepTests tanpa tableState`,
+    );
   if (spec.expectOrderOnly?.length) {
-    fail(`[${chapterId}/${compiledStep.id}] expectOrderOnly tidak berlaku untuk langkah tulis.`);
+    fail(
+      `[${chapterId}/${compiledStep.id}] expectOrderOnly tidak berlaku untuk langkah tulis.`,
+    );
   }
   const noResult = { ordered: "", perColumn: {} };
   const outcomeFor = (sql: string) =>
     withScratchCopy(dbx, async (scratch) => {
       const applied = tryApplyWriteSql(scratch, sql, ctx);
       if (!applied.ok) return { ok: false as const, reason: applied.reason };
-      const state = await stateFingerprint(scratch, check, salt, compiledStep.id, tableState.options);
-      const verdict = evaluateValidator(compiledStep.validator, noResult, runMetaFor(sql, [], state));
+      const state = await stateFingerprint(
+        scratch,
+        check,
+        salt,
+        compiledStep.id,
+        tableState.options,
+      );
+      const verdict = evaluateValidator(
+        compiledStep.validator,
+        noResult,
+        runMetaFor(sql, [], state),
+      );
       return { ok: true as const, correct: verdict.correct };
     });
 
   for (const sql of spec.pass ?? []) {
     const outcome = await outcomeFor(sql);
-    if (!outcome.ok) fail(`[${chapterId}/${compiledStep.id}] tests.yaml 'pass' gagal dijalankan (${outcome.reason}): ${sql}`);
-    if (!outcome.correct) fail(`[${chapterId}/${compiledStep.id}] tests.yaml 'pass' seharusnya BENAR tapi ditolak: ${sql}`);
+    if (!outcome.ok)
+      fail(
+        `[${chapterId}/${compiledStep.id}] tests.yaml 'pass' gagal dijalankan (${outcome.reason}): ${sql}`,
+      );
+    if (!outcome.correct)
+      fail(
+        `[${chapterId}/${compiledStep.id}] tests.yaml 'pass' seharusnya BENAR tapi ditolak: ${sql}`,
+      );
   }
   for (const sql of spec.fail ?? []) {
     const outcome = await outcomeFor(sql);
     if (outcome.ok && outcome.correct) {
-      fail(`[${chapterId}/${compiledStep.id}] tests.yaml 'fail' seharusnya SALAH tapi diterima: ${sql}`);
+      fail(
+        `[${chapterId}/${compiledStep.id}] tests.yaml 'fail' seharusnya SALAH tapi diterima: ${sql}`,
+      );
     }
   }
   for (const { sql, mistake } of spec.expectMistake ?? []) {
     const expected = compiledStep.feedback.mistakes[mistake];
-    if (!expected) fail(`[${chapterId}/${compiledStep.id}] expectMistake merujuk jebakan #${mistake} yang tidak ada.`);
+    if (!expected)
+      fail(
+        `[${chapterId}/${compiledStep.id}] expectMistake merujuk jebakan #${mistake} yang tidak ada.`,
+      );
     const state = await withScratchCopy(dbx, async (scratch) => {
-      applyWriteSqlStrict(scratch, sql, ctx, `[${chapterId}/${compiledStep.id}] expectMistake`);
-      return stateFingerprint(scratch, check, salt, compiledStep.id, tableState.options);
+      applyWriteSqlStrict(
+        scratch,
+        sql,
+        ctx,
+        `[${chapterId}/${compiledStep.id}] expectMistake`,
+      );
+      return stateFingerprint(
+        scratch,
+        check,
+        salt,
+        compiledStep.id,
+        tableState.options,
+      );
     });
     if (state.fingerprint !== expected.fingerprint) {
-      fail(`[${chapterId}/${compiledStep.id}] expectMistake: kondisi tidak cocok dengan jebakan #${mistake}: ${sql}`);
+      fail(
+        `[${chapterId}/${compiledStep.id}] expectMistake: kondisi tidak cocok dengan jebakan #${mistake}: ${sql}`,
+      );
     }
   }
 }
@@ -713,20 +1030,29 @@ async function verifyHintReplaysSolution(
   compiledStep: CompiledStep,
   check: string,
   salt: string,
-  ctx: CompileCtx
+  ctx: CompileCtx,
 ): Promise<void> {
   const tableState = findTableState(compiledStep.validator);
   const hint4 = step.hints.find((h) => h.level === 4);
   if (!tableState) return;
   if (!hint4?.insertSql) {
-    fail(`[${chapterId}/${step.id}] Langkah tulis wajib punya insertSql di Petunjuk 4 (dipakai untuk membangun ulang kondisi).`);
+    fail(
+      `[${chapterId}/${step.id}] Langkah tulis wajib punya insertSql di Petunjuk 4 (dipakai untuk membangun ulang kondisi).`,
+    );
   }
   const replay = await withScratchCopy(dbx, async (scratch) => {
-    applyWriteSqlStrict(scratch, hint4.insertSql as string, ctx, `[${chapterId}/${step.id}] Petunjuk 4`);
+    applyWriteSqlStrict(
+      scratch,
+      hint4.insertSql as string,
+      ctx,
+      `[${chapterId}/${step.id}] Petunjuk 4`,
+    );
     return stateFingerprint(scratch, check, salt, step.id, tableState.options);
   });
   if (replay.fingerprint !== tableState.fingerprint) {
-    fail(`[${chapterId}/${step.id}] insertSql Petunjuk 4 menghasilkan kondisi yang berbeda dari solusi tableState.`);
+    fail(
+      `[${chapterId}/${step.id}] insertSql Petunjuk 4 menghasilkan kondisi yang berbeda dari solusi tableState.`,
+    );
   }
 }
 
@@ -735,17 +1061,25 @@ async function runStepTests(
   chapterId: string,
   compiledStep: CompiledStep,
   spec: StepTestSpec,
-  salt: string
+  salt: string,
 ): Promise<void> {
   // Opsi yang sama dengan yang dipakai game saat menghitung fingerprint pemain.
   const options = resolveFingerprintOptions(compiledStep.validator);
 
   async function fingerprintsFor(sql: string) {
     const { columns, rows } = runQuery(db, sql);
-    const ordered = await fingerprintOf(salt, compiledStep.id, canonicalResult(columns, rows, options));
+    const ordered = await fingerprintOf(
+      salt,
+      compiledStep.id,
+      canonicalResult(columns, rows, options),
+    );
     let unordered: string | undefined;
     if (options.rowOrder === "exact") {
-      unordered = await fingerprintOf(salt, compiledStep.id, canonicalResult(columns, rows, { ...options, rowOrder: "any" }));
+      unordered = await fingerprintOf(
+        salt,
+        compiledStep.id,
+        canonicalResult(columns, rows, { ...options, rowOrder: "any" }),
+      );
     }
     const perColumn: Record<string, string> = {};
     for (let j = 0; j < columns.length; j++) {
@@ -754,15 +1088,17 @@ async function runStepTests(
         for (const ignoreNulls of [true, false]) {
           const canon = canonicalColumn(
             values,
-            { caseSensitive: options.caseSensitive, trimText: options.trimText, decimals: options.decimals },
+            {
+              caseSensitive: options.caseSensitive,
+              trimText: options.trimText,
+              decimals: options.decimals,
+            },
             compare,
-            ignoreNulls
+            ignoreNulls,
           );
-          perColumn[keyColumnFingerprintKey(columns[j] as string, compare, ignoreNulls)] = await fingerprintOf(
-            salt,
-            compiledStep.id,
-            canon
-          );
+          perColumn[
+            keyColumnFingerprintKey(columns[j] as string, compare, ignoreNulls)
+          ] = await fingerprintOf(salt, compiledStep.id, canon);
         }
       }
     }
@@ -771,17 +1107,29 @@ async function runStepTests(
 
   for (const sql of spec.pass ?? []) {
     const fp = await fingerprintsFor(sql);
-    const verdict = evaluateValidator(compiledStep.validator, fp, runMetaFor(sql));
+    const verdict = evaluateValidator(
+      compiledStep.validator,
+      fp,
+      runMetaFor(sql),
+    );
     if (!verdict.correct) {
-      fail(`[${chapterId}/${compiledStep.id}] tests.yaml 'pass' seharusnya BENAR tapi ditolak: ${sql}`);
+      fail(
+        `[${chapterId}/${compiledStep.id}] tests.yaml 'pass' seharusnya BENAR tapi ditolak: ${sql}`,
+      );
     }
   }
 
   for (const sql of spec.fail ?? []) {
     const fp = await fingerprintsFor(sql);
-    const verdict = evaluateValidator(compiledStep.validator, fp, runMetaFor(sql));
+    const verdict = evaluateValidator(
+      compiledStep.validator,
+      fp,
+      runMetaFor(sql),
+    );
     if (verdict.correct) {
-      fail(`[${chapterId}/${compiledStep.id}] tests.yaml 'fail' seharusnya SALAH tapi diterima: ${sql}`);
+      fail(
+        `[${chapterId}/${compiledStep.id}] tests.yaml 'fail' seharusnya SALAH tapi diterima: ${sql}`,
+      );
     }
   }
 
@@ -789,15 +1137,23 @@ async function runStepTests(
     const fp = await fingerprintsFor(sql);
     const expected = compiledStep.feedback.mistakes[mistake]?.fingerprint;
     if (fp.ordered !== expected) {
-      fail(`[${chapterId}/${compiledStep.id}] expectMistake[${mistake}] tidak cocok untuk: ${sql}`);
+      fail(
+        `[${chapterId}/${compiledStep.id}] expectMistake[${mistake}] tidak cocok untuk: ${sql}`,
+      );
     }
   }
 
   for (const sql of spec.expectOrderOnly ?? []) {
     const fp = await fingerprintsFor(sql);
-    const verdict = evaluateValidator(compiledStep.validator, fp, runMetaFor(sql));
+    const verdict = evaluateValidator(
+      compiledStep.validator,
+      fp,
+      runMetaFor(sql),
+    );
     if (verdict.correct || !verdict.orderOnlyWrong) {
-      fail(`[${chapterId}/${compiledStep.id}] expectOrderOnly gagal untuk: ${sql}`);
+      fail(
+        `[${chapterId}/${compiledStep.id}] expectOrderOnly gagal untuk: ${sql}`,
+      );
     }
   }
 }
@@ -805,19 +1161,26 @@ async function runStepTests(
 async function runReportTests(
   chapterId: string,
   compiledReport: CompiledReport,
-  spec: ContentTestsSpec["report"]
+  spec: ContentTestsSpec["report"],
 ): Promise<void> {
-  const toNameArray = (entry: unknown): string[] => (Array.isArray(entry) ? (entry as string[]) : [entry as string]);
+  const toNameArray = (entry: unknown): string[] =>
+    Array.isArray(entry) ? (entry as string[]) : [entry as string];
 
   for (const entry of spec?.pass ?? []) {
     const names = toNameArray(entry);
     const verdict = await verifySuspectsLocal(chapterId, compiledReport, names);
-    if (!verdict.correct) fail(`[${chapterId}] tests.yaml report.pass seharusnya BENAR: ${JSON.stringify(names)}`);
+    if (!verdict.correct)
+      fail(
+        `[${chapterId}] tests.yaml report.pass seharusnya BENAR: ${JSON.stringify(names)}`,
+      );
   }
   for (const entry of spec?.fail ?? []) {
     const names = toNameArray(entry);
     const verdict = await verifySuspectsLocal(chapterId, compiledReport, names);
-    if (verdict.correct) fail(`[${chapterId}] tests.yaml report.fail seharusnya SALAH: ${JSON.stringify(names)}`);
+    if (verdict.correct)
+      fail(
+        `[${chapterId}] tests.yaml report.fail seharusnya SALAH: ${JSON.stringify(names)}`,
+      );
     // SuspectVerdict tidak PERNAH punya field jumlah/indeks nama benar — dijamin
     // oleh tipe di src/engine/validation/types.ts, bukan dicek di runtime (B7).
   }
@@ -830,9 +1193,16 @@ async function runReportTests(
  * `NN-slug` (id `chNN-slug`, tidak berubah sejak MVP); Season 2 ke atas
  * memakai `sS-NN-slug` (id `sS-chNN-slug`), docs/04-season-2.md §7.1.
  */
-function parseChapterFolder(dirName: string): { season: number; order: number; id: string } {
+function parseChapterFolder(dirName: string): {
+  season: number;
+  order: number;
+  id: string;
+} {
   const m = /^(?:s([2-9])-)?(\d{2})-([a-z0-9-]+)$/.exec(dirName);
-  if (!m) fail(`Nama folder harus 'NN-slug' (Season 1) atau 'sS-NN-slug' (Season 2+): ${dirName}`);
+  if (!m)
+    fail(
+      `Nama folder harus 'NN-slug' (Season 1) atau 'sS-NN-slug' (Season 2+): ${dirName}`,
+    );
   const season = m[1] ? Number(m[1]) : 1;
   const order = Number(m[2]);
   const id = season === 1 ? `ch${dirName}` : `s${season}-ch${m[2]}-${m[3]}`;
@@ -844,8 +1214,13 @@ async function buildOneChapter(
   policy: Policy,
   /** Kunci wajah pelaku yang sudah dipakai bab-bab sebelumnya (lihat resolveSuspectPortraits). */
   usedLooks: PortraitTraits[],
-  seasons: ReadonlySet<number>
-): Promise<{ manifest: ChapterManifest; dbBytesGz: Buffer; summary: ChapterSummary }> {
+  seasons: ReadonlySet<number>,
+): Promise<{
+  manifest: ChapterManifest;
+  dbBytesGz: Buffer;
+  summary: ChapterSummary;
+  assets: CompileCtx["assets"];
+}> {
   const chapterDir = path.join(CONTENT_DIR, dirName);
   const yamlPath = path.join(chapterDir, "chapter.yaml");
   if (!existsSync(yamlPath)) fail(`chapter.yaml tidak ditemukan di ${dirName}`);
@@ -856,16 +1231,36 @@ async function buildOneChapter(
   // percayakan sisanya ke tipe tulisan tangan di content/types.ts (keduanya
   // sengaja dijaga sinkron).
   const source = parsed as unknown as Chapter;
+  // Mode bukti: langkah "kasus" tidak dinilai dari query, hanya dari laporan.
+  // Validator penanda ini tidak pernah dievaluasi (store melewati penilaian).
+  if (source.mode === "bukti") {
+    for (const step of source.steps)
+      step.validator = { type: "custom", name: REPORT_ONLY_VALIDATOR };
+  }
 
   const folder = parseChapterFolder(dirName);
   if (source.id !== folder.id) {
-    fail(`id ('${source.id}') tidak cocok dengan nama folder ('${folder.id}' diharapkan)`);
+    fail(
+      `id ('${source.id}') tidak cocok dengan nama folder ('${folder.id}' diharapkan)`,
+    );
   }
   const season = source.season ?? 1;
-  if (season !== folder.season) fail(`[${source.id}] season ${season} tidak cocok dengan nama folder (season ${folder.season}).`);
-  if (source.order !== folder.order) fail(`[${source.id}] order ${source.order} tidak cocok dengan nomor folder (${folder.order}).`);
-  if (!seasons.has(season)) fail(`[${source.id}] season ${season} belum dideklarasikan di content/seasons.yaml.`);
-  if (season === 1 && source.sandbox) fail(`[${source.id}] Season 1 baca-saja (E3): 'sandbox' tidak boleh dipakai.`);
+  if (season !== folder.season)
+    fail(
+      `[${source.id}] season ${season} tidak cocok dengan nama folder (season ${folder.season}).`,
+    );
+  if (source.order !== folder.order)
+    fail(
+      `[${source.id}] order ${source.order} tidak cocok dengan nomor folder (${folder.order}).`,
+    );
+  if (!seasons.has(season))
+    fail(
+      `[${source.id}] season ${season} belum dideklarasikan di content/seasons.yaml.`,
+    );
+  if (season === 1 && source.sandbox)
+    fail(
+      `[${source.id}] Season 1 baca-saja (E3): 'sandbox' tidak boleh dipakai.`,
+    );
 
   const { db, tmpPath } = buildDatabase(chapterDir, source);
   introspectAndValidateTables(db, source);
@@ -876,14 +1271,24 @@ async function buildOneChapter(
   const salt = await sha256Hex(`${source.id}|${source.version}`);
   const contentHash = (
     await sha256Hex(
-      [rawYaml, readFileSync(path.join(chapterDir, source.database.schema), "utf-8"), ...source.database.seed.map((s) => readFileSync(path.join(chapterDir, s), "utf-8"))].join("\u0000")
+      [
+        rawYaml,
+        readFileSync(path.join(chapterDir, source.database.schema), "utf-8"),
+        ...source.database.seed.map((s) =>
+          readFileSync(path.join(chapterDir, s), "utf-8"),
+        ),
+      ].join("\u0000"),
     )
   ).slice(0, 8);
 
   // Bab mode tulis: jalur kanonik disimulasikan pada SALINAN, sehingga tiap
   // langkah dikompilasi & diuji terhadap kondisi setelah langkah-langkah
   // sebelumnya. `db` (yang byte-nya dikirim ke browser) tetap kondisi awal.
-  const ctx: CompileCtx = { sandbox: source.sandbox };
+  const ctx: CompileCtx = {
+    sandbox: source.sandbox,
+    chapterId: source.id,
+    assets: [],
+  };
   let sim: BuildDb = { db, path: tmpPath };
   if (source.sandbox) {
     const simPath = tmpPath.replace(/\.db$/, "-sim.db");
@@ -893,21 +1298,56 @@ async function buildOneChapter(
 
   // Tahap 5: tests.yaml (bila ada) dijalankan per langkah, pada kondisi awal langkah itu.
   const testsPath = path.join(chapterDir, "tests.yaml");
-  const testsSpec = existsSync(testsPath) ? (parseYaml(readFileSync(testsPath, "utf-8")) as ContentTestsSpec) : undefined;
+  const testsSpec = existsSync(testsPath)
+    ? (parseYaml(readFileSync(testsPath, "utf-8")) as ContentTestsSpec)
+    : undefined;
 
-  const basePoints = basePointsPerStep(source.steps.length, DEFAULT_SCORING.maxScore);
+  const basePoints = basePointsPerStep(
+    source.steps.length,
+    DEFAULT_SCORING.maxScore,
+  );
   const steps: CompiledStep[] = [];
   for (let i = 0; i < source.steps.length; i++) {
     const step = source.steps[i] as Step;
-    const compiled = await compileStep(sim, chapterDir, salt, DEFAULT_SCORING, step, basePoints[i] as number, ctx);
+    const compiled = await compileStep(
+      sim,
+      chapterDir,
+      salt,
+      DEFAULT_SCORING,
+      step,
+      basePoints[i] as number,
+      ctx,
+    );
     steps.push(compiled);
     const writeSource = findTableStateSource(step.validator);
     const spec = testsSpec?.steps?.[step.id];
     if (writeSource) {
-      if (spec) await runWriteStepTests(sim, source.id, compiled, writeSource.check, spec, salt, ctx);
-      await verifyHintReplaysSolution(sim, source.id, step, compiled, writeSource.check, salt, ctx);
+      if (spec)
+        await runWriteStepTests(
+          sim,
+          source.id,
+          compiled,
+          writeSource.check,
+          spec,
+          salt,
+          ctx,
+        );
+      await verifyHintReplaysSolution(
+        sim,
+        source.id,
+        step,
+        compiled,
+        writeSource.check,
+        salt,
+        ctx,
+      );
       // Majukan simulasi ke kondisi setelah langkah ini (jalur kanonik).
-      applyWriteSqlStrict(sim.db, writeSource.solution, ctx, `[${source.id}/${step.id}] solusi`);
+      applyWriteSqlStrict(
+        sim.db,
+        writeSource.solution,
+        ctx,
+        `[${source.id}/${step.id}] solusi`,
+      );
     } else if (spec) {
       await runStepTests(sim.db, source.id, compiled, spec, salt);
     }
@@ -919,11 +1359,21 @@ async function buildOneChapter(
 
   const stepIds = new Set(source.steps.map((s) => s.id));
   for (const required of source.report.requireSteps ?? []) {
-    if (!stepIds.has(required)) fail(`[${source.id}] report.requireSteps merujuk step '${required}' yang tidak ada.`);
+    if (!stepIds.has(required))
+      fail(
+        `[${source.id}] report.requireSteps merujuk step '${required}' yang tidak ada.`,
+      );
   }
 
-  const report = await compileReport(source.id, chapterDir, salt, source.report, portraits);
-  if (testsSpec?.report) await runReportTests(source.id, report, testsSpec.report);
+  const report = await compileReport(
+    source.id,
+    chapterDir,
+    salt,
+    source.report,
+    portraits,
+  );
+  if (testsSpec?.report)
+    await runReportTests(source.id, report, testsSpec.report);
 
   // Baca byte SETELAH semua query selesai (db masih terbuka di atas), lalu
   // tutup koneksi dan hapus berkas sementara sebelum lanjut.
@@ -931,10 +1381,11 @@ async function buildOneChapter(
   db.close();
   unlinkSync(tmpPath);
 
-  const rawDbLimit = source.order <= 3 ? policy.maxRawDbBytesSmall : policy.maxRawDbBytesLarge;
+  const rawDbLimit =
+    source.order <= 3 ? policy.maxRawDbBytesSmall : policy.maxRawDbBytesLarge;
   if (dbBuffer.byteLength > rawDbLimit) {
     fail(
-      `[${source.id}] DB mentah ${dbBuffer.byteLength} byte melebihi batas ${rawDbLimit} byte (content/policy.yaml)`
+      `[${source.id}] DB mentah ${dbBuffer.byteLength} byte melebihi batas ${rawDbLimit} byte (content/policy.yaml)`,
     );
   }
 
@@ -958,6 +1409,7 @@ async function buildOneChapter(
     concepts: source.concepts,
     engine: source.engine,
     sandbox: source.sandbox,
+    mode: source.mode ?? "langkah",
     cover: source.cover,
     violence: source.violence,
     contentWarning: source.contentWarning,
@@ -966,7 +1418,12 @@ async function buildOneChapter(
     characters: source.characters,
     display: source.display,
     credits: source.credits,
-    build: { contentHash, builtAt: new Date().toISOString(), sqliteVersion: "node:sqlite", salt },
+    build: {
+      contentHash,
+      builtAt: new Date().toISOString(),
+      sqliteVersion: "node:sqlite",
+      salt,
+    },
     database: {
       url: `/generated/chapters/${source.id}/case.${contentHash}.db.gz`,
       compressed: "gzip",
@@ -995,10 +1452,11 @@ async function buildOneChapter(
     unlock: source.unlock, // default (bab sebelumnya) diselesaikan di resolveDefaultUnlocks
     contentWarning: source.contentWarning,
     sandbox: source.sandbox,
+    mode: source.mode ?? "langkah",
     manifestUrl: `/generated/chapters/${source.id}/manifest.${contentHash}.json`,
   };
 
-  return { manifest, dbBytesGz, summary };
+  return { manifest, dbBytesGz, summary, assets: ctx.assets };
 }
 
 /** Default unlock: bab sebelumnya DI SEASON YANG SAMA; bab pertama tiap season terbuka (E4). */
@@ -1014,9 +1472,12 @@ function resolveDefaultUnlocks(summaries: ChapterSummary[]): void {
 
 function loadSeasons(): SeasonSummary[] {
   if (!existsSync(SEASONS_PATH)) fail("content/seasons.yaml tidak ditemukan.");
-  const seasons = seasonsSourceSchema.parse(parseYaml(readFileSync(SEASONS_PATH, "utf-8"))) as SeasonSummary[];
+  const seasons = seasonsSourceSchema.parse(
+    parseYaml(readFileSync(SEASONS_PATH, "utf-8")),
+  ) as SeasonSummary[];
   const numbers = seasons.map((s) => s.season);
-  if (new Set(numbers).size !== numbers.length) fail("content/seasons.yaml memuat nomor season ganda.");
+  if (new Set(numbers).size !== numbers.length)
+    fail("content/seasons.yaml memuat nomor season ganda.");
   return [...seasons].sort((a, b) => a.season - b.season);
 }
 
@@ -1036,47 +1497,72 @@ async function main(): Promise<void> {
     .sort();
 
   if (dirs.length === 0) {
-    console.log("content:build — tidak ada chapter di content/chapters/, menulis index.json kosong.");
+    console.log(
+      "content:build — tidak ada chapter di content/chapters/, menulis index.json kosong.",
+    );
     if (!CHECK_ONLY) {
       mkdirSync(OUT_DIR, { recursive: true });
-      writeFileSync(path.join(OUT_DIR, "index.json"), JSON.stringify([], null, 2));
+      writeFileSync(
+        path.join(OUT_DIR, "index.json"),
+        JSON.stringify([], null, 2),
+      );
     }
     return;
   }
 
-  const built: { manifest: ChapterManifest; dbBytesGz: Buffer; summary: ChapterSummary }[] = [];
+  const built: Awaited<ReturnType<typeof buildOneChapter>>[] = [];
   const usedLooks: PortraitTraits[] = [];
   for (const dir of dirs) {
     console.log(`content:build — membangun ${dir}...`);
     const result = await buildOneChapter(dir, policy, usedLooks, seasonNumbers);
     built.push(result);
-    console.log(`content:build — ${result.manifest.id} OK (${result.manifest.steps.length} step)`);
+    console.log(
+      `content:build — ${result.manifest.id} OK (${result.manifest.steps.length} step)`,
+    );
   }
 
   const summaries = built.map((b) => b.summary);
   resolveDefaultUnlocks(summaries);
 
   if (CHECK_ONLY) {
-    console.log(`content:verify — ${built.length} chapter lolos semua pemeriksaan.`);
+    console.log(
+      `content:verify — ${built.length} chapter lolos semua pemeriksaan.`,
+    );
     return;
   }
 
   rmSync(OUT_DIR, { recursive: true, force: true });
   mkdirSync(OUT_DIR, { recursive: true });
 
-  for (const { manifest, dbBytesGz } of built) {
+  for (const { manifest, dbBytesGz, assets } of built) {
     const chapterOutDir = path.join(OUT_DIR, manifest.id);
     mkdirSync(chapterOutDir, { recursive: true });
     writeFileSync(
       path.join(chapterOutDir, `manifest.${manifest.build.contentHash}.json`),
-      JSON.stringify(manifest, null, 2)
+      JSON.stringify(manifest, null, 2),
     );
-    writeFileSync(path.join(chapterOutDir, `case.${manifest.build.contentHash}.db.gz`), dbBytesGz);
+    writeFileSync(
+      path.join(chapterOutDir, `case.${manifest.build.contentHash}.db.gz`),
+      dbBytesGz,
+    );
+    for (const asset of assets) {
+      const dest = path.join(chapterOutDir, asset.name);
+      mkdirSync(path.dirname(dest), { recursive: true });
+      copyFileSync(asset.from, dest);
+    }
   }
-  writeFileSync(path.join(OUT_DIR, "index.json"), JSON.stringify(summaries, null, 2));
-  writeFileSync(path.join(OUT_DIR, "seasons.json"), JSON.stringify(seasons, null, 2));
+  writeFileSync(
+    path.join(OUT_DIR, "index.json"),
+    JSON.stringify(summaries, null, 2),
+  );
+  writeFileSync(
+    path.join(OUT_DIR, "seasons.json"),
+    JSON.stringify(seasons, null, 2),
+  );
 
-  console.log(`content:build — selesai. ${built.length} chapter ditulis ke public/generated/chapters/.`);
+  console.log(
+    `content:build — selesai. ${built.length} chapter ditulis ke public/generated/chapters/.`,
+  );
 }
 
 main().catch((err: unknown) => {
@@ -1086,4 +1572,5 @@ main().catch((err: unknown) => {
     console.error(err);
   }
   process.exit(1);
-});
+})
+;

@@ -1,0 +1,5 @@
+# Uji konten Season 2 · Bab 7 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Bab mode bukti: tidak ada uji per langkah karena query pemain tidak dinilai.
+report:
+  pass: ["Rudianto Gozali", "  rudianto   GOZALI ", "Pak Rudianto Gozali", "Rudianto Gozali."]
+  fail: ["Agus Setiabudi", "Yosef Tanoto", "Melinda Kosasih", "Hendra Kosasih", "Bambang Suharto", "Nadia Pramesti", "Bramantyo Setiaji", "Rudianto", "Gozali"]

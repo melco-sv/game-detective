@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 470" role="img">
+  <rect width="800" height="470" rx="16" fill="#1b1f27"/>
+  <rect x="24" y="22" width="752" height="426" rx="10" fill="#eef1f5"/>
+  <rect x="24" y="22" width="752" height="44" rx="10" fill="#21508f"/>
+  <rect x="24" y="52" width="752" height="14" fill="#21508f"/>
+  <text x="48" y="51" font-family="'Segoe UI', Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff">Sistem Layanan Aduan Kota Wiralaga</text>
+  <text x="752" y="50" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#c9dbf3">Mode baca · Divisi Investigasi Data</text>
+
+  <text x="56" y="108" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#29313d">Cari aduan berdasarkan nomor tanda terima</text>
+  <rect x="56" y="124" width="520" height="44" rx="6" fill="#ffffff" stroke="#8aa0bd" stroke-width="1.5"/>
+  <text x="74" y="152" font-family="'Courier New', Courier, monospace" font-size="19" font-weight="700" fill="#1d2330">TT-L3-0923-02</text>
+  <rect x="590" y="124" width="150" height="44" rx="6" fill="#21508f"/>
+  <text x="665" y="152" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#ffffff">Cari</text>
+
+  <rect x="56" y="196" width="684" height="130" rx="8" fill="#fff4f2" stroke="#e5a39a" stroke-width="1.5"/>
+  <circle cx="98" cy="246" r="20" fill="#c8372d"/>
+  <text x="98" y="254" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="24" font-weight="900" fill="#ffffff">!</text>
+  <text x="134" y="240" font-family="'Segoe UI', Arial, sans-serif" font-size="19" font-weight="700" fill="#8f2219">Nomor tanda terima tidak ditemukan.</text>
+  <text x="134" y="266" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#6b3a35">Tidak ada aduan dengan nomor ini di sistem. Aduan yang tidak tercatat</text>
+  <text x="134" y="286" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#6b3a35">tidak masuk jadwal inspeksi.</text>
+  <text x="134" y="310" font-family="'Courier New', Courier, monospace" font-size="12" fill="#9b6c66">0 hasil</text>
+
+  <text x="56" y="366" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#5d6472">Aduan diketik petugas loket dari terminal masing-masing. Setiap login terminal loket</text>
+  <text x="56" y="386" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#5d6472">tercatat (akun, loket, jam masuk, jam keluar).</text>
+  <rect x="24" y="414" width="752" height="34" fill="#dde3ea"/>
+  <rect x="24" y="438" width="752" height="10" rx="10" fill="#dde3ea"/>
+  <text x="48" y="436" font-family="'Courier New', Courier, monospace" font-size="12" fill="#5d6472">Senin, 05-10-2026 08:41 WIB</text>
+</svg>

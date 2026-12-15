@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 800" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".5"/>
+    </filter></defs>
+  <rect width="560" height="800" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(0.8 280 400)" filter="url(#bayang)">
+    <rect x="34" y="34" width="492" height="728" fill="#fbfbf8"/>
+    <text x="280" y="80" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="13" letter-spacing="3" fill="#5d6472">PEMERINTAH KOTA WIRALAGA</text>
+    <text x="280" y="106" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="19" font-weight="800" fill="#1d2330">DINAS PENATAAN BANGUNAN</text>
+    <text x="280" y="126" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#5d6472">Bidang Pengawasan Bangunan</text>
+    <line x1="64" y1="140" x2="496" y2="140" stroke="#1d2330" stroke-width="2"/>
+    <line x1="64" y1="145" x2="496" y2="145" stroke="#1d2330" stroke-width="1"/>
+    <text x="496" y="176" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#1d2330">Wiralaga, 13 Oktober 2026</text>
+    <text x="64" y="206" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Kepada Yth. Kepala Unit Divisi Investigasi Data</text>
+    <text x="64" y="228" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" font-weight="700">Perihal: Status jadwal inspeksi Tirtamaya Residence</text>
+
+    <text x="64" y="270" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Dengan hormat,</text>
+    <text x="64" y="300" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Berdasarkan laporan Kepala Seksi Pengawasan, berubahnya</text>
+    <text x="64" y="322" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >status jadwal inspeksi menjadi “selesai” disebabkan</text>
+    <text x="64" y="344" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >kesalahan ketik operator data pada Senin sore,</text>
+    <text x="64" y="366" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >12 Oktober 2026.</text>
+    <rect x="56" y="384" width="448" height="72" rx="4" fill="#fff6d6"/>
+    <text x="68" y="410" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">Satu perintah UPDATE dijalankan tanpa WHERE,</text>
+    <text x="68" y="432" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">sehingga SEMUA jadwal inspeksi yang belum</text>
+    <text x="68" y="452" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">dilaksanakan ikut berubah menjadi selesai.</text>
+    <text x="64" y="490" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Tidak ada unsur kesengajaan. Operator yang</text>
+    <text x="64" y="512" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >bersangkutan sudah ditegur dan jadwal akan</text>
+    <text x="64" y="534" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >dipulihkan secepatnya.</text>
+    <text x="64" y="570" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Demikian kami sampaikan.</text>
+
+    <text x="496" y="616" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#5d6472">Kepala Bidang Pengawasan Bangunan,</text>
+    <path d="M306 662 c12 -30 24 -6 32 -18 s12 -18 26 -2 s14 4 30 -14" fill="none" stroke="#26418f" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="300" y="700" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" fill="#1d2330">Hartono Wirawan</text>
+    <line x1="300" y1="706" x2="470" y2="706" stroke="#1d2330" stroke-width="1"/>
+  </g>
+</svg>

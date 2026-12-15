@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 548" role="img">
+  <rect width="560" height="548" rx="14" fill="#2b2f38"/>
+  <path d="M24 24 H536 V392 L24 392 L40 406 L56 397 L72 411 L88 402 L104 393 L120 407 L136 398 L152 412 L168 403 L184 394 L200 408 L216 399 L232 413 L248 404 L264 395 L280 409 L296 400 L312 414 L328 405 L344 396 L360 410 L376 401 L392 392 L408 406 L424 397 L440 411 L456 402 L472 393 L488 407 L504 398 L520 412 L536 403 L24 398 Z" fill="#f6f1e3"/>
+  <path d="M84 24 V398" stroke="#e7a3a3" stroke-width="1.5"/>
+  <text x="280" y="62" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="800" letter-spacing="2" fill="#3a352c">REGISTER TANDA TERIMA · LOKET 3</text>
+  <text x="280" y="84" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#6b6457">Graha Layanan Wiralaga · September 2026 · rangkap untuk arsip</text>
+  <g font-family="'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" fill="#6b6457">
+    <text x="54" y="134">NO. TT</text><text x="150" y="134">TGL</text><text x="214" y="134">JAM</text>
+    <text x="276" y="134">PELAPOR</text><text x="440" y="134">KATEGORI</text>
+  </g>
+  <path d="M40 146 H520" stroke="#6b6457" stroke-width="1.5"/>
+  <path d="M40 210 H520" stroke="#b9c8e0" stroke-width="1"/><path d="M40 254 H520" stroke="#b9c8e0" stroke-width="1"/><path d="M40 298 H520" stroke="#b9c8e0" stroke-width="1"/><path d="M40 342 H520" stroke="#b9c8e0" stroke-width="1"/><path d="M40 386 H520" stroke="#b9c8e0" stroke-width="1"/>
+    <text x="54" y="196" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">0917-01</text>
+    <text x="150" y="196" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">17/09</text>
+    <text x="214" y="196" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">13.52</text>
+    <text x="276" y="196" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">Yosua Manuputty</text>
+    <text x="440" y="196" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">Bangunan</text>
+    <text x="54" y="240" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">0917-02</text>
+    <text x="150" y="240" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">17/09</text>
+    <text x="214" y="240" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">14.18</text>
+    <text x="276" y="240" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">Rohmah Fadilah</text>
+    <text x="440" y="240" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">Bangunan</text>
+    <text x="54" y="284" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">0921-01</text>
+    <text x="150" y="284" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">21/09</text>
+    <text x="214" y="284" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">09.31</text>
+    <text x="276" y="284" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">Paulus Nainggolan</text>
+    <text x="440" y="284" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">Bangunan</text>
+    <text x="54" y="328" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">0921-02</text>
+    <text x="150" y="328" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">21/09</text>
+    <text x="214" y="328" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">09.49</text>
+    <text x="276" y="328" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">Ni Made Sukerti</text>
+    <text x="440" y="328" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">Bangunan</text>
+    <text x="54" y="372" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">0923-01</text>
+    <text x="150" y="372" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">23/09</text>
+    <text x="214" y="372" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">14.21</text>
+    <text x="276" y="372" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">Rusdi Nasution</text>
+    <text x="440" y="372" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="14" fill="#26318a">Bangunan</text>
+  <g transform="translate(316 434)">
+    <rect width="220" height="96" rx="6" fill="#fbfbf8"/>
+    <text x="14" y="28" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="700" fill="#1d2330">Halaman berikutnya hilang.</text>
+    <text x="14" y="50" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#3d4350">Bekas sobekan masih</text>
+    <text x="14" y="68" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#3d4350">menempel di jilidan.</text>
+    <text x="14" y="86" font-family="'Courier New', Courier, monospace" font-size="10" fill="#b3261e">DIFOTO DID</text>
+  </g>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 470" role="img">
+  <rect width="800" height="470" rx="16" fill="#1b1f27"/>
+  <rect x="24" y="22" width="752" height="426" rx="10" fill="#eef1f5"/>
+  <rect x="24" y="22" width="752" height="44" rx="10" fill="#2f6b3a"/>
+  <rect x="24" y="52" width="752" height="14" fill="#2f6b3a"/>
+  <text x="48" y="51" font-family="'Segoe UI', Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff">Sistem Informasi Pertanahan Wiralaga</text>
+  <text x="752" y="50" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#d3ecd6">Loket Pengecekan Sertifikat</text>
+  <text x="56" y="104" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#29313d">Hasil pengecekan NIB WRL-05-00053</text>
+  <rect x="56" y="120" width="688" height="236" rx="8" fill="#ffffff" stroke="#c9d3dd"/>
+  <text x="72" y="156" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Nomor sertifikat</text>
+  <text x="300" y="156" font-family="'Courier New', Courier, monospace" font-size="16"  fill="#1d2330">SHM 05.00053</text>
+  <text x="72" y="190" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Letak</text>
+  <text x="300" y="190" font-family="'Courier New', Courier, monospace" font-size="16"  fill="#1d2330">Jl. Gerbang Timur No. 31, Gerbang Timur</text>
+  <text x="72" y="224" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Luas</text>
+  <text x="300" y="224" font-family="'Courier New', Courier, monospace" font-size="16"  fill="#1d2330">560 m²</text>
+  <text x="72" y="258" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Pemegang hak tercatat</text>
+  <text x="300" y="258" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#b3261e">Bayu Aji Pamungkas</text>
+  <text x="72" y="292" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Terakhir diubah</text>
+  <text x="300" y="292" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#1d2330">16-10-2026 02:17</text>
+  <text x="72" y="326" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Diubah oleh</text>
+  <text x="300" y="326" font-family="'Courier New', Courier, monospace" font-size="16"  fill="#1d2330">svc_arsip</text>
+  <rect x="56" y="372" width="688" height="34" rx="6" fill="#fff4d6"/>
+  <text x="72" y="394" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#6b5a1e">Pemohon: Wiryo Hadisaputro. Nama pada sertifikat asli BERBEDA dengan data sistem.</text>
+  <rect x="24" y="414" width="752" height="34" fill="#dde3ea"/>
+  <rect x="24" y="438" width="752" height="10" rx="10" fill="#dde3ea"/>
+  <text x="48" y="436" font-family="'Courier New', Courier, monospace" font-size="12" fill="#5d6472">Jumat, 23-10-2026 10.12 WIB</text>
+  <ellipse cx="420" cy="287" rx="130" ry="20" fill="none" stroke="#c8372d" stroke-width="2.5"/>
+</svg>

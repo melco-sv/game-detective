@@ -1,0 +1,240 @@
+formatVersion: 1
+id: s2-ch08-jebakan-untuk-tukang-hapus
+slug: jebakan-untuk-tukang-hapus
+season: 2
+order: 8
+version: 1.0.0
+locale: id-ID
+title: "Jebakan untuk Tukang Hapus"
+tagline: "Umpannya dimakan pukul 02.31. Sekarang cari siapa yang memakannya."
+synopsis: >
+  DID memasang umpan: satu catatan palsu yang hanya diketahui tiga orang, dipesan untuk dihapus lewat
+  nomor "Hapus". Pukul 02.31 catatan itu hilang. Log kartu gedung menunjuk Nadia Pramesti, padahal
+  Nadia semalaman duduk di ruang DID. Kartu bukan orang, akun bukan orang. Temukan siapa Tukang Hapus
+  sebenarnya.
+difficulty: mahir
+estimatedMinutes: 60
+concepts: [cte, join, subquery, date-time, group-by]
+engine: sqlite
+# Season 2: investigasi bebas dari foto bukti (docs/04-season-2.md). Hanya membaca data.
+mode: bukti
+violence: none
+setting: { city: Wiralaga, district: "Candrawati", date: "2026-12-01", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; memotret bukti dan menulis petunjuk di panel Bantuan" }
+  - { id: nadia, name: "Nadia Pramesti", role: "Kepala Seksi Integritas Data, Pusat Data Kota Wiralaga" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/s2ch08.ts (npm run content:seed:s2ch08). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pegawai_pdkw.sql
+    - seed/03_kartu_akses.sql
+    - seed/04_akses_gedung.sql
+    - seed/05_kendaraan.sql
+    - seed/06_parkir_gedung.sql
+    - seed/07_log_basis_data.sql
+    - seed/08_atm_lobi.sql
+  tables:
+    - name: log_basis_data
+      label: "Log Basis Data PDKW"
+      icon: buku
+      description: "Perintah tulis ke basis data kota, 2 November – 1 Desember 2026 pukul 07.00. Disalin bank data cadangan, tidak bisa dihapus dari server."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor urut" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM (WIB)" }
+        - { name: akun, type: TEXT, description: "Akun yang menjalankan perintah", example: "svc_arsip" }
+        - { name: terminal, type: TEXT, description: "Terminal asal (SRV-xx ada di Ruang Server)" }
+        - { name: perintah, type: TEXT, description: "Perintah yang dijalankan" }
+    - name: akses_gedung
+      label: "Tap Kartu Gedung PDKW"
+      icon: buku
+      description: "Setiap tap kartu di pintu Gedung Pusat Data."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor urut" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM" }
+        - { name: no_kartu, type: TEXT, key: FK, references: kartu_akses.no_kartu, description: "Nomor kartu" }
+        - { name: pintu, type: TEXT, description: "'Lobi', 'NOC', atau 'Ruang Server'" }
+    - name: kartu_akses
+      label: "Kartu Akses"
+      icon: dokumen
+      description: "Kartu akses gedung dan pemegangnya menurut sistem."
+      columns:
+        - { name: no_kartu, type: TEXT, key: PK, description: "Nomor kartu", example: "K-0412" }
+        - { name: nik_pemegang, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemegang" }
+        - { name: terbit, type: TEXT, description: "Tanggal terbit" }
+        - { name: status, type: TEXT, description: "'aktif' atau 'nonaktif'" }
+    - name: parkir_gedung
+      label: "Gerbang Parkir PDKW"
+      icon: buku
+      description: "Kamera plat di gerbang parkir gedung."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor urut" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM" }
+        - { name: plat, type: TEXT, key: FK, references: kendaraan.plat, description: "Plat kendaraan" }
+        - { name: arah, type: TEXT, description: "'masuk' atau 'keluar'" }
+    - name: kendaraan
+      label: "Registrasi Kendaraan"
+      icon: dokumen
+      description: "Kendaraan yang pernah melewati gerbang parkir, dan pemiliknya."
+      columns:
+        - { name: plat, type: TEXT, key: PK, description: "Nomor plat" }
+        - { name: merek, type: TEXT, description: "Merek" }
+        - { name: warna, type: TEXT, description: "Warna" }
+        - { name: nik_pemilik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemilik" }
+    - name: atm_lobi
+      label: "Transaksi ATM Lobi"
+      icon: buku
+      description: "Transaksi di ATM lobi Gedung Pusat Data."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor urut" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM" }
+        - { name: no_rekening, type: TEXT, description: "Rekening kartu ATM" }
+        - { name: jenis, type: TEXT, description: "'tarik tunai' atau 'cek saldo'" }
+        - { name: jumlah, type: INTEGER, description: "Rupiah" }
+    - name: pegawai_pdkw
+      label: "Pegawai Pusat Data"
+      icon: orang
+      description: "Pegawai Pusat Data Kota Wiralaga dan akun sistemnya."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor pegawai" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jabatan, type: TEXT, description: "Jabatan" }
+        - { name: akun, type: TEXT, description: "Akun sistem (satpam tidak punya)" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # Bab mode bukti: SATU kasus. Tidak ada validator; kasus dinilai dari laporan.
+  - id: kasus
+    title: "Jebakan untuk Tukang Hapus"
+    story: { file: story/kasus.md }
+    objective: >
+      Siapa Tukang Hapus?
+    concepts: [cte, join, subquery, date-time, group-by]
+    relatedTables: [log_basis_data, akses_gedung, kartu_akses, parkir_gedung, kendaraan, atm_lobi, pegawai_pdkw, penduduk]
+    starterSql: "SELECT * FROM log_basis_data WHERE akun = 'svc_arsip' ORDER BY waktu;"
+    evidence:
+      - image: bukti/rencana-umpan.svg
+        caption: "Rencana jebakan Bu Laras"
+        note: "Ditulis tangan Senin malam dan disimpan di laci Bu Laras."
+        alt: >
+          Catatan tulisan tangan berjudul Jebakan, rahasia. Umpan: temuan pemeriksaan nomor 7731, fiktif, dimasukkan DID
+          Senin 30 November pukul 16.00. Pukul 19.12 Rudianto mengirim pesan ke nomor Hapus meminta nomor 7731 dihilangkan;
+          pukul 19.30 Rudianto mentransfer Rp10.000.000 ke rekening yayasan 7710045231. Yang tahu hanya Bu Laras, Gilang,
+          dan Rudianto. Pusat Data tidak diberi tahu, termasuk Nadia. Nadia diundang ke DID malam itu dan kartunya
+          dipegang Gilang. Ditandatangani L.W.
+      - image: bukti/catatan-jaga-did.svg
+        caption: "Catatan jaga malam DID"
+        note: "Ditulis Gilang sepanjang malam jebakan."
+        alt: >
+          Catatan jaga malam Divisi Investigasi Data, Senin 30 November ke Selasa 1 Desember 2026. Pukul 21.30 Nadia
+          Pramesti tiba di ruang DID; 21.32 kartu aksesnya K-0412 diserahkan ke Gilang; 23.10 rapat persiapan audit;
+          01.30 semua di ruangan; 02.40 Nadia tertidur di sofa; 04.15 Nadia pulang dan kartunya dikembalikan. Nadia tidak
+          meninggalkan ruang DID sepanjang malam. Ditandatangani Gilang dan Laras Wibisono.
+      - image: bukti/formulir-kehilangan-kartu.svg
+        caption: "Formulir kehilangan kartu akses"
+        note: "Dari arsip bagian umum Pusat Data, diminta langsung oleh Bu Laras."
+        alt: >
+          Formulir kehilangan kartu akses Pusat Data Kota Wiralaga, dilaporkan 2 Juli 2026 oleh Nadia Pramesti. Kartu
+          hilang K-0388; kartu pengganti K-0412 terbit 3 Juli 2026. Bagian pengelola sistem akses gedung dicentang: kartu
+          lama K-0388 sudah dinonaktifkan, tanggal 3 Juli 2026, ditandatangani Bramantyo Setiaji, Pengelola Sistem Akses.
+      - image: bukti/cctv-atm-lobi.svg
+        caption: "Kamera ATM lobi, malam jebakan"
+        note: "Dipotret Gilang dari rekaman kamera bank."
+        alt: >
+          Tangkapan kamera ATM lobi Pusat Data, 1 Desember 2026 pukul 02.47. Seseorang berjaket bertudung di depan ATM,
+          wajahnya tidak terlihat. Gilang memperbesar tangan kirinya: gantungan kunci mobil bertuliskan ARUNIKA.
+      - image: bukti/jadwal-jaga-malam.svg
+        caption: "Jadwal jaga malam PDKW"
+        note: "Tertempel di pos satpam lobi."
+        alt: >
+          Jadwal jaga malam Pusat Data 21.30–06.30 untuk 16–18 dan 27–30 November: satu operator NOC dan satu satpam tiap
+          malam. Catatan: pemeliharaan basis data malam dibekukan sejak 5 Oktober.
+    hints:
+      - level: 1
+        kind: direction
+        body: >
+          Log kartu menunjuk Nadia, tapi catatan jaga bilang Nadia tidak pernah meninggalkan DID. Kartu mana yang
+          sebenarnya dipakai malam itu? Lalu cari jejak yang tidak bisa dipinjam: apa yang masuk ke gedung pada jam
+          yang sama di setiap malam `svc_arsip` bekerja?
+        focus: { evidence: 2, x: 11, y: 56, w: 78, h: 6 }
+      - level: 2
+        kind: tables
+        body: >
+          Cocokkan nomor kartu di `akses_gedung` sekitar pukul 02.00 dengan `kartu_akses`. Ambil tanggal-tanggal ketika
+          `svc_arsip` muncul di `log_basis_data`, lalu lihat `parkir_gedung` pada dini hari tanggal-tanggal itu (fungsi
+          `date()` dan `time()` berguna). Operator dan satpam jaga masuk sebelum tengah malam. Pemilik plat ada di
+          `kendaraan` dan `penduduk`.
+        focus: { evidence: 1, x: 11, y: 60, w: 78, h: 12 }
+      - level: 3
+        kind: skeleton
+        body: "Mobil yang masuk parkir sebelum pukul 05.00 pada malam-malam svc_arsip bekerja:"
+        insertSql: |
+          WITH malam AS (
+            SELECT DISTINCT date(waktu) AS tgl FROM log_basis_data WHERE akun = '____'
+          )
+          SELECT p.waktu, p.plat, k.merek
+          FROM parkir_gedung AS p
+          JOIN malam AS m ON date(p.waktu) = m.tgl
+          JOIN kendaraan AS k ON k.plat = p.plat
+          WHERE p.arah = 'masuk' AND time(p.waktu) < '____';
+      - level: 4
+        kind: solution
+        body: |
+          - Kartu yang dipakai adalah K-0388, kartu lama Nadia yang dilaporkan hilang pada Juli. Statusnya masih aktif, padahal formulir bilang sudah dinonaktifkan. Lihat siapa yang menandatanganinya.
+          - Di kedua malam `svc_arsip` bekerja (18 November dan 1 Desember), hanya satu mobil yang masuk parkir dini hari. Mereknya cocok dengan gantungan kunci di kamera ATM.
+          - Tulis nama pemilik mobil itu di laporan.
+        insertSql: |
+          WITH malam AS (
+            SELECT DISTINCT date(waktu) AS tgl FROM log_basis_data WHERE akun = 'svc_arsip'
+          )
+          SELECT p.waktu, p.plat, k.merek, w.nama AS pemilik
+          FROM parkir_gedung AS p
+          JOIN malam AS m ON date(p.waktu) = m.tgl
+          JOIN kendaraan AS k ON k.plat = p.plat
+          JOIN penduduk AS w ON w.nik = k.nik_pemilik
+          WHERE p.arah = 'masuk' AND time(p.waktu) < '05:00'
+          ORDER BY p.waktu;
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tukang Hapus"
+      answers: ["Bramantyo Setiaji"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+    - { table: pegawai_pdkw, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Nadia Pramesti", note: "Kartu yang dipakai memang terdaftar atas nama Nadia, tapi itu K-0388, kartu lama yang hilang pada Juli. Kartunya yang sekarang (K-0412) dipegang Gilang, dan Nadia semalaman di ruang DID." }
+    - { name: "Fajar Nugroho", note: "Fajar operator jaga malam itu. Ia masuk sebelum pukul 22.00 dengan kartunya sendiri dan mobilnya tidak keluar sampai pagi." }
+    - { name: "Rina Marlina", note: "Rina jaga malam 17 November, tapi ia masuk sebelum pukul 22.00 dan tidak berjaga di malam jebakan." }
+    - { name: "Sinta Dewi", note: "Sinta tidak berjaga di kedua malam svc_arsip bekerja." }
+    - { name: "Paimin Wiyoto", note: "Paimin satpam jaga malam itu. Patrolinya tercatat pukul 00.30 dan 03.40, bukan saat umpan dihapus." }
+    - { name: "Gatot Subekti", note: "Gatot satpam di malam lain. Ia tidak punya akun basis data." }
+    - { name: "Teddy Halim", note: "Teddy memang datang dini hari 26 November karena gangguan jaringan, tapi malam itu svc_arsip tidak bekerja. Di kedua malam svc_arsip bekerja, mobilnya tidak ada." }
+    - { name: "Hartawan Sudibyo", note: "Kepala Pusat Data tidak pernah datang ke gedung pada malam hari." }
+    - { name: "Yuliana Putri", note: "Yuliana tidak pernah datang ke gedung pada malam hari." }
+    - { name: "Rudianto Gozali", note: "Rudianto membantu DID memasang umpan. Ia yang mengirim pesan ke nomor Hapus." }
+    - { name: "Wahono Prabowo", note: "Wahono ketua yayasan yang dipakai sebagai dompet, tapi ia tidak punya kartu gedung maupun akun basis data." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: kartu K-0388, svc_arsip dari Ruang Server, dan satu mobil yang masuk dini hari di setiap malam itu."
+  arrest:
+    scene: penangkapan-pusat-data
+    subtitle: "Ia menghapus catatan orang lain selama lima bulan. Catatannya sendiri tidak bisa ia hapus. Kasus ditutup, Penyidik."
+    epilogue: { file: story/epilog.md }

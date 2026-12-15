@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 680" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".5"/>
+    </filter></defs>
+  <rect width="580" height="680" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(-0.7 290 340)" filter="url(#bayang)">
+    <rect x="40" y="36" width="500" height="608" fill="#f7f9fb"/>
+    <rect x="40" y="36" width="500" height="64" fill="#24526b"/>
+    <text x="70" y="64" font-family="'Segoe UI', Arial, sans-serif" font-size="13" letter-spacing="2" fill="#cfe3ee">PUSAT DATA KOTA WIRALAGA</text>
+    <text x="70" y="88" font-family="'Segoe UI', Arial, sans-serif" font-size="18" font-weight="800" fill="#fff">Formulir Kehilangan Kartu Akses</text>
+    <text x="70" y="140" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Tanggal lapor</text>
+    <text x="270" y="140" font-family="'Courier New', Courier, monospace" font-size="15"  fill="#1d2330">02-07-2026</text>
+    <text x="70" y="170" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Pemegang</text>
+    <text x="270" y="170" font-family="'Courier New', Courier, monospace" font-size="15"  fill="#1d2330">Nadia Pramesti</text>
+    <text x="70" y="200" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Jabatan</text>
+    <text x="270" y="200" font-family="'Courier New', Courier, monospace" font-size="15"  fill="#1d2330">Kasi Integritas Data</text>
+    <text x="70" y="240" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Kartu hilang</text>
+    <text x="270" y="240" font-family="'Courier New', Courier, monospace" font-size="15" font-weight="700" fill="#1d2330">K-0388</text>
+    <text x="70" y="270" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Kartu pengganti</text>
+    <text x="270" y="270" font-family="'Courier New', Courier, monospace" font-size="15" font-weight="700" fill="#1d2330">K-0412 (terbit 03-07-2026)</text>
+    <text x="70" y="316" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#1d2330">Keterangan: hilang di area parkir gedung.</text>
+    <line x1="70" y1="340" x2="510" y2="340" stroke="#c4ccd6"/>
+    <text x="70" y="372" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" fill="#1d2330">DIISI PENGELOLA SISTEM AKSES GEDUNG</text>
+    <rect x="70" y="392" width="22" height="22" fill="#fff" stroke="#1d2330"/>
+    <path d="M 74 402 l 6 7 l 12 -16" fill="none" stroke="#1f4fbf" stroke-width="3"/>
+    <text x="104" y="409" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Kartu lama K-0388 sudah dinonaktifkan</text>
+    <text x="70" y="450" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Tanggal</text>
+    <text x="270" y="450" font-family="'Courier New', Courier, monospace" font-size="15"  fill="#1d2330">03-07-2026</text>
+    <path d="M 270 500 q 14 -26 30 -2 t 30 -6 t 34 8" fill="none" stroke="#1f4fbf" stroke-width="2"/>
+    <text x="70" y="540" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Nama</text>
+    <text x="270" y="540" font-family="'Courier New', Courier, monospace" font-size="15" font-weight="700" fill="#1d2330">Bramantyo Setiaji</text>
+    <text x="70" y="566" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Jabatan</text>
+    <text x="270" y="566" font-family="'Courier New', Courier, monospace" font-size="15"  fill="#1d2330">Pengelola Sistem Akses</text>
+  </g>
+</svg>

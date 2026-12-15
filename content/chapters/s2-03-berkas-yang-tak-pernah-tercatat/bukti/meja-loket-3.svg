@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img">
+  <defs>
+    <linearGradient id="dinding" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b4254"/>
+      <stop offset="1" stop-color="#2a2f3c"/>
+    </linearGradient>
+    <linearGradient id="kayu" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a5a36"/>
+      <stop offset="1" stop-color="#6b4227"/>
+    </linearGradient>
+    <filter id="bayang" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity=".45"/>
+    </filter>
+  </defs>
+  <rect width="800" height="520" rx="18" fill="url(#dinding)"/>
+
+  <!-- kiri: laci meja Loket 3, dilihat dari bawah -->
+  <text x="40" y="52" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2" fill="#a9b2c6">MEJA LOKET 3 · BAWAH LACI</text>
+  <rect x="40" y="76" width="420" height="300" rx="10" fill="url(#kayu)"/>
+  <rect x="40" y="76" width="420" height="300" rx="10" fill="none" stroke="#4d2f1b" stroke-width="3"/>
+  <path d="M40 120 H460 M40 170 H460 M40 230 H460 M40 300 H460" stroke="#7a4d2e" stroke-width="2" opacity=".6"/>
+  <rect x="64" y="96" width="372" height="20" rx="4" fill="#5a3820" opacity=".7"/>
+  <text x="250" y="111" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11" fill="#d7b48f" letter-spacing="2">REL LACI</text>
+  <!-- kertas tempel -->
+  <g transform="rotate(-6 250 250)" filter="url(#bayang)">
+    <rect x="150" y="160" width="210" height="180" fill="#f7e463"/>
+    <rect x="150" y="160" width="210" height="26" fill="#efd94a"/>
+    <rect x="205" y="146" width="100" height="26" fill="#e9eef5" opacity=".75"/>
+    <text x="168" y="226" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="22" fill="#26318a">akun: wulan.p</text>
+    <text x="168" y="266" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="22" fill="#26318a">sandi:</text>
+    <rect x="248" y="246" width="94" height="26" fill="#1d2330"/>
+    <text x="168" y="312" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="16" fill="#26318a">jgn lupa logout!</text>
+  </g>
+  <g transform="translate(334 330)">
+    <rect width="118" height="30" rx="4" fill="#fbfbf8"/>
+    <text x="59" y="20" text-anchor="middle" font-family="'Courier New', Courier, monospace" font-size="12" font-weight="700" fill="#b3261e">DIFOTO DID</text>
+  </g>
+  <text x="40" y="408" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#a9b2c6">Kata sandi ditutup oleh DID.</text>
+  <text x="40" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#a9b2c6">Siapa pun yang duduk di Loket 3 bisa membacanya.</text>
+
+  <!-- kanan: pintu Area Loket dengan pembaca kartu -->
+  <text x="500" y="52" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2" fill="#a9b2c6">PINTU MASUK</text>
+  <rect x="500" y="76" width="260" height="410" rx="6" fill="#4a5266"/>
+  <rect x="514" y="90" width="232" height="396" rx="4" fill="#5b6479"/>
+  <rect x="530" y="104" width="200" height="56" rx="4" fill="#1a9a89"/>
+  <text x="630" y="129" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="20" font-weight="900" letter-spacing="2" fill="#ffffff">AREA LOKET</text>
+  <text x="630" y="149" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11" fill="#e6fffb">KHUSUS PEGAWAI</text>
+  <rect x="726" y="280" width="10" height="60" rx="5" fill="#c8ccd6"/>
+  <!-- pembaca kartu -->
+  <g filter="url(#bayang)">
+    <rect x="556" y="212" width="96" height="140" rx="10" fill="#1d2330"/>
+    <rect x="568" y="226" width="72" height="40" rx="4" fill="#0f2b28"/>
+    <text x="604" y="244" text-anchor="middle" font-family="'Courier New', Courier, monospace" font-size="10" fill="#3cc8b4">TAP KARTU</text>
+    <text x="604" y="259" text-anchor="middle" font-family="'Courier New', Courier, monospace" font-size="10" fill="#3cc8b4">PEGAWAI</text>
+    <circle cx="604" cy="306" r="22" fill="none" stroke="#3cc8b4" stroke-width="2.5"/>
+    <path d="M594 306 a10 10 0 0 1 20 0 M598 306 a6 6 0 0 1 12 0" fill="none" stroke="#3cc8b4" stroke-width="2"/>
+    <circle cx="640" cy="340" r="4" fill="#4ade80"/>
+  </g>
+  <rect x="540" y="380" width="180" height="70" rx="4" fill="#fbfbf8"/>
+  <text x="630" y="404" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1d2330">Setiap tap kartu tercatat</text>
+  <text x="630" y="422" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#1d2330">(nama, pintu, jam)</text>
+  <text x="630" y="440" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11" fill="#5d6472">Bagian Umum</text>
+</svg>

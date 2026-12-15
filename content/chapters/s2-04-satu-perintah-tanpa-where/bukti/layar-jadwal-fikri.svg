@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 880" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".5"/>
+    </filter></defs>
+  <rect width="560" height="880" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(-2 220 365)" filter="url(#bayang)">
+    <rect x="30" y="40" width="380" height="730" rx="36" fill="#111318"/>
+    <rect x="44" y="56" width="352" height="698" rx="26" fill="#eef1f5"/>
+    <text x="64" y="84" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="700" fill="#1d2330">07.55</text>
+    <rect x="44" y="96" width="352" height="64" fill="#7a4b12"/>
+    <text x="64" y="124" font-family="'Segoe UI', Arial, sans-serif" font-size="16" font-weight="800" fill="#ffffff">SiPantau DPB</text>
+    <text x="64" y="146" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#f5dcb7">Jadwal Inspeksi Saya · Fikri Ramadhan</text>
+    <text x="64" y="194" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#5d6472">Filter: proyek Tirtamaya Residence</text>
+    <text x="64" y="216" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#5d6472">Mulai Rabu 14 Oktober 2026</text>
+    <rect x="58" y="236" width="324" height="64" rx="10" fill="#ffffff" stroke="#dfe3ea"/>
+    <text x="74" y="260" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">Rab, 14/10</text>
+    <text x="74" y="282" font-family="'Courier New', Courier, monospace" font-size="12.5" fill="#5d6472">Aduan TT-L3-0915-01</text>
+    <rect x="290" y="246" width="80" height="20" rx="10" fill="#dcf5e6"/>
+    <text x="330" y="260" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11" font-weight="800" fill="#127a43">SELESAI</text>
+    <text x="370" y="283" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#127a43">Layak</text>
+    <rect x="58" y="310" width="324" height="64" rx="10" fill="#ffffff" stroke="#dfe3ea"/>
+    <text x="74" y="334" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">Kam, 15/10</text>
+    <text x="74" y="356" font-family="'Courier New', Courier, monospace" font-size="12.5" fill="#5d6472">Aduan TT-L3-0917-01</text>
+    <rect x="290" y="320" width="80" height="20" rx="10" fill="#dcf5e6"/>
+    <text x="330" y="334" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11" font-weight="800" fill="#127a43">SELESAI</text>
+    <text x="370" y="357" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#127a43">Layak</text>
+    <rect x="58" y="384" width="324" height="64" rx="10" fill="#ffffff" stroke="#dfe3ea"/>
+    <text x="74" y="408" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">Jum, 16/10</text>
+    <text x="74" y="430" font-family="'Courier New', Courier, monospace" font-size="12.5" fill="#5d6472">Inspeksi rutin</text>
+    <rect x="290" y="394" width="80" height="20" rx="10" fill="#dcf5e6"/>
+    <text x="330" y="408" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11" font-weight="800" fill="#127a43">SELESAI</text>
+    <text x="370" y="431" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#127a43">Layak</text>
+    <rect x="58" y="458" width="324" height="64" rx="10" fill="#ffffff" stroke="#dfe3ea"/>
+    <text x="74" y="482" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">Sen, 19/10</text>
+    <text x="74" y="504" font-family="'Courier New', Courier, monospace" font-size="12.5" fill="#5d6472">Aduan TT-L3-0921-02</text>
+    <rect x="290" y="468" width="80" height="20" rx="10" fill="#dcf5e6"/>
+    <text x="330" y="482" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11" font-weight="800" fill="#127a43">SELESAI</text>
+    <text x="370" y="505" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#127a43">Layak</text>
+    <rect x="58" y="532" width="324" height="64" rx="10" fill="#ffffff" stroke="#dfe3ea"/>
+    <text x="74" y="556" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">Rab, 21/10</text>
+    <text x="74" y="578" font-family="'Courier New', Courier, monospace" font-size="12.5" fill="#5d6472">Aduan TT-L3-0923-02</text>
+    <rect x="290" y="542" width="80" height="20" rx="10" fill="#dcf5e6"/>
+    <text x="330" y="556" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11" font-weight="800" fill="#127a43">SELESAI</text>
+    <text x="370" y="579" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#127a43">Layak</text>
+    <rect x="58" y="606" width="324" height="64" rx="10" fill="#ffffff" stroke="#dfe3ea"/>
+    <text x="74" y="630" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">Sel, 27/10</text>
+    <text x="74" y="652" font-family="'Courier New', Courier, monospace" font-size="12.5" fill="#5d6472">Inspeksi rutin</text>
+    <rect x="290" y="616" width="80" height="20" rx="10" fill="#dcf5e6"/>
+    <text x="330" y="630" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11" font-weight="800" fill="#127a43">SELESAI</text>
+    <text x="370" y="653" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#127a43">Layak</text>
+  </g>
+  <g transform="rotate(3 420 690)" filter="url(#bayang)">
+    <rect x="280" y="720" width="250" height="140" fill="#f7e463"/>
+    <text x="296" y="752" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="15" fill="#26318a">Saya belum berangkat</text>
+    <text x="296" y="776" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="15" fill="#26318a">ke satu pun! Pagi ini</text>
+    <text x="296" y="800" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="15" fill="#26318a">pemancangan jalan lagi.</text>
+    <text x="296" y="830" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="15" fill="#26318a">— Fikri</text>
+  </g>
+</svg>

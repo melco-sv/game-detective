@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img">
+  <defs>
+    <linearGradient id="tembok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a8f99"/><stop offset="1" stop-color="#5e636d"/></linearGradient>
+  </defs>
+  <rect width="800" height="520" rx="18" fill="url(#tembok)"/>
+  <rect x="0" y="440" width="800" height="80" rx="0" fill="#3d3f44"/>
+  <rect x="560" y="150" width="200" height="290" fill="#2e3138"/>
+  <rect x="575" y="165" width="170" height="260" fill="#46505e"/>
+  <text x="660" y="300" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#b9c2cf">RUKO TUTUP</text>
+  <g>
+    <rect x="70" y="90" width="460" height="330" rx="8" fill="#1f5a3a" stroke="#d9c27a" stroke-width="5"/>
+    <text x="300" y="148" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="15" letter-spacing="3" fill="#d9c27a">YAYASAN</text>
+    <text x="300" y="186" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="30" font-weight="900" fill="#ffffff">PELITA ILMU</text>
+    <text x="300" y="214" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="18" letter-spacing="4" fill="#ffffff">WIRALAGA</text>
+    <line x1="120" y1="240" x2="480" y2="240" stroke="#d9c27a" stroke-width="2"/>
+    <text x="300" y="266" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="12" letter-spacing="2" fill="#d9c27a">PENGURUS</text>
+    <text x="250" y="300" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="17" fill="#e8f0e6">Ketua</text>
+    <text x="270" y="300" font-family="'Segoe UI', Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">Wahono Prabowo</text>
+    <text x="250" y="340" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="17" fill="#e8f0e6">Sekretaris</text>
+    <text x="270" y="340" font-family="'Segoe UI', Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">Indah Permatasari</text>
+    <text x="250" y="380" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="17" fill="#e8f0e6">Bendahara</text>
+    <text x="270" y="380" font-family="'Segoe UI', Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">Lilis Suryani</text>
+    <text x="300" y="404" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#cfe3d4">Ruko Niaga Square Blok B-7 · Penyalur beasiswa pelajar</text>
+  </g>
+  <text x="70" y="478" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#dfe3ea">Dipotret Gilang. Kata tetangga ruko, kantor ini hampir tidak pernah buka.</text>
+</svg>

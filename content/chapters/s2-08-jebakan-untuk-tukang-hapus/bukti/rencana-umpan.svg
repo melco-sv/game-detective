@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 700" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".5"/>
+    </filter></defs>
+  <rect width="580" height="700" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(-1.2 290 350)" filter="url(#bayang)">
+    <rect x="40" y="40" width="500" height="620" fill="#fffbe8"/>
+    <line x1="40" y1="110" x2="540" y2="110" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="140" x2="540" y2="140" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="170" x2="540" y2="170" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="200" x2="540" y2="200" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="230" x2="540" y2="230" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="260" x2="540" y2="260" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="290" x2="540" y2="290" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="320" x2="540" y2="320" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="350" x2="540" y2="350" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="380" x2="540" y2="380" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="410" x2="540" y2="410" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="440" x2="540" y2="440" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="470" x2="540" y2="470" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="500" x2="540" y2="500" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="530" x2="540" y2="530" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="560" x2="540" y2="560" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="590" x2="540" y2="590" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="40" y1="620" x2="540" y2="620" stroke="#c9d8ef" stroke-width="1"/>
+    <line x1="90" y1="40" x2="90" y2="660" stroke="#e9a3a3" stroke-width="2"/>
+    <text x="290" y="88" text-anchor="middle" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="22" font-weight="700" fill="#b3261e">JEBAKAN · RAHASIA</text>
+    <text x="70" y="134" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">Umpan: temuan pemeriksaan no. 7731</text>
+    <text x="70" y="164" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">(fiktif, dimasukkan DID Senin 30/11 16.00)</text>
+    <text x="70" y="214" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">19.12 · Rudianto kirim pesan ke nomor "Hapus":</text>
+    <text x="70" y="244" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">        minta no. 7731 dihilangkan</text>
+    <text x="70" y="274" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">19.30 · Rudianto transfer Rp10.000.000</text>
+    <text x="70" y="304" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">        ke rek. yayasan 7710045231</text>
+    <text x="70" y="354" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">Yang tahu HANYA: saya, Gilang, Rudianto.</text>
+    <text x="70" y="384" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">Pusat Data TIDAK diberi tahu.</text>
+    <text x="70" y="414" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#b3261e">Termasuk Nadia.</text>
+    <text x="70" y="464" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">Nadia diundang ke DID malam ini</text>
+    <text x="70" y="494" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">("rapat persiapan audit"). Jangan biarkan</text>
+    <text x="70" y="524" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#1d2330">ia sendirian. Kartunya dipegang Gilang.</text>
+    <text x="70" y="604" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="18" fill="#1d2330">— L.W.</text>
+  </g>
+</svg>

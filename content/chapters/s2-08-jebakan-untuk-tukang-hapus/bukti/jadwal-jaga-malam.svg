@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 560" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".5"/>
+    </filter></defs>
+  <rect width="580" height="560" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(0.5 290 280)" filter="url(#bayang)">
+    <rect x="40" y="36" width="500" height="450" fill="#fbfbf8"/>
+    <text x="290" y="76" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="12" letter-spacing="2" fill="#5d6472">PUSAT DATA KOTA WIRALAGA</text>
+    <text x="290" y="102" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="18" font-weight="800" fill="#1d2330">Jadwal Jaga Malam (21.30–06.30)</text>
+    <text x="76" y="142" font-family="'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" fill="#5d6472">MALAM</text>
+    <text x="230" y="142" font-family="'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" fill="#5d6472">OPERATOR NOC</text>
+    <text x="390" y="142" font-family="'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" fill="#5d6472">SATPAM</text>
+    <rect x="60" y="156" width="460" height="38" fill="#f1f4f8"/>
+    <text x="76" y="182" font-family="'Courier New', Courier, monospace" font-size="15" fill="#1d2330">Senin 16/11</text>
+    <text x="230" y="182" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Sinta Dewi</text>
+    <text x="390" y="182" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Paimin Wiyoto</text>
+    <rect x="60" y="196" width="460" height="38" fill="#ffffff"/>
+    <text x="76" y="222" font-family="'Courier New', Courier, monospace" font-size="15" fill="#1d2330">Selasa 17/11</text>
+    <text x="230" y="222" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Rina Marlina</text>
+    <text x="390" y="222" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Gatot Subekti</text>
+    <rect x="60" y="236" width="460" height="38" fill="#f1f4f8"/>
+    <text x="76" y="262" font-family="'Courier New', Courier, monospace" font-size="15" fill="#1d2330">Rabu 18/11</text>
+    <text x="230" y="262" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Fajar Nugroho</text>
+    <text x="390" y="262" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Paimin Wiyoto</text>
+    <rect x="60" y="276" width="460" height="38" fill="#ffffff"/>
+    <text x="76" y="302" font-family="'Courier New', Courier, monospace" font-size="15" fill="#1d2330">Jumat 27/11</text>
+    <text x="230" y="302" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Fajar Nugroho</text>
+    <text x="390" y="302" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Gatot Subekti</text>
+    <rect x="60" y="316" width="460" height="38" fill="#f1f4f8"/>
+    <text x="76" y="342" font-family="'Courier New', Courier, monospace" font-size="15" fill="#1d2330">Sabtu 28/11</text>
+    <text x="230" y="342" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Sinta Dewi</text>
+    <text x="390" y="342" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Paimin Wiyoto</text>
+    <rect x="60" y="356" width="460" height="38" fill="#ffffff"/>
+    <text x="76" y="382" font-family="'Courier New', Courier, monospace" font-size="15" fill="#1d2330">Minggu 29/11</text>
+    <text x="230" y="382" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Rina Marlina</text>
+    <text x="390" y="382" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Gatot Subekti</text>
+    <rect x="60" y="396" width="460" height="38" fill="#f1f4f8"/>
+    <text x="76" y="422" font-family="'Courier New', Courier, monospace" font-size="15" fill="#1d2330">Senin 30/11</text>
+    <text x="230" y="422" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Fajar Nugroho</text>
+    <text x="390" y="422" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330">Paimin Wiyoto</text>
+    <text x="70" y="470" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#5d6472">Pemeliharaan basis data malam: DIBEKUKAN sejak 5 Oktober.</text>
+  </g>
+</svg>

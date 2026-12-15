@@ -1,0 +1,250 @@
+formatVersion: 1
+id: s2-ch03-berkas-yang-tak-pernah-tercatat
+slug: berkas-yang-tak-pernah-tercatat
+season: 2
+order: 3
+version: 2.0.0
+locale: id-ID
+title: "Berkas yang Tak Pernah Tercatat"
+tagline: "Warga memegang tanda terima. Sistem bilang aduan mereka tidak pernah ada."
+synopsis: >
+  Dinding rumah di Perumahan Griya Tirtamaya retak sejak tiang pancang proyek Tirtamaya Residence
+  dipasang. Warga sudah mengadu di Graha Layanan Wiralaga dan memegang tanda terimanya, tapi di
+  sistem Layanan Aduan Kota aduan mereka tidak pernah ada, jadi inspeksi tidak pernah dijadwalkan.
+  Tidak ada daftar tugas kali ini: hanya foto-foto bukti dan database Graha Layanan. Temukan sendiri
+  siapa yang menerima aduan itu lalu sengaja tidak pernah mengetiknya.
+difficulty: menengah
+estimatedMinutes: 35
+concepts: [exists, subquery, join, between, date-time, group-by, having]
+engine: sqlite
+# Season 2: investigasi bebas dari foto bukti (docs/04-season-2.md). Hanya membaca data.
+mode: bukti
+violence: none
+setting: { city: Wiralaga, district: "Tirtamaya", date: "2026-10-05", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; memotret bukti dan menulis petunjuk di panel Bantuan" }
+  - { id: nadia, name: "Nadia Pramesti", role: "Kepala Seksi Integritas Data, Pusat Data Kota Wiralaga; membuka akses baca sistem aduan untuk DID" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/s2ch03.ts (npm run content:seed:s2ch03). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pegawai.sql
+    - seed/03_buku_akses.sql
+    - seed/04_aduan.sql
+    - seed/05_register_loket.sql
+    - seed/06_log_sesi.sql
+    - seed/07_absensi.sql
+    - seed/08_akses_ruang.sql
+  tables:
+    - name: buku_akses
+      label: "Buku Akses Sistem Aduan"
+      icon: buku
+      description: "Setiap pihak luar yang membuka sistem aduan wajib mencatat diri di sini (syarat perintah pengadilan)."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor urut" }
+        - { name: petugas, type: TEXT, description: "Nama petugas yang membuka sistem" }
+        - { name: instansi, type: TEXT, description: "Instansi asal petugas", example: "Pusat Data Kota Wiralaga" }
+        - { name: keperluan, type: TEXT, description: "Alasan membuka sistem" }
+        - { name: waktu, type: TEXT, description: "Tanggal dan jam (YYYY-MM-DD HH:MM, WIB)", example: "2026-10-05 08:15" }
+    - name: aduan
+      label: "Sistem Layanan Aduan Kota"
+      icon: dokumen
+      description: "Aduan warga yang tercatat di sistem. Aduan yang tidak ada di sini tidak pernah ditindaklanjuti. Punya aturan: PRIMARY KEY, NOT NULL, CHECK, FOREIGN KEY."
+      columns:
+        - { name: nomor_tanda_terima, type: TEXT, key: PK, description: "Nomor tanda terima (unik). Loket: 'TT-L{loket}-{MMDD}-{urut}'; aplikasi: 'APL-…'", example: "TT-L3-0901-01" }
+        - { name: waktu_terima, type: TEXT, description: "Tanggal dan jam aduan diterima (YYYY-MM-DD HH:MM, WIB)", example: "2026-09-01 08:12" }
+        - { name: nik_pelapor, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pelapor. Wajib ada di sheet penduduk." }
+        - { name: kategori, type: TEXT, description: "Huruf kecil saja: 'jalan', 'sampah', 'air', 'bangunan', 'kebisingan', 'lainnya' (CHECK)" }
+        - { name: isi, type: TEXT, description: "Isi aduan (wajib diisi)" }
+        - { name: loket, type: INTEGER, description: "Nomor loket penerima. NULL = aduan lewat aplikasi." }
+        - { name: status, type: TEXT, description: "'baru', 'diproses', atau 'selesai'. Bawaan: 'baru'." }
+        - { name: dicatat_oleh, type: TEXT, description: "Akun yang mengetik aduan ke sistem, atau 'aplikasi'", example: "sinta.r" }
+    - name: register_loket
+      label: "Register Tanda Terima Loket"
+      icon: buku
+      description: "Salinan buku tanda terima rangkap di tiap loket, difoto dan diketik ulang DID. Ditulis tangan petugas loket, formatnya tidak sama dengan sistem."
+      columns:
+        - { name: nomor_tanda_terima, type: TEXT, key: PK, description: "Nomor tanda terima", example: "TT-L3-0901-01" }
+        - { name: tanggal, type: TEXT, description: "Tanggal (YYYY-MM-DD)", example: "2026-09-01" }
+        - { name: jam, type: TEXT, description: "Jam (HH:MM, WIB)", example: "08:12" }
+        - { name: loket, type: INTEGER, description: "Nomor loket" }
+        - { name: nik_pelapor, type: TEXT, description: "NIK yang ditulis pelapor" }
+        - { name: nama_pelapor, type: TEXT, description: "Nama pelapor" }
+        - { name: kategori, type: TEXT, description: "Kategori, ditulis dengan huruf besar di depan", example: "Bangunan" }
+        - { name: ringkasan, type: TEXT, description: "Ringkasan aduan" }
+    - name: pegawai
+      label: "Pegawai Graha Layanan"
+      icon: orang
+      description: "Pegawai Graha Layanan Wiralaga dan akun sistem aduannya."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor pegawai" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pegawai" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jabatan, type: TEXT, description: "Jabatan" }
+        - { name: akun, type: TEXT, description: "Akun sistem aduan. NULL = tidak punya akun.", example: "wulan.p" }
+    - name: log_sesi
+      label: "Log Login Terminal Loket"
+      icon: dokumen
+      description: "Setiap login akun di terminal loket, 1 September – 2 Oktober 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor sesi" }
+        - { name: akun, type: TEXT, description: "Akun yang login", example: "sinta.r" }
+        - { name: loket, type: INTEGER, description: "Nomor loket" }
+        - { name: masuk, type: TEXT, description: "Waktu login (YYYY-MM-DD HH:MM)" }
+        - { name: keluar, type: TEXT, description: "Waktu logout (YYYY-MM-DD HH:MM)" }
+    - name: absensi
+      label: "Absensi Pegawai"
+      icon: dokumen
+      description: "Kehadiran harian pegawai pada hari kerja."
+      columns:
+        - { name: tanggal, type: TEXT, key: PK, description: "Tanggal (YYYY-MM-DD)" }
+        - { name: id_pegawai, type: INTEGER, key: FK, references: pegawai.id, description: "Nomor pegawai" }
+        - { name: status, type: TEXT, description: "'hadir', 'cuti', 'sakit', atau 'dinas'" }
+    - name: akses_ruang
+      label: "Tap Kartu Akses"
+      icon: peta
+      description: "Setiap tap kartu pegawai di pintu-pintu Graha Layanan (hanya saat masuk)."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor tap" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM (WIB)" }
+        - { name: id_pegawai, type: INTEGER, key: FK, references: pegawai.id, description: "Pemilik kartu" }
+        - { name: pintu, type: TEXT, description: "Pintu yang dibuka", example: "Area Loket" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # Bab mode bukti: SATU kasus. Tidak ada validator; kasus dinilai dari laporan.
+  - id: kasus
+    title: "Berkas yang Tak Pernah Tercatat"
+    story: { file: story/kasus.md }
+    objective: >
+      Siapa yang menerima aduan warga Griya Tirtamaya di Loket 3, lalu sengaja tidak pernah mengetiknya ke sistem?
+    concepts: [exists, subquery, join, between, date-time, group-by, having]
+    relatedTables: [register_loket, aduan, log_sesi, pegawai, absensi, akses_ruang, penduduk]
+    starterSql: "SELECT * FROM register_loket LIMIT 20;"
+    evidence:
+      - image: bukti/tanda-terima-wartini.svg
+        caption: "Tanda terima Bu Wartini"
+        note: "Dibawa Bu Wartini ke kantor DID. Lecek karena terlalu sering dilipat."
+        alt: >
+          Tanda terima aduan Graha Layanan Wiralaga. Nomor TT-L3-0923-02, Rabu 23-09-2026, jam 14.35,
+          Loket 3, dicap LOKET 3. Pelapor Wartini Sukmono, Perum. Griya Tirtamaya Blok D No. 9.
+          Kategori yang dicentang: BANGUNAN. Isi aduan tulisan tangan: dinding dapur retak sampai tembus,
+          genteng melorot, rumah tidak aman ditinggali.
+      - image: bukti/layar-sistem-aduan.svg
+        caption: "Layar Sistem Layanan Aduan Kota"
+        note: "Dipotret Gilang pagi ini, saat mencari nomor tanda terima Bu Wartini."
+        alt: >
+          Layar Sistem Layanan Aduan Kota Wiralaga dalam mode baca DID. Pencarian nomor TT-L3-0923-02
+          menghasilkan pesan merah: nomor tanda terima tidak ditemukan, 0 hasil; aduan yang tidak tercatat
+          tidak masuk jadwal inspeksi. Di bawahnya tertulis bahwa aduan diketik petugas loket dari terminal
+          masing-masing dan setiap login terminal loket tercatat (akun, loket, jam masuk, jam keluar).
+      - image: bukti/register-loket-3.svg
+        caption: "Buku register Loket 3"
+        note: "Seluruh buku register kelima loket sudah diketik ulang Gilang menjadi sheet register_loket."
+        alt: >
+          Halaman buku register tanda terima Loket 3, September 2026, tulisan tangan. Baris terakhir sebelum
+          sobekan: TT-L3-0923-01, 23/09, 14.21, Rusdi Nasution, Bangunan. Baris-baris di atasnya berisi
+          tanda terima 17 dan 21 September, hampir semua kategori Bangunan. Bagian bawah halaman disobek,
+          tepat di tempat tanda terima berikutnya akan ditulis.
+      - image: bukti/formulir-cuti-wulan.svg
+        caption: "Formulir cuti Wulan Pertiwi"
+        note: "Ditemukan di map arsip kepegawaian Graha Layanan."
+        alt: >
+          Formulir cuti pegawai Graha Layanan Wiralaga. Nama Wulan Pertiwi, Petugas Loket 3, akun sistem
+          wulan.p, cuti tahunan mulai Senin 14 September 2026 sampai dengan Jumat 25 September 2026,
+          10 hari kerja. Disetujui Koordinator Loket Darmaji Sutopo.
+      - image: bukti/meja-loket-3.svg
+        caption: "Bawah laci Loket 3 dan pintu Area Loket"
+        note: "Dipotret Gilang di Graha Layanan. Satu-satunya jalan ke deretan loket."
+        alt: >
+          Kiri: kertas tempel di bawah laci meja Loket 3 bertuliskan akun wulan.p dan kata sandi yang
+          ditutup DID, dengan catatan jangan lupa logout. Kanan: pintu bertanda AREA LOKET, khusus pegawai,
+          dengan pembaca kartu dan tulisan "Setiap tap kartu tercatat (nama, pintu, jam)".
+    hints:
+      - level: 1
+        kind: direction
+        body: >
+          Jalan ceritanya bertahap. Mula-mula, cari tanda terima mana saja yang ada di buku register tapi
+          tidak ada di sistem. Lalu cari tahu akun siapa yang sedang login di loket itu saat aduan-aduan itu
+          diterima. Setelah itu, bandingkan dengan tanggal yang dilingkari ini. Kalau pemilik akunnya tidak
+          ada di kantor, berarti orang lain yang duduk di kursinya.
+        focus: { evidence: 3, x: 9, y: 55, w: 82, h: 15 }
+      - level: 2
+        kind: tables
+        body: >
+          `register_loket` dibandingkan dengan `aduan` lewat `nomor_tanda_terima` (`NOT EXISTS` atau
+          `LEFT JOIN … IS NULL`). Waktu aduan dipasangkan dengan `log_sesi` (loket sama, waktunya di antara
+          `masuk` dan `keluar`). Pembaca kartu ini mengisi `akses_ruang`: siapa yang tap di pintu
+          'Area Loket' sesaat sebelum login-login itu? Hitung per orang dengan `GROUP BY` dan `HAVING`.
+        focus: { evidence: 4, x: 68, y: 38, w: 24, h: 50 }
+      - level: 3
+        kind: skeleton
+        body: "Login `wulan.p` selama masa cuti, dipasangkan dengan tap kartu di Area Loket sebelum login:"
+        insertSql: |
+          SELECT p.nama, COUNT(DISTINCT s.id) AS jumlah_login
+          FROM log_sesi AS s
+          JOIN akses_ruang AS r
+            ON r.pintu = 'Area Loket'
+           AND r.waktu BETWEEN strftime('%Y-%m-%d %H:%M', s.masuk, '____') AND s.masuk
+          JOIN pegawai AS p ON p.id = r.id_pegawai
+          WHERE s.akun = '____'
+            AND s.masuk BETWEEN '____' AND '____'
+          GROUP BY p.id, p.nama
+          ORDER BY jumlah_login DESC;
+      - level: 4
+        kind: solution
+        body: |
+          - Login `wulan.p` antara 14 dan 25 September bukan Wulan: ia sedang cuti.
+          - Setiap orang yang duduk di Loket 3 harus tap kartu di pintu Area Loket dulu, beberapa menit sebelum login.
+          - Hanya satu orang yang tap sebelum KEEMPAT login itu. Tulis namanya di laporan.
+        insertSql: |
+          SELECT p.nama, COUNT(DISTINCT s.id) AS jumlah_login
+          FROM log_sesi AS s
+          JOIN akses_ruang AS r
+            ON r.pintu = 'Area Loket'
+           AND r.waktu BETWEEN strftime('%Y-%m-%d %H:%M', s.masuk, '-15 minutes') AND s.masuk
+          JOIN pegawai AS p ON p.id = r.id_pegawai
+          WHERE s.akun = 'wulan.p'
+            AND s.masuk BETWEEN '2026-09-14' AND '2026-09-26'
+          GROUP BY p.id, p.nama
+          ORDER BY jumlah_login DESC;
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Bastian Kurniawan"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+    - { table: pegawai, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Wulan Pertiwi", note: "Akun wulan.p memang dipakai, tapi pemiliknya sedang cuti dan kartunya tidak sekali pun tap di Graha Layanan selama 14-25 September. Akun bukan orang." }
+    - { name: "Darmaji Sutopo", note: "Koordinator loket memang sering keluar-masuk Area Loket, tapi kartunya hanya muncul sebelum dua dari empat login." }
+    - { name: "Yanto Sugiharto", note: "Petugas kebersihan itu hanya lewat Area Loket sebelum satu dari empat login." }
+    - { name: "Teguh Santoso", note: "Staf TI itu hanya sekali lewat Area Loket, sebelum login terakhir." }
+    - { name: "Lina Kristiani", note: "Lina hanya menggantikan loket lain saat petugasnya berhalangan. Ia tidak pernah membuka Loket 3." }
+    - { name: "Bramantyo Setiaji", note: "Bramantyo hanya tercatat melakukan pemeliharaan basis data pada malam hari di buku akses. Ia tidak pernah ada di Graha Layanan saat aduan diterima. Tetap saja, namanya patut diingat." }
+    - { name: "Wartini Sukmono", note: "Bu Wartini korban di kasus ini. Tanda terimanya yang membuktikan aduan warga memang pernah diterima." }
+    - { name: "Rusdi Nasution", note: "Pak Rusdi warga Griya Tirtamaya yang mengadu tepat sebelum Bu Wartini. Ia korban, bukan pelaku." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: akun wulan.p yang login saat pemiliknya cuti, dan kartu yang masuk Area Loket sebelum keempat login itu."
+  arrest:
+    scene: penangkapan-graha-layanan
+    subtitle: "Akun bisa dipinjam, tapi pintu mencatat siapa yang lewat. Delapan aduan warga Griya Tirtamaya kini dicatat ulang dan inspeksi dijadwalkan. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

@@ -1,0 +1,234 @@
+formatVersion: 1
+id: s2-ch07-isi-tabel-pada-hari-selasa
+slug: isi-tabel-pada-hari-selasa
+season: 2
+order: 7
+version: 1.0.0
+locale: id-ID
+title: "Isi Tabel pada Hari Selasa"
+tagline: "Tabelnya hanya ingat hari ini. Lognya ingat semuanya."
+synopsis: >
+  Evaluasi enam paket tender pengendalian banjir ditutup Selasa sore. Jumat, pemenang yang diumumkan
+  di dua paket ternyata berbeda dari yang dibicarakan di ruang rapat. Satu perubahan sah lewat
+  sanggahan. Satu lagi tidak. Tabel nilai hanya menyimpan angka terbaru, tapi setiap perubahan
+  tercatat di log. Susun ulang isi tabel itu pada hari Selasa, lalu cari siapa yang sebenarnya
+  diuntungkan.
+difficulty: mahir
+estimatedMinutes: 55
+concepts: [window, cte, aggregate, join, date-time, subquery]
+engine: sqlite
+# Season 2: investigasi bebas dari foto bukti (docs/04-season-2.md). Hanya membaca data.
+mode: bukti
+violence: none
+setting: { city: Wiralaga, district: "Tirtamaya", date: "2026-11-23", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; memotret bukti dan menulis petunjuk di panel Bantuan" }
+  - { id: nadia, name: "Nadia Pramesti", role: "Kepala Seksi Integritas Data, Pusat Data Kota Wiralaga; membuka akses baca sistem tender untuk DID" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/s2ch07.ts (npm run content:seed:s2ch07). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pegawai.sql
+    - seed/03_paket.sql
+    - seed/04_penyedia.sql
+    - seed/05_penawaran.sql
+    - seed/06_nilai_teknis.sql
+    - seed/07_log_nilai.sql
+  tables:
+    - name: log_nilai
+      label: "Log Perubahan Nilai"
+      icon: buku
+      description: "Setiap kali nilai teknis diisi atau diubah, sistem menambah satu baris di sini. Tidak pernah dihapus."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor urut" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS (WIB)" }
+        - { name: id_penawaran, type: INTEGER, key: FK, references: penawaran.id, description: "Penawaran yang dinilai" }
+        - { name: kriteria, type: TEXT, description: "'metode kerja', 'pengalaman', 'peralatan', atau 'personel'" }
+        - { name: nilai_lama, type: INTEGER, description: "Nilai sebelum diubah (NULL saat pertama diisi)" }
+        - { name: nilai_baru, type: INTEGER, description: "Nilai sesudah diubah" }
+        - { name: akun, type: TEXT, description: "Akun yang mengubah", example: "fitria.a" }
+    - name: nilai_teknis
+      label: "Nilai Teknis (terkini)"
+      icon: dokumen
+      description: "Nilai teknis yang tersimpan SEKARANG. Hanya angka terbaru; riwayatnya ada di log_nilai."
+      columns:
+        - { name: id_penawaran, type: INTEGER, key: FK, references: penawaran.id, description: "Penawaran" }
+        - { name: kriteria, type: TEXT, description: "Kriteria penilaian" }
+        - { name: nilai, type: INTEGER, description: "Nilai 0–100" }
+    - name: penawaran
+      label: "Penawaran Tender"
+      icon: dokumen
+      description: "Penawaran tiap penyedia untuk tiap paket."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor penawaran" }
+        - { name: id_paket, type: INTEGER, key: FK, references: paket.id, description: "Paket tender" }
+        - { name: id_penyedia, type: INTEGER, key: FK, references: penyedia.id, description: "Perusahaan penawar" }
+        - { name: harga, type: INTEGER, description: "Harga penawaran (Rp)" }
+    - name: paket
+      label: "Paket Tender"
+      icon: buku
+      description: "Enam paket Tender Pengendalian Banjir 2027, Dinas PU Kota Wiralaga."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor paket" }
+        - { name: nama, type: TEXT, description: "Nama paket" }
+        - { name: pagu, type: INTEGER, description: "Pagu anggaran (Rp)" }
+    - name: penyedia
+      label: "Penyedia (Perusahaan)"
+      icon: dokumen
+      description: "Perusahaan peserta tender dan direkturnya menurut data pendaftaran."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor penyedia" }
+        - { name: nama, type: TEXT, description: "Nama perusahaan" }
+        - { name: npwp, type: TEXT, description: "NPWP (fiktif)" }
+        - { name: nik_direktur, type: TEXT, key: FK, references: penduduk.nik, description: "NIK direktur" }
+    - name: pegawai
+      label: "Pokja Pemilihan"
+      icon: orang
+      description: "Anggota Pokja yang menilai penawaran, dan akun sistemnya."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor pegawai" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jabatan, type: TEXT, description: "Jabatan di Pokja" }
+        - { name: akun, type: TEXT, description: "Akun sistem" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # Bab mode bukti: SATU kasus. Tidak ada validator; kasus dinilai dari laporan.
+  - id: kasus
+    title: "Isi Tabel pada Hari Selasa"
+    story: { file: story/kasus.md }
+    objective: >
+      Siapa orang yang sebenarnya diuntungkan oleh perubahan nilai tender yang tidak sah?
+    concepts: [window, cte, aggregate, join, date-time, subquery]
+    relatedTables: [log_nilai, nilai_teknis, penawaran, paket, penyedia, pegawai, penduduk]
+    starterSql: "SELECT * FROM log_nilai ORDER BY waktu DESC LIMIT 20;"
+    evidence:
+      - image: bukti/berita-acara-evaluasi.svg
+        caption: "Berita acara penutupan evaluasi"
+        note: "Salinan dari arsip Pokja Pemilihan Dinas PU."
+        alt: >
+          Berita acara Pokja Pemilihan Dinas PU Kota Wiralaga: evaluasi teknis Tender Pengendalian Banjir 2027 paket
+          1–6 ditutup Selasa 17 November 2026 pukul 15.00 WIB. Pemenang tiap paket adalah penawaran dengan jumlah
+          nilai teknis tertinggi dari empat kriteria. Sesudah penutupan, nilai hanya boleh diubah melalui sanggahan
+          yang diputus Pokja. Sistem menyimpan setiap perubahan nilai di log. Ditandatangani Bambang Suharto
+          (Ketua), Fitria Anggraeni, dan Dodi Kurniawan.
+      - image: bukti/jawaban-sanggahan.svg
+        caption: "Jawaban sanggahan paket 2"
+        note: "Satu-satunya sanggahan yang diputus Pokja."
+        alt: >
+          Jawaban sanggahan Pokja, Kamis 19 November 2026, paket 2 Rehabilitasi Pintu Air Sendang Mulyo. Penyanggah
+          CV Sumber Pompa Nusantara. Sanggahan diterima: nilai pengalaman salah input, dikoreksi dari 70 menjadi 82.
+          Koreksi dimasukkan Ketua Pokja. Tidak ada sanggahan lain untuk paket 1–6.
+      - image: bukti/pengumuman-pemenang.svg
+        caption: "Pengumuman pemenang di LPSE"
+        note: "Dipotret Gilang hari Jumat."
+        alt: >
+          Layar LPSE Kota Wiralaga, Jumat 20-11-2026, pengumuman pemenang enam paket Tender Pengendalian Banjir.
+          Pemenang dihitung dari nilai yang tersimpan di sistem hari itu.
+      - image: bukti/akta-tirta-daya.svg
+        caption: "Akta PT Tirta Daya Mekanika"
+        note: "Diminta DID dari notaris lewat perintah pengadilan."
+        alt: >
+          Salinan akta PT Tirta Daya Mekanika, Akta No. 14 tanggal 3 Maret 2025, notaris Sri Murniati. Susunan
+          pengurus dan pemilik modal: Direktur Agus Setiabudi 15%, Komisaris Rudianto Gozali 85%.
+      - image: bukti/akta-sumber-pompa.svg
+        caption: "Akta CV Sumber Pompa Nusantara"
+        note: "Diminta DID dari notaris lewat perintah pengadilan."
+        alt: >
+          Salinan akta CV Sumber Pompa Nusantara, Akta No. 52 tanggal 18 Juli 2019, notaris Sri Murniati. Sekutu aktif
+          Melinda Kosasih 60%, sekutu pasif Hendra Kosasih 40%.
+    hints:
+      - level: 1
+        kind: direction
+        body: >
+          Tabel nilai hanya menyimpan angka terbaru. Untuk tahu siapa pemenang tiap paket pada Selasa pukul 15.00,
+          ambil nilai TERAKHIR setiap penawaran dan kriteria yang tercatat sebelum jam itu. Bandingkan pemenang
+          Selasa dengan pemenang sekarang, lalu singkirkan perubahan yang sah.
+        focus: { evidence: 0, x: 10, y: 29, w: 80, h: 11 }
+      - level: 2
+        kind: tables
+        body: >
+          Di `log_nilai`, saring `waktu < '2026-11-17 15:00'` lalu beri nomor urut per `id_penawaran` dan `kriteria`
+          dengan `ROW_NUMBER() OVER (PARTITION BY ... ORDER BY waktu DESC)`: baris nomor 1 adalah nilai pada hari
+          Selasa. Jumlahkan per penawaran, lalu bandingkan dengan jumlah dari `nilai_teknis`. Siapa yang mengubah
+          nilai sesudah penutupan, dan apakah perubahannya ada di jawaban sanggahan? Perusahaan yang diuntungkan
+          belum tentu dimiliki direkturnya.
+        focus: { evidence: 1, x: 10, y: 43, w: 80, h: 13 }
+      - level: 3
+        kind: skeleton
+        body: "Total nilai tiap penawaran pada Selasa pukul 15.00:"
+        insertSql: |
+          WITH terakhir AS (
+            SELECT id_penawaran, kriteria, nilai_baru,
+                   ROW_NUMBER() OVER (PARTITION BY id_penawaran, kriteria ORDER BY waktu ____) AS urut
+            FROM log_nilai
+            WHERE waktu < '____'
+          )
+          SELECT id_penawaran, SUM(nilai_baru) AS total_selasa
+          FROM terakhir
+          WHERE urut = 1
+          GROUP BY id_penawaran;
+      - level: 4
+        kind: solution
+        body: |
+          - Pemenang berubah di paket 2 dan paket 5. Paket 2 sah: sanggahan yang diputus Pokja.
+          - Di paket 5, `svc_arsip` mengubah nilai pada Rabu 18 November pukul 02.xx, dan PT Tirta Daya Mekanika naik ke peringkat 1.
+          - Direkturnya hanya memegang 15%. Pemilik sebenarnya tertulis di akta. Tulis namanya di laporan.
+        insertSql: |
+          WITH terakhir AS (
+            SELECT id_penawaran, kriteria, nilai_baru,
+                   ROW_NUMBER() OVER (PARTITION BY id_penawaran, kriteria ORDER BY waktu DESC) AS urut
+            FROM log_nilai
+            WHERE waktu < '2026-11-17 15:00'
+          ),
+          selasa AS (SELECT id_penawaran, SUM(nilai_baru) AS total FROM terakhir WHERE urut = 1 GROUP BY id_penawaran),
+          kini AS (SELECT id_penawaran, SUM(nilai) AS total FROM nilai_teknis GROUP BY id_penawaran)
+          SELECT t.id_paket, p.nama, s.total AS total_selasa, k.total AS total_kini,
+                 RANK() OVER (PARTITION BY t.id_paket ORDER BY s.total DESC) AS peringkat_selasa,
+                 RANK() OVER (PARTITION BY t.id_paket ORDER BY k.total DESC) AS peringkat_kini
+          FROM penawaran AS t
+          JOIN penyedia AS p ON p.id = t.id_penyedia
+          JOIN selasa AS s ON s.id_penawaran = t.id
+          JOIN kini AS k ON k.id_penawaran = t.id
+          ORDER BY t.id_paket, peringkat_kini;
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Rudianto Gozali"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Agus Setiabudi", note: "Agus memang direktur PT Tirta Daya Mekanika di data pendaftaran, tapi akta menunjukkan ia hanya memegang 15%. Siapa pemilik 85% sisanya?" }
+    - { name: "Yosef Tanoto", note: "Perusahaan Yosef, PT Banyu Prima Teknik, justru korban: pada hari Selasa ia juara paket 5, lalu nilainya diturunkan dini hari." }
+    - { name: "Melinda Kosasih", note: "Perusahaan Melinda menang paket 2 lewat sanggahan yang sah dan diputus Pokja." }
+    - { name: "Hendra Kosasih", note: "CV Sumber Pompa Nusantara menang paket 2 lewat sanggahan yang sah dan diputus Pokja." }
+    - { name: "Bambang Suharto", note: "Bambang mengubah nilai sesudah penutupan, tapi hanya untuk sanggahan paket 2 yang diputus dalam rapat resmi." }
+    - { name: "Fitria Anggraeni", note: "Fitria tidak mengubah nilai apa pun setelah evaluasi ditutup." }
+    - { name: "Dodi Kurniawan", note: "Dodi tidak mengubah nilai apa pun setelah evaluasi ditutup." }
+    - { name: "Nadia Pramesti", note: "Pertanyaan kasus ini adalah siapa yang diuntungkan. Nadia tidak punya kepentingan di tender ini." }
+    - { name: "Bramantyo Setiaji", note: "Akun svc_arsip memang yang mengubah nilainya. Tapi kasus ini menanyakan siapa yang diuntungkan, dan Bramantyo tidak memiliki perusahaan peserta." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: pemenang paket 5 yang berubah sesudah penutupan, lewat perubahan yang bukan sanggahan, dan pemilik modal perusahaan itu."
+  arrest:
+    scene: penangkapan-niagaraya
+    subtitle: "Tabelnya lupa, lognya ingat. Rumah pompa Tirtamaya kembali ke pemenang yang sah. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

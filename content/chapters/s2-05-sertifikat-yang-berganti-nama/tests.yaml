@@ -1,0 +1,5 @@
+# Uji konten Season 2 · Bab 5 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Bab mode bukti: tidak ada uji per langkah karena query pemain tidak dinilai.
+report:
+  pass: ["Gunadi Wirasena", "  gunadi   WIRASENA ", "Sdr. Gunadi Wirasena", "Gunadi Wirasena."]
+  fail: ["Sulastri Handoko", "Robby Tanoto", "Hasan Basri", "Bayu Aji Pamungkas", "Wiryo Hadisaputro", "Melinda Kusumawati", "Rahmi Fauziah", "Gunadi", "Wirasena", "Bramantyo Setiaji"]

@@ -479,6 +479,14 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       };
       const tableState = findTableState(step.validator);
 
+      // Mode bukti: pemain menyelidiki bebas, tidak ada jawaban per query.
+      // Hasil hanya ditampilkan; kasus dinilai lewat laporan.
+      if (manifest.mode === "bukti") {
+        commitRun(stepId, { ...runtime, running: false, lastSql: sql, runs: runtime.runs + 1, feedback: undefined, ...resultFields });
+        persistProgress();
+        return;
+      }
+
       // Mode tulis (docs/04-season-2.md §4.2): langkah tulis dinilai dari isi
       // database setelah perintah tulis, jadi SELECT di langkah tulis netral
       // (tidak dihitung salah). Perintah tulis di langkah baca tidak dinilai
@@ -635,7 +643,22 @@ export const useInvestigationStore = create<InvestigationStore>()((set, get) => 
       const logEntry: ReportLogEntry = { id: ulid(), names, at: now, correct: verdict.correct };
 
       if (verdict.correct) {
-        const stepInputs = stepScoreInputs(manifest.steps, state.steps, state.completedStepIds, now);
+        // Mode bukti: laporan benar = kasus selesai. Poinnya dipotong sesuai
+        // bantuan yang sudah dibuka, sama seperti langkah biasa.
+        if (manifest.mode === "bukti") {
+          const steps = { ...state.steps };
+          const completedStepIds = new Set(state.completedStepIds);
+          for (const s of manifest.steps) {
+            const rt = steps[s.id];
+            if (!rt || rt.completed) continue;
+            const points = computeStepPoints(s.points, rt.hint.revealed, true, manifest.scoring);
+            steps[s.id] = { ...rt, completed: true, hintsRevealed: rt.hint.revealed, points, completedAt: now };
+            completedStepIds.add(s.id);
+          }
+          set({ steps, completedStepIds });
+        }
+        const fresh = get();
+        const stepInputs = stepScoreInputs(manifest.steps, fresh.steps, fresh.completedStepIds, now);
         const score = computeChapterScore(stepInputs, state.report.wrongAttempts, true, manifest.scoring);
         const nextReport: ReportRuntimeState = {
           ...state.report,

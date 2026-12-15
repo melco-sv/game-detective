@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 760" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".5"/>
+    </filter></defs>
+  <rect width="580" height="760" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(-0.6 290 380)" filter="url(#bayang)">
+    <rect x="34" y="34" width="512" height="690" fill="#fbfbf8"/>
+    <text x="290" y="76" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="12" letter-spacing="2" fill="#5d6472">DINAS PEKERJAAN UMUM KOTA WIRALAGA · POKJA PEMILIHAN</text>
+    <text x="290" y="106" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="19" font-weight="800" fill="#1d2330">BERITA ACARA PENUTUPAN EVALUASI TEKNIS</text>
+    <text x="290" y="128" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#1d2330">Tender Pengendalian Banjir 2027 · Paket 1–6</text>
+    <line x1="64" y1="144" x2="516" y2="144" stroke="#1d2330" stroke-width="2"/>
+    <text x="64" y="182" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Pada hari ini, Selasa, 17 November 2026, Pokja Pemilihan</text>
+    <text x="64" y="204" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >menutup evaluasi teknis keenam paket.</text>
+    <rect x="64" y="226" width="452" height="76" rx="6" fill="#fff4d6" stroke="#e0b84a"/>
+    <text x="290" y="258" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#6b5310">Evaluasi ditutup pukul</text>
+    <text x="290" y="288" text-anchor="middle" font-family="'Courier New', Courier, monospace" font-size="24" font-weight="700" fill="#1d2330">15.00 WIB</text>
+    <text x="64" y="342" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >1. Pemenang tiap paket adalah penawaran dengan jumlah</text>
+    <text x="64" y="364" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >   nilai teknis tertinggi (metode kerja, pengalaman,</text>
+    <text x="64" y="386" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >   peralatan, personel).</text>
+    <text x="64" y="418" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >2. Sesudah penutupan, nilai hanya boleh diubah melalui</text>
+    <text x="64" y="440" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >   sanggahan yang diputus Pokja dalam rapat resmi.</text>
+    <text x="64" y="472" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >3. Sistem menyimpan setiap perubahan nilai di log.</text>
+    <path d="M 76 568 q 14 -22 28 0 t 28 -4 t 26 6" fill="none" stroke="#1f4fbf" stroke-width="2"/>
+    <text x="90" y="606" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="700" fill="#1d2330">Bambang Suharto</text>
+    <text x="90" y="624" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#5d6472">Ketua</text>
+    <path d="M 226 568 q 14 -22 28 0 t 28 -4 t 26 6" fill="none" stroke="#1f4fbf" stroke-width="2"/>
+    <text x="240" y="606" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="700" fill="#1d2330">Fitria Anggraeni</text>
+    <text x="240" y="624" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#5d6472">Anggota</text>
+    <path d="M 376 568 q 14 -22 28 0 t 28 -4 t 26 6" fill="none" stroke="#1f4fbf" stroke-width="2"/>
+    <text x="390" y="606" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="700" fill="#1d2330">Dodi Kurniawan</text>
+    <text x="390" y="624" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#5d6472">Anggota</text>
+  </g>
+</svg>

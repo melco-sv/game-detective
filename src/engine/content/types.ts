@@ -48,6 +48,11 @@ export type SqlConcept =
  */
 export type SandboxWriteKind = "insert";
 
+export type ChapterMode = "langkah" | "bukti";
+
+/** Validator langkah "kasus" bab mode bukti: tidak pernah dinilai dari query, hanya dari laporan. */
+export const REPORT_ONLY_VALIDATOR = "laporan" as const;
+
 export interface SandboxSpec {
   allow: SandboxWriteKind[];
 }
@@ -74,6 +79,13 @@ export interface Chapter {
   engine: EngineKind; // MVP: selalu 'sqlite'
   /** Ada = mode tulis: database bab boleh diubah dengan perintah di `allow` (docs/04-season-2.md §4.1). */
   sandbox?: SandboxSpec;
+  /**
+   * 'langkah' (bawaan): misi terbuka satu per satu, tiap query dinilai.
+   * 'bukti' (Season 2): investigasi bebas. Bab berisi SATU langkah "kasus"
+   * tanpa validator: semua foto bukti terbuka sejak awal, query tidak
+   * dinilai, dan kasus selesai lewat laporan (docs/04-season-2.md).
+   */
+  mode?: ChapterMode;
   cover?: string;
   violence: "none" | "offscreen"; // B6: kekerasan selalu di luar layar; 'offscreen' hanya untuk order >= 5
   contentWarning?: ContentWarning; // B6: WAJIB bila violence = 'offscreen', dilarang bila 'none'
@@ -143,6 +155,31 @@ export interface Step {
   onComplete?: RichText; // narasi "temuan" setelah berhasil
   suggestNote?: { title: string; tags?: string[] };
   replaces?: StepId[]; // ID lama bila step diganti nama (migrasi progres)
+  /**
+   * Bukti bergambar (Season 2): tampil di bawah cerita langkah. Pemain
+   * menyimpulkan sendiri apa yang dicari dari gambar, bukan dari instruksi.
+   */
+  evidence?: EvidenceImage[];
+}
+
+export interface EvidenceImage {
+  /** Berkas SVG relatif ke folder bab, mis. 'bukti/tanda-terima.svg'. Wajib punya viewBox. */
+  image: string;
+  /** Teks alternatif untuk pembaca layar: isi pentingnya, bukan sekadar "gambar". */
+  alt: string;
+  caption?: string;
+  /** Keterangan singkat di bawah foto: siapa yang memotret/menemukan, di mana. Bukan instruksi. */
+  note?: string;
+}
+
+/** Area yang disorot pada gambar bukti, dalam persen lebar/tinggi gambar (0–100). */
+export interface EvidenceFocus {
+  /** Indeks gambar di `evidence` langkah ini (urutan di Daftar Bukti, default 0). */
+  evidence?: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 // ───────────────────────── Petunjuk (B1) ─────────────────────────
@@ -157,6 +194,8 @@ export interface Hint {
     | "solution"; // 4 · Query Lengkap + penjelasan per baris · -60% kumulatif, step "dibantu"
   body: RichText;
   insertSql?: string; // tombol "Sisipkan ke editor" (level 3-4)
+  /** Petunjuk bergambar: lingkari bagian gambar bukti yang penting. */
+  focus?: EvidenceFocus;
   offer?: Partial<HintOfferTrigger>; // override kapan petunjuk ini DITAWARKAN (bukan kapan boleh dibuka)
 }
 

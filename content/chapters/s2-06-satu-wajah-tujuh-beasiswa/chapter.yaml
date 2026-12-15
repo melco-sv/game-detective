@@ -1,0 +1,220 @@
+formatVersion: 1
+id: s2-ch06-satu-wajah-tujuh-beasiswa
+slug: satu-wajah-tujuh-beasiswa
+season: 2
+order: 6
+version: 1.0.0
+locale: id-ID
+title: "Satu Wajah, Tujuh Beasiswa"
+tagline: "Tujuh siswa penerima beasiswa. Satu wajah, satu rekening."
+synopsis: >
+  Rekening yayasan tempat Gunadi menyetor uangnya ternyata juga menerima pencairan Beasiswa Wiralaga
+  Cerdas. Inspektorat menghitung 412 pencairan, padahal sekolah hanya mengenali 405 siswa. Datanya
+  diketik warga dan petugas apa adanya: nama dengan spasi ganda, huruf besar, nomor rekening dengan
+  strip dan titik. Rapikan datanya, temukan siswa yang tidak pernah ada, lalu ikuti uangnya.
+difficulty: menengah
+estimatedMinutes: 40
+concepts: [string-fn, group-by, having, join, aggregate, subquery]
+engine: sqlite
+# Season 2: investigasi bebas dari foto bukti (docs/04-season-2.md). Hanya membaca data.
+mode: bukti
+violence: none
+setting: { city: Wiralaga, district: "Sekar Melati", date: "2026-11-09", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; memotret bukti dan menulis petunjuk di panel Bantuan" }
+  - { id: nadia, name: "Nadia Pramesti", role: "Kepala Seksi Integritas Data, Pusat Data Kota Wiralaga; membuka akses baca data beasiswa untuk DID" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/s2ch06.ts (npm run content:seed:s2ch06). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pegawai.sql
+    - seed/03_pendaftar_beasiswa.sql
+    - seed/04_pencairan.sql
+    - seed/05_rekening.sql
+    - seed/06_mutasi_yayasan.sql
+  tables:
+    - name: pendaftar_beasiswa
+      label: "Pendaftar Beasiswa Wiralaga Cerdas"
+      icon: dokumen
+      description: "Diketik dari formulir apa adanya, Agustus 2026. Penulisan nama dan rekening tidak seragam."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor berkas" }
+        - { name: tanggal_daftar, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: nama, type: TEXT, description: "Nama siswa seperti ditulis di formulir", example: "DIMAS  PRASETYO " }
+        - { name: nik, type: TEXT, description: "NIK seperti ditulis di formulir (tidak dicek ke data penduduk)" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: sekolah, type: TEXT, description: "Sekolah asal" }
+        - { name: rekening, type: TEXT, description: "Nomor rekening penerima seperti ditulis (bisa dengan strip, spasi, titik)", example: "7710-0452-31" }
+        - { name: status, type: TEXT, description: "'diterima' atau 'ditolak'" }
+        - { name: diverifikasi_oleh, type: TEXT, description: "Akun pegawai yang memverifikasi berkas", example: "anita.r" }
+    - name: pencairan
+      label: "Pencairan Beasiswa"
+      icon: buku
+      description: "Dana beasiswa yang ditransfer, tahap September 2026 (Rp3.000.000 per siswa)."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor pencairan" }
+        - { name: id_pendaftar, type: INTEGER, key: FK, references: pendaftar_beasiswa.id, description: "Berkas penerima" }
+        - { name: tanggal, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: jumlah, type: INTEGER, description: "Rupiah" }
+        - { name: rekening_tujuan, type: TEXT, description: "Nomor rekening tujuan, disalin dari formulir apa adanya" }
+    - name: rekening
+      label: "Rekening Bank"
+      icon: dokumen
+      description: "Pemilik rekening yang terkait perkara, dari bank lewat perintah pengadilan. Nomor ditulis angka saja."
+      columns:
+        - { name: no_rekening, type: TEXT, key: PK, description: "Nomor rekening, angka saja", example: "7710045231" }
+        - { name: bank, type: TEXT, description: "Nama bank" }
+        - { name: atas_nama, type: TEXT, description: "Nama pemilik rekening (orang atau lembaga)" }
+        - { name: jenis, type: TEXT, description: "'perorangan' atau 'lembaga'" }
+    - name: mutasi_yayasan
+      label: "Mutasi Rekening Yayasan Pelita Ilmu Wiralaga"
+      icon: buku
+      description: "Semua uang masuk dan keluar rekening yayasan, Juli – Oktober 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor urut" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM (WIB)" }
+        - { name: arah, type: TEXT, description: "'masuk' atau 'keluar'" }
+        - { name: jumlah, type: INTEGER, description: "Rupiah" }
+        - { name: rekening_lawan, type: TEXT, key: FK, references: rekening.no_rekening, description: "Rekening pengirim/penerima. NULL untuk tarik tunai dan biaya bank." }
+        - { name: keterangan, type: TEXT, description: "Berita transfer" }
+    - name: pegawai
+      label: "Pegawai Bidang Kesejahteraan Siswa"
+      icon: orang
+      description: "Pegawai Dinas Pendidikan yang mengelola beasiswa, dan akun sistemnya."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor pegawai" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pegawai" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jabatan, type: TEXT, description: "Jabatan" }
+        - { name: akun, type: TEXT, description: "Akun sistem", example: "hendro.s" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif). Siswa yang sah pasti ada di sini."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # Bab mode bukti: SATU kasus. Tidak ada validator; kasus dinilai dari laporan.
+  - id: kasus
+    title: "Satu Wajah, Tujuh Beasiswa"
+    story: { file: story/kasus.md }
+    objective: >
+      Siapa pegawai Dinas Pendidikan yang menikmati uang tujuh beasiswa palsu itu?
+    concepts: [string-fn, group-by, having, join, aggregate, subquery]
+    relatedTables: [pendaftar_beasiswa, pencairan, rekening, mutasi_yayasan, pegawai, penduduk]
+    starterSql: "SELECT nama, nik, tanggal_lahir, rekening FROM pendaftar_beasiswa LIMIT 20;"
+    evidence:
+      - image: bukti/memo-inspektorat.svg
+        caption: "Memo temuan Inspektorat"
+        note: "Dikirim Inspektorat ke DID Jumat lalu."
+        alt: >
+          Memo temuan audit Inspektorat Kota Wiralaga, 6 November 2026, perihal Beasiswa Wiralaga Cerdas
+          tahap September: 412 pencairan, tetapi hanya 405 siswa dikonfirmasi sekolah. Sekolah hanya mengenali
+          siswa yang NIK-nya terdaftar di data kependudukan. DID diminta memeriksa penerima yang terdaftar lebih
+          dari sekali dengan penulisan berbeda. Ditandatangani Auditor Utama Ratih Anggraini. Coretan merah: −7?
+      - image: bukti/tiga-formulir.svg
+        caption: "Tiga formulir, satu wajah"
+        note: "Gilang menjajarkan tiga berkas dari tumpukan Seksi Beasiswa. Pas fotonya sama persis."
+        alt: >
+          Tiga formulir Beasiswa Wiralaga Cerdas berdampingan, masing-masing dengan pas foto yang sama: remaja laki-laki
+          berambut hitam, kemeja putih, latar merah. Nama ditulis Dimas Prasetyo, DIMAS PRASETYO, dan Dimas Prasetya;
+          ketiganya lahir 2008-03-14, tetapi NIK dan sekolahnya berbeda. Nomor rekening penerima ditulis 7710045231,
+          7710-0452-31, dan 771.004.5231.
+      - image: bukti/slip-setoran-gunadi.svg
+        caption: "Bukti transfer Gunadi"
+        note: "Disita bersama map Gunadi Wirasena di Kantor Pertanahan."
+        alt: >
+          Bukti transfer Bank Wiralaga, 08-09-2026 11:40, dari Gunadi Wirasena ke rekening 771-004-5231 atas nama
+          YYS PELITA ILMU WRLG, berita DONASI PENDIDIKAN, jumlah Rp15.000.000.
+      - image: bukti/papan-yayasan.svg
+        caption: "Papan nama Yayasan Pelita Ilmu Wiralaga"
+        note: "Dipotret Gilang di Ruko Niaga Square. Tetangga bilang kantornya hampir tidak pernah buka."
+        alt: >
+          Papan nama hijau Yayasan Pelita Ilmu Wiralaga di depan ruko yang tutup. Pengurus: Ketua Wahono Prabowo,
+          Sekretaris Indah Permatasari, Bendahara Lilis Suryani. Alamat Ruko Niaga Square Blok B-7, penyalur beasiswa pelajar.
+      - image: bukti/daftar-tunjangan-keluarga.svg
+        caption: "Daftar tunjangan keluarga pegawai"
+        note: "Dari Subbagian Kepegawaian Dinas Pendidikan. Data keluarga tidak ada di basis data beasiswa."
+        alt: >
+          Daftar tunjangan keluarga Bidang Kesejahteraan Siswa, per Oktober 2026. Purnama Sidi, Kepala Bidang, istri Sri
+          Wahyuni Purnama, 3 anak. Hendro Susilo, Kepala Seksi Beasiswa, istri Ratna Dewi Anggraini, 2 anak. Anita Rahman,
+          Verifikator, suami Dedi Kurnia, 1 anak. Yusuf Effendi, Verifikator, istri Lilis Suryani, 2 anak. Tari Melinda,
+          Operator Data, belum menikah.
+    hints:
+      - level: 1
+        kind: direction
+        body: >
+          Nomor rekening di ketiga formulir ini ditulis berbeda, tapi angkanya sama. Rapikan dulu penulisan
+          rekening di semua pencairan, lalu hitung: rekening mana yang menerima beasiswa lebih dari sekali?
+          Setelah ketemu pemiliknya, ikuti uangnya: ke mana uang itu keluar sesudah dicairkan?
+        focus: { evidence: 1, x: 3, y: 68, w: 94, h: 12 }
+      - level: 2
+        kind: tables
+        body: >
+          Bersihkan `rekening_tujuan` di `pencairan` dengan `TRIM` dan `REPLACE` (strip, spasi, titik), lalu
+          `GROUP BY` + `HAVING COUNT(*) > 1`. Hasilnya cocokkan ke `rekening`. Di `mutasi_yayasan`, lihat uang
+          `arah = 'keluar'` dan JOIN `rekening_lawan` ke `rekening` untuk tahu penerimanya. Siapa penerima itu
+          bagi pegawai Dinas Pendidikan? Jawabannya ada di salah satu foto.
+        focus: { evidence: 4, x: 3, y: 18, w: 94, h: 70 }
+      - level: 3
+        kind: skeleton
+        body: "Rekening penerima setelah dirapikan, dan berapa kali ia menerima beasiswa:"
+        insertSql: |
+          SELECT REPLACE(REPLACE(REPLACE(TRIM(rekening_tujuan), '-', ''), ' ', ''), '____', '') AS rek_bersih,
+                 COUNT(*) AS kali_cair
+          FROM pencairan
+          GROUP BY rek_bersih
+          HAVING COUNT(*) > ____
+          ORDER BY kali_cair DESC;
+      - level: 4
+        kind: solution
+        body: |
+          - Rekening 7710045231 (Yayasan Pelita Ilmu Wiralaga) menerima tujuh pencairan atas nama "Dimas Prasetyo" dalam berbagai ejaan. NIK ketujuhnya tidak ada di data penduduk.
+          - Sehari kemudian, uang keluar terbesar dari rekening yayasan masuk ke satu orang.
+          - Cari orang itu di daftar tunjangan keluarga. Tulis nama pegawainya di laporan.
+        insertSql: |
+          SELECT r.atas_nama, SUM(m.jumlah) AS total_keluar, COUNT(*) AS kali
+          FROM mutasi_yayasan AS m
+          JOIN rekening AS r ON r.no_rekening = m.rekening_lawan
+          WHERE m.arah = 'keluar'
+          GROUP BY r.atas_nama
+          ORDER BY total_keluar DESC;
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Hendro Susilo"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+    - { table: pegawai, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Ratna Dewi Anggraini", note: "Uangnya memang masuk ke rekening Ratna, tapi ia ibu rumah tangga tanpa akses ke berkas beasiswa. Pertanyaannya: pegawai siapa yang memakai rekening istrinya?" }
+    - { name: "Yusuf Effendi", note: "Istrinya bendahara yayasan dan menerima honor bulanan Rp500.000, tapi Yusuf tidak memverifikasi satu pun berkas Dimas Prasetyo, dan uang beasiswa tidak mengalir ke keluarganya." }
+    - { name: "Lilis Suryani", note: "Bendahara yayasan itu hanya menerima honor pengurus Rp500.000 sebulan, sama dengan pengurus lain." }
+    - { name: "Wahono Prabowo", note: "Ketua yayasan hanya menerima honor pengurus. Ia tidak bekerja di Dinas Pendidikan." }
+    - { name: "Indah Permatasari", note: "Sekretaris yayasan hanya menerima honor pengurus. Ia tidak bekerja di Dinas Pendidikan." }
+    - { name: "Anita Rahman", note: "Anita verifikator, tapi tidak satu pun berkas Dimas Prasetyo lewat tangannya, dan uang yayasan tidak mengalir ke keluarganya." }
+    - { name: "Purnama Sidi", note: "Kepala Bidang tidak memverifikasi berkas dan tidak menerima uang dari yayasan." }
+    - { name: "Tari Melinda", note: "Operator data itu tidak memverifikasi berkas dan tidak menerima uang dari yayasan." }
+    - { name: "Gunadi Wirasena", note: "Gunadi menyetor ke yayasan untuk urusan tanah di Gerbang Timur. Ia tidak menyentuh data beasiswa." }
+    - { name: "Johan Siswanto", note: "Johan pernah menyetor ke yayasan pada Juli, jauh sebelum beasiswa dicairkan. Uang beasiswa tidak mengalir kepadanya." }
+    - { name: "Bramantyo Setiaji", note: "Bramantyo tidak muncul di data beasiswa. Tetap saja, tarik tunai di ATM gedung Pusat Data patut diingat." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: tujuh pencairan ke rekening yayasan, lalu uang keluar terbesar ke rekening keluarga seorang pegawai."
+  arrest:
+    scene: penangkapan-graha-layanan
+    subtitle: "Ejaan bisa diubah, wajah dan nomor rekening tidak. Dua puluh satu juta rupiah kembali ke kas beasiswa. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

@@ -37,6 +37,7 @@ import { MissionPanel } from "@/features/investigasi/components/MissionPanel";
 import { SchemaPanel } from "@/features/investigasi/components/SchemaPanel";
 import { HintPanel } from "@/features/investigasi/components/HintPanel";
 import { ReportModal } from "@/features/investigasi/components/ReportModal";
+import { EvidenceBoard } from "@/features/investigasi/components/EvidenceBoard";
 import { BukuSakuPanel } from "@/features/buku-saku/components/BukuSakuPanel";
 import { NotesDrawer } from "@/features/buku-catatan/components/NotesDrawer";
 import { SaveNoteDialog } from "@/features/buku-catatan/components/SaveNoteDialog";
@@ -600,6 +601,11 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
         <h1 className="-ml-1 min-w-0 truncate font-display text-[22px] font-extrabold uppercase tracking-[0.03em] text-text-primary">
           {manifest.title}
         </h1>
+        {manifest.mode === "bukti" ? (
+          <span className="shrink-0 rounded-md border border-border-subtle px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted">
+            Investigasi bebas · {activeStep.evidence?.length ?? 0} bukti
+          </span>
+        ) : (
         <div
           className="flex shrink-0 items-center gap-1.5"
           role="img"
@@ -621,6 +627,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
             LANGKAH {completedStepIds.size + (completedStepIds.has(activeStep.id) ? 0 : 1)}/{manifest.steps.length}
           </span>
         </div>
+        )}
         <div className="flex-1" />
         <span className="flex shrink-0 items-center gap-2 rounded-lg border border-border-subtle bg-surface-1 px-2.5 py-1.5 font-mono text-[13px] text-text-secondary">
           <span aria-hidden="true">&#9201;</span>
@@ -685,14 +692,18 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
 
       <div className="grid min-h-0 flex-1 grid-cols-[320px_1fr_320px] gap-3 p-3">
         <aside className="overflow-hidden rounded-xl border border-border-subtle bg-surface-1">
-          <MissionPanel
-            steps={manifest.steps}
-            runtimes={steps}
-            completedStepIds={completedStepIds}
-            activeStepId={activeStepId}
-            onSelectStep={setActiveStep}
-            justCompletedStepId={suggestedStepId}
-          />
+          {manifest.mode === "bukti" ? (
+            <EvidenceBoard kasus={activeStep} solved={solved} />
+          ) : (
+            <MissionPanel
+              steps={manifest.steps}
+              runtimes={steps}
+              completedStepIds={completedStepIds}
+              activeStepId={activeStepId}
+              onSelectStep={setActiveStep}
+              justCompletedStepId={suggestedStepId}
+            />
+          )}
         </aside>
 
         <main ref={mainColumnRef} className="flex min-w-0 flex-col gap-3 overflow-hidden">

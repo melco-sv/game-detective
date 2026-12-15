@@ -1,0 +1,165 @@
+formatVersion: 1
+id: s2-ch01-kamera-tidak-pernah-lupa
+slug: kamera-tidak-pernah-lupa
+season: 2
+order: 1
+version: 1.0.0
+locale: id-ID
+title: "Kamera Tidak Pernah Lupa"
+tagline: "Rekaman tilangnya hilang dari sistem. Cetakannya tidak."
+synopsis: >
+  Jumat pagi, sebuah SUV hitam menerobos lampu merah di depan SD Negeri 3 saat siswa menyeberang.
+  Kamera tilang elektronik memotretnya, petugas Dishub sempat mencetak rekamannya, tapi tiga hari
+  kemudian rekaman itu tidak ada lagi di sistem. Platnya hanya terbaca sebagian. Cari mobilnya,
+  lalu cari pemiliknya.
+difficulty: pemula
+estimatedMinutes: 15
+concepts: [select, where, like, order-by]
+engine: sqlite
+# Season 2: investigasi bebas dari foto bukti (docs/04-season-2.md). Hanya membaca data.
+mode: bukti
+violence: none
+setting: { city: Wiralaga, district: "Sekar Melati", date: "2026-09-29", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; memotret bukti dan menulis petunjuk di panel Bantuan" }
+  - { id: nadia, name: "Nadia Pramesti", role: "Kepala Seksi Integritas Data, Pusat Data Kota Wiralaga; membuka akses baca data tilang untuk DID" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/s2ch01.ts (npm run content:seed:s2ch01). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_kendaraan.sql
+    - seed/03_pelanggaran_etle.sql
+  tables:
+    - name: pelanggaran_etle
+      label: "Rekaman Pelanggaran ETLE"
+      icon: buku
+      description: "Rekaman kamera tilang elektronik, 20–28 September 2026. Nomor rekaman berurutan."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor rekaman (berurutan dari semua kamera)" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM:SS (WIB)" }
+        - { name: kamera, type: TEXT, description: "Kode kamera", example: "SMG-02" }
+        - { name: lokasi, type: TEXT, description: "Letak kamera" }
+        - { name: plat, type: TEXT, key: FK, references: kendaraan.plat, description: "Plat kendaraan yang terekam" }
+        - { name: pelanggaran, type: TEXT, description: "Jenis pelanggaran" }
+        - { name: status, type: TEXT, description: "'menunggu konfirmasi', 'terkonfirmasi', atau 'dibayar'" }
+    - name: kendaraan
+      label: "Registrasi Kendaraan"
+      icon: dokumen
+      description: "Kendaraan terdaftar di Kota Wiralaga. Plat ditulis dengan spasi, misalnya WL 1234 AB."
+      columns:
+        - { name: plat, type: TEXT, key: PK, description: "Nomor plat", example: "WL 4821 KD" }
+        - { name: merek, type: TEXT, description: "Merek" }
+        - { name: jenis, type: TEXT, description: "'Sedan', 'SUV', 'Minibus', 'Pikap', atau 'Sepeda motor'" }
+        - { name: warna, type: TEXT, description: "Warna" }
+        - { name: tahun, type: INTEGER, description: "Tahun pembuatan" }
+        - { name: nik_pemilik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pemilik" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # Bab mode bukti: SATU kasus. Tidak ada validator; kasus dinilai dari laporan.
+  - id: kasus
+    title: "Kamera Tidak Pernah Lupa"
+    story: { file: story/kasus.md }
+    objective: >
+      Siapa pemilik SUV hitam yang rekaman pelanggarannya dihapus dari sistem?
+    concepts: [select, where, like, order-by]
+    relatedTables: [pelanggaran_etle, kendaraan, penduduk]
+    starterSql: "SELECT * FROM pelanggaran_etle ORDER BY id LIMIT 20;"
+    evidence:
+      - image: bukti/cetak-etle.svg
+        caption: "Cetakan rekaman ETLE"
+        note: "Dicetak petugas Dishub pada hari kejadian, sebelum rekamannya hilang."
+        alt: >
+          Cetakan rekaman pelanggaran ETLE Dinas Perhubungan Kota Wiralaga nomor 4471. Foto hitam-putih bagian
+          belakang SUV merek Kalingga; sebagian plat tertutup lumpur. Kamera SMG-02, Simpang Melati depan
+          SD Negeri 3, 25-09-2026 06:52:14, menerobos lampu merah, jenis SUV, warna hitam, plat terbaca WL 17?8 R?.
+          Coretan tangan: plat ketutup lumpur.
+      - image: bukti/layar-si-etle.svg
+        caption: "Layar sistem tilang, 28 September"
+        note: "Dipotret Wawan Setiadi, petugas Dishub yang mencetak rekaman itu."
+        alt: >
+          Layar SI-ETLE tanggal 28-09-2026 09:15. Pencarian nomor rekaman 4471 menampilkan pesan merah: Data tidak
+          ditemukan. Keterangan: tanggal 25 data ini masih ada, petugas sendiri yang mencetaknya.
+      - image: bukti/surat-kepala-sekolah.svg
+        caption: "Surat Kepala SD Negeri 3"
+        note: "Surat inilah yang membawa kasus ini ke DID."
+        alt: >
+          Surat Kepala SD Negeri 3 Wiralaga, Sri Rahayu, 28 September 2026: Jumat 25 September sekitar 06.50 sebuah
+          SUV hitam menerobos lampu merah saat siswa menyeberang; tidak ada yang terluka. Rekaman Dishub hilang dari
+          sistem. Satpam sekolah pernah memotret mobil yang mirip.
+      - image: bukti/foto-satpam.svg
+        caption: "Foto satpam sekolah"
+        note: "Lampiran surat kepala sekolah."
+        alt: >
+          SUV hitam merek Kalingga dilihat dari belakang di depan SD Negeri 3, Senin 21 September 06.47. Platnya
+          tertutup rak sepeda. Di kaca belakang ada stiker bulat hijau bertuliskan Warga Kembang Arum. Satpam:
+          mobil ini hampir tiap pagi lewat Simpang Melati.
+    hints:
+      - level: 1
+        kind: direction
+        body: >
+          Cetakan itu punya dua hal yang berguna: nomor rekamannya, dan plat yang terbaca sebagian. Cek dulu apakah
+          nomor rekaman itu benar-benar hilang. Lalu cari semua mobil yang platnya cocok dengan bagian yang terbaca.
+        focus: { evidence: 0, x: 9, y: 82, w: 62, h: 5 }
+      - level: 2
+        kind: tables
+        body: >
+          Di `pelanggaran_etle`, urutkan dengan `ORDER BY id` dan lihat sekitar nomor 4471. Di `kendaraan`, pakai
+          `LIKE` dengan `_` untuk satu karakter yang tidak terbaca, lalu saring `jenis` dan `warna`. Pemiliknya ada
+          di `penduduk` (`nik_pemilik` = `nik`). Kalau tersisa lebih dari satu, perhatikan rekaman sesudah 4471,
+          dan stiker di foto satpam.
+        focus: { evidence: 3, x: 62, y: 42, w: 11, h: 14 }
+      - level: 3
+        kind: skeleton
+        body: "Mobil yang platnya cocok dengan WL 17?8 R? (satu `_` untuk tiap karakter yang tidak terbaca):"
+        insertSql: |
+          SELECT plat, merek, jenis, warna, nik_pemilik
+          FROM kendaraan
+          WHERE plat LIKE 'WL 17_8 R_'
+            AND jenis = '____'
+            AND warna = '____';
+      - level: 4
+        kind: solution
+        body: |
+          - Nomor 4471 tidak ada (`SELECT * FROM pelanggaran_etle WHERE id BETWEEN 4469 AND 4473 ORDER BY id;`). Nomor 4472, tiga menit kemudian, memotret salah satu SUV hitam yang cocok di Bundaran Pelabuhan Lama, jauh dari Simpang Melati.
+          - Jadi SUV hitam yang satunya. Pemiliknya juga tinggal di kelurahan yang tertulis di stiker.
+          - Tulis nama pemiliknya di laporan.
+        insertSql: |
+          SELECT nik, nama, alamat, kelurahan
+          FROM penduduk
+          WHERE nik IN (SELECT nik_pemilik FROM kendaraan
+                        WHERE plat LIKE 'WL 17_8 R_' AND jenis = 'SUV' AND warna = 'Hitam');
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Ronald Siswoyo"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Benny Halim", note: "SUV hitam Benny memang cocok dengan platnya, tapi rekaman 4472 memotret mobil itu di Bundaran Pelabuhan Lama pukul 06.55, tiga menit setelah kejadian. Benny juga tidak tinggal di Kembang Arum." }
+    - { name: "Wawan Setiadi", note: "Wawan petugas Dishub yang mencetak rekaman itu dan melaporkan hilangnya. Tanpa cetakannya, kasus ini tidak ada." }
+    - { name: "Sri Rahayu", note: "Kepala sekolah itu yang melapor ke DID." }
+  defaultWrongNote: "Kendaraan orang ini tidak cocok dengan bukti: SUV hitam, plat WL 17?8 R?, dan stiker Warga Kembang Arum."
+  arrest:
+    scene: penangkapan-kembang-arum
+    subtitle: "Sistemnya bisa lupa, cetakannya tidak. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

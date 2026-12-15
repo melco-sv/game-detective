@@ -106,11 +106,12 @@ describe("SQL konten lolos QueryGuard", () => {
     });
   }
 
-  it("bab mode tulis benar-benar diperiksa dengan izin tulis", () => {
-    const writeDirs = chapterDirs.filter((d) =>
-      collectChapterSql(path.join(CONTENT_DIR, d)).some((c) => c.options.allowWrite?.length)
-    );
-    expect(writeDirs).toContain("s2-01-berkas-yang-tak-pernah-tercatat");
+  it("izin tulis hanya dipakai di bab ber-sandbox", () => {
+    for (const d of chapterDirs) {
+      const source = parseYaml(readFileSync(path.join(CONTENT_DIR, d, "chapter.yaml"), "utf-8")) as { sandbox?: unknown };
+      const usesWrite = collectChapterSql(path.join(CONTENT_DIR, d)).some((c) => c.options.allowWrite?.length);
+      expect(usesWrite, d).toBe(source.sandbox !== undefined);
+    }
     // SQL tulis yang sama ditolak guard baca: pemeriksaan di atas tidak lolos "kebetulan".
     expect(checkQueryGuard("INSERT INTO aduan SELECT * FROM register_loket").ok).toBe(false);
   });

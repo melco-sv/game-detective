@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" role="img">
+  <rect width="760" height="520" rx="18" fill="#1f2228"/>
+  <rect x="40" y="36" width="680" height="410" rx="8" fill="#0f1115" stroke="#3a3f48" stroke-width="10"/>
+  <rect x="50" y="46" width="660" height="390" fill="#eef2f7"/>
+  <rect x="50" y="46" width="660" height="44" fill="#1d4e89"/>
+  <text x="70" y="75" font-family="'Segoe UI', Arial, sans-serif" font-size="16" font-weight="700" fill="#fff">SI-ETLE · Sistem Tilang Elektronik Kota Wiralaga</text>
+  <text x="690" y="75" text-anchor="end" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#cfe0f5">28-09-2026 09:15</text>
+  <text x="80" y="130" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#333">Cari pelanggaran</text>
+  <rect x="80" y="144" width="380" height="40" rx="4" fill="#fff" stroke="#9aa6b5"/>
+  <text x="96" y="170" font-family="'Courier New', Courier, monospace" font-size="17" fill="#111">Nomor rekaman: 4471</text>
+  <rect x="476" y="144" width="110" height="40" rx="4" fill="#1d4e89"/>
+  <text x="531" y="170" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#fff">Cari</text>
+  <rect x="80" y="214" width="600" height="110" rx="6" fill="#fdecea" stroke="#e3a29b"/>
+  <text x="380" y="258" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="22" font-weight="800" fill="#a1261b">Data tidak ditemukan</text>
+  <text x="380" y="290" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#6b2a24">Nomor rekaman 4471 tidak ada di basis data.</text>
+  <text x="80" y="372" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#555">Pengguna: wawan.s (Dishub)</text>
+  <rect x="0" y="462" width="760" height="58" fill="#2c3038"/>
+  <text x="40" y="486" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#e4e6ea">Dipotret Wawan Setiadi, petugas Dishub:</text>
+  <text x="40" y="507" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#e4e6ea">"Tanggal 25 data ini masih ada. Saya sendiri yang mencetaknya."</text>
+</svg>

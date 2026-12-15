@@ -4,6 +4,7 @@ import type { CompiledStep } from "@/engine/content/manifest";
 import type { StepRuntime } from "@/stores/investigation";
 import { StoryMarkdown } from "@/components/story-markdown";
 import { isStepSelectable } from "@/engine/progress/step-navigation";
+import { EvidenceGallery } from "./Evidence";
 
 // Panel Misi (docs/03-design.md §3.5, §4.4), redesign "daftar misi" ala game
 // (design/redesign/investigasi.html): arahan Kepala Unit di atas, daftar
@@ -115,6 +116,14 @@ export function MissionPanel({
                   <p className="mx-3.5 mt-2.5 rounded-md border-[1.5px] border-dashed border-paper-line px-3 py-2.5 text-[13px] font-semibold leading-normal">
                     {step.objective}
                   </p>
+                  {step.evidence ? (
+                    <div className="mx-3.5 mt-2.5">
+                      <p className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-paper-muted">
+                        Bukti &middot; klik untuk memperbesar
+                      </p>
+                      <EvidenceGallery items={step.evidence} />
+                    </div>
+                  ) : null}
                   <div className="flex flex-wrap gap-1.5 px-3.5 pb-3.5 pt-2.5">
                     {step.concepts.map((c) => (
                       <span key={c} className="rounded bg-on-paper px-2 py-0.5 font-mono text-[11px] uppercase text-paper">

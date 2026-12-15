@@ -1,0 +1,180 @@
+formatVersion: 1
+id: s2-ch02-meteran-yang-berjalan-mundur
+slug: meteran-yang-berjalan-mundur
+season: 2
+order: 2
+version: 1.0.0
+locale: id-ID
+title: "Meteran yang Berjalan Mundur"
+tagline: "Meterannya jelas terbaca. Tagihannya bilang tidak."
+synopsis: >
+  Pemakaian air pelanggan niaga PDAM Tirta Wiralaga anjlok sejak Juli, padahal rumah makan dan
+  laundry tetap ramai. Di tagihan, meteran mereka dicatat "taksiran: tidak terbaca". Gilang memotret
+  meterannya sendiri: bersih, terbaca jelas, dan angkanya jauh di atas tagihan. Cari petugas yang
+  mencatatnya.
+difficulty: pemula
+estimatedMinutes: 20
+concepts: [select, where, join, group-by, aggregate]
+engine: sqlite
+# Season 2: investigasi bebas dari foto bukti (docs/04-season-2.md). Hanya membaca data.
+mode: bukti
+violence: none
+setting: { city: Wiralaga, district: "Niagaraya", date: "2026-10-01", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; memotret bukti dan menulis petunjuk di panel Bantuan" }
+  - { id: nadia, name: "Nadia Pramesti", role: "Kepala Seksi Integritas Data, Pusat Data Kota Wiralaga; membuka akses baca data PDAM untuk DID" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/s2ch02.ts (npm run content:seed:s2ch02). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_petugas_catat.sql
+    - seed/03_pelanggan.sql
+    - seed/04_catat_meter.sql
+  tables:
+    - name: catat_meter
+      label: "Catatan Meter Bulanan"
+      icon: buku
+      description: "Angka meteran yang dicatat petugas setiap bulan, Mei–September 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor catatan" }
+        - { name: no_pelanggan, type: TEXT, key: FK, references: pelanggan.no_pelanggan, description: "Pelanggan" }
+        - { name: bulan, type: TEXT, description: "YYYY-MM" }
+        - { name: angka_meter, type: INTEGER, description: "Angka meter yang dicatat (m³)" }
+        - { name: pemakaian_m3, type: INTEGER, description: "Pemakaian bulan itu (m³), dasar tagihan" }
+        - { name: kode, type: TEXT, description: "'N' normal, 'T' taksiran (meter tidak terbaca), 'K' rumah kosong" }
+        - { name: kode_petugas, type: TEXT, key: FK, references: petugas_catat.kode, description: "Petugas yang mencatat" }
+    - name: pelanggan
+      label: "Pelanggan PDAM"
+      icon: dokumen
+      description: "Pelanggan PDAM Tirta Wiralaga."
+      columns:
+        - { name: no_pelanggan, type: TEXT, key: PK, description: "Nomor pelanggan", example: "P-0312" }
+        - { name: nama, type: TEXT, description: "Nama pelanggan atau usaha" }
+        - { name: jenis, type: TEXT, description: "'rumah tangga' atau 'niaga'" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan" }
+    - name: petugas_catat
+      label: "Petugas Catat Meter"
+      icon: orang
+      description: "Petugas PDAM yang membaca meteran, dan wilayahnya."
+      columns:
+        - { name: kode, type: TEXT, key: PK, description: "Kode petugas", example: "PC-01" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK petugas" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: wilayah, type: TEXT, description: "Kelurahan yang dibaca petugas ini" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # Bab mode bukti: SATU kasus. Tidak ada validator; kasus dinilai dari laporan.
+  - id: kasus
+    title: "Meteran yang Berjalan Mundur"
+    story: { file: story/kasus.md }
+    objective: >
+      Siapa petugas yang mencatat meteran pelanggan niaga sebagai "tidak terbaca"?
+    concepts: [select, where, join, group-by, aggregate]
+    relatedTables: [catat_meter, pelanggan, petugas_catat, penduduk]
+    starterSql: "SELECT * FROM catat_meter WHERE no_pelanggan = 'P-0312';"
+    evidence:
+      - image: bukti/meteran-rm.svg
+        caption: "Meteran RM Dapur Sari Rasa"
+        note: "Dipotret Gilang sehari sebelum briefing."
+        alt: >
+          Meteran air PDAM Tirta Wiralaga nomor pelanggan P-0312, RM Dapur Sari Rasa, menunjukkan angka 04370 m³.
+          Kaca meteran bersih dan tidak tertutup apa pun. Dipotret Rabu 30 September 10.20.
+      - image: bukti/tagihan-rm.svg
+        caption: "Tagihan September RM Dapur Sari Rasa"
+        note: "Diberikan pemilik rumah makan kepada Gilang."
+        alt: >
+          Tagihan rekening air September 2026, pelanggan P-0312 RM Dapur Sari Rasa, golongan niaga. Angka meter akhir
+          jauh di bawah angka di meteran, pemakaian hanya beberapa meter kubik, kode T: taksiran (meter tidak terbaca).
+          Coretan tangan: biasanya sekitar 190 m³ sebulan.
+      - image: bukti/meteran-laundry.svg
+        caption: "Meteran Laundry Kilat Bersih"
+        note: "Dipotret Gilang di hari yang sama."
+        alt: >
+          Meteran air nomor pelanggan P-0302, Laundry Kilat Bersih, menunjukkan angka 04129 m³. Kaca meteran bersih.
+          Dipotret Rabu 30 September 11.05.
+      - image: bukti/memo-pdam.svg
+        caption: "Memo internal PDAM"
+        note: "Ditempel di ruang petugas catat meter."
+        alt: >
+          Memo internal PDAM Tirta Wiralaga, 29 September 2026, kepada seluruh petugas catat meter: pemakaian tercatat
+          pelanggan niaga September turun dibanding Juni. Kode T hanya boleh dipakai bila meter benar-benar tidak dapat
+          dibaca. Pengecualian: Agustus–September meteran di Kelurahan Kali Jernih terendam banjir; taksiran di sana
+          sudah disetujui.
+    hints:
+      - level: 1
+        kind: direction
+        body: >
+          Meteran di foto jelas terbaca, tapi tagihannya memakai kode taksiran. Lihat dulu catatan bulanan rumah makan
+          itu: kapan kode taksiran mulai muncul, dan siapa yang mencatatnya? Lalu cek apakah pelanggan niaga lain
+          mengalami hal yang sama.
+        focus: { evidence: 1, x: 11, y: 46, w: 78, h: 9 }
+      - level: 2
+        kind: tables
+        body: >
+          `catat_meter` menyimpan `kode` dan `kode_petugas` setiap bulan. Gabungkan dengan `pelanggan` (lewat
+          `no_pelanggan`) supaya bisa menyaring `jenis = 'niaga'`, lalu hitung kode `'T'` per petugas dengan
+          `GROUP BY` dan `COUNT(*)`. Nama petugas ada di `petugas_catat`. Ingat pengecualian di memo.
+        focus: { evidence: 3, x: 10, y: 55, w: 80, h: 10 }
+      - level: 3
+        kind: skeleton
+        body: "Jumlah catatan taksiran per petugas, hanya untuk pelanggan niaga:"
+        insertSql: |
+          SELECT c.kode_petugas, COUNT(*) AS jumlah_taksiran
+          FROM catat_meter AS c
+          JOIN pelanggan AS p ON p.no_pelanggan = c.no_pelanggan
+          WHERE c.kode = 'T' AND p.jenis = '____'
+          GROUP BY c.kode_petugas
+          ORDER BY jumlah_taksiran DESC;
+      - level: 4
+        kind: solution
+        body: |
+          - Kode T terbanyak secara keseluruhan memang milik petugas Kali Jernih, tapi itu taksiran banjir yang disetujui dan semuanya rumah tangga.
+          - Untuk pelanggan niaga, hampir semua kode T dicatat satu petugas, termasuk rumah makan dan laundry di foto, sejak Juli.
+          - Tulis nama petugas itu di laporan.
+        insertSql: |
+          SELECT c.kode_petugas, t.nama, COUNT(*) AS jumlah_taksiran
+          FROM catat_meter AS c
+          JOIN pelanggan AS p ON p.no_pelanggan = c.no_pelanggan
+          JOIN petugas_catat AS t ON t.kode = c.kode_petugas
+          WHERE c.kode = 'T' AND p.jenis = 'niaga'
+          GROUP BY c.kode_petugas, t.nama
+          ORDER BY jumlah_taksiran DESC;
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Joko Pramono"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+    - { table: petugas_catat, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Heru Kristanto", note: "Heru memang mencatat kode T paling banyak, tapi itu meteran Kali Jernih yang terendam banjir: taksiran yang disetujui, semuanya rumah tangga, dan besarnya wajar." }
+    - { name: "Siti Aminah", note: "Hampir semua catatan Siti normal. Ia tidak membaca meteran di Niagaraya dan Candrawati." }
+    - { name: "Rini Astuti", note: "Hampir semua catatan Rini normal. Ia tidak membaca meteran di Niagaraya dan Candrawati." }
+    - { name: "Bayu Firmansyah", note: "Hampir semua catatan Bayu normal. Ia tidak membaca meteran di Niagaraya dan Candrawati." }
+    - { name: "Lestari Handayani", note: "Hampir semua catatan Lestari normal. Ia tidak membaca meteran di Niagaraya dan Candrawati." }
+  defaultWrongNote: "Orang ini tidak mencatat meteran rumah makan dan laundry di foto."
+  arrest:
+    scene: penangkapan-kantor-pdam
+    subtitle: "Meteran tidak bisa berbohong, catatannya bisa. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

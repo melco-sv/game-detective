@@ -6,6 +6,7 @@ import type { HintLevel, ScoringSpec } from "@/engine/content/types";
 import { gateTimeOpensAt, isGateOpen, type HintState } from "@/engine/hints/machine";
 import { deobfuscateText } from "@/engine/content/obfuscate";
 import { StoryMarkdown } from "@/components/story-markdown";
+import { FocusedEvidence } from "./Evidence";
 
 // Sistem Bantuan 4 level (docs/02-arsitektur.md §7; docs/03-design.md §3.6).
 // Gerbang vs tawaran: panel ini hanya menampilkan gerbang (kapan BOLEH
@@ -132,6 +133,9 @@ export function HintPanel({
             {revealed ? (
               <div className="mt-2 text-sm text-text-secondary">
                 <StoryMarkdown text={body} className="prose prose-sm prose-invert max-w-none" />
+                {hint.focus && step?.evidence?.[hint.focus.evidence ?? 0] ? (
+                  <FocusedEvidence evidence={step.evidence[hint.focus.evidence ?? 0]!} focus={hint.focus} />
+                ) : null}
                 {insertSql ? (
                   <button
                     type="button"

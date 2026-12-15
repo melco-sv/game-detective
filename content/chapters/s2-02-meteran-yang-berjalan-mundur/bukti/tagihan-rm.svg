@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 570 700" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".5"/>
+    </filter></defs>
+  <rect width="570" height="700" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(-1 285 350)" filter="url(#bayang)">
+    <rect x="36" y="34" width="498" height="630" fill="#fbfbf8"/>
+    <rect x="36" y="34" width="498" height="70" fill="#2a5aa0"/>
+    <text x="70" y="66" font-family="'Segoe UI', Arial, sans-serif" font-size="18" font-weight="800" fill="#fff">PDAM TIRTA WIRALAGA</text>
+    <text x="70" y="90" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#d7e4f7">Tagihan Rekening Air · September 2026</text>
+    <text x="70" y="146" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#444">No. pelanggan</text>
+    <text x="500" y="146" text-anchor="end" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#111">P-0312</text>
+    <text x="70" y="174" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#444">Nama</text>
+    <text x="500" y="174" text-anchor="end" font-family="'Courier New', Courier, monospace" font-size="16"  fill="#111">RM Dapur Sari Rasa</text>
+    <text x="70" y="202" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#444">Golongan</text>
+    <text x="500" y="202" text-anchor="end" font-family="'Courier New', Courier, monospace" font-size="16"  fill="#111">Niaga</text>
+    <line x1="70" y1="224" x2="500" y2="224" stroke="#ccc" stroke-dasharray="4 4"/>
+    <text x="70" y="256" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#444">Angka meter awal (Agustus)</text>
+    <text x="500" y="256" text-anchor="end" font-family="'Courier New', Courier, monospace" font-size="16"  fill="#111">03831</text>
+    <text x="70" y="284" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#444">Angka meter akhir (September)</text>
+    <text x="500" y="284" text-anchor="end" font-family="'Courier New', Courier, monospace" font-size="16"  fill="#111">03836</text>
+    <text x="70" y="312" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#444">Pemakaian</text>
+    <text x="500" y="312" text-anchor="end" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#111">5 m³</text>
+    <rect x="70" y="332" width="430" height="44" rx="4" fill="#fff4d6" stroke="#e0b84a"/>
+    <text x="84" y="360" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#6b5310">Kode T: taksiran (meter tidak terbaca)</text>
+    <line x1="70" y1="400" x2="500" y2="400" stroke="#ccc" stroke-dasharray="4 4"/>
+    <text x="70" y="432" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#444">Tarif niaga (Rp12.500/m³)</text>
+    <text x="500" y="432" text-anchor="end" font-family="'Courier New', Courier, monospace" font-size="16"  fill="#111">Rp62.500</text>
+    <text x="70" y="460" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#444">Biaya beban</text>
+    <text x="500" y="460" text-anchor="end" font-family="'Courier New', Courier, monospace" font-size="16"  fill="#111">Rp25.000</text>
+    <text x="70" y="500" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#444">TOTAL</text>
+    <text x="500" y="500" text-anchor="end" font-family="'Courier New', Courier, monospace" font-size="16" font-weight="700" fill="#111">Rp87.500</text>
+    <text x="70" y="560" font-family="'Segoe UI', Arial, sans-serif" font-size="12" fill="#777">Bayar sebelum 20 Oktober 2026.</text>
+    <g transform="rotate(-6 380 610)">
+      <text x="300" y="616" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-size="17" fill="#b3261e">biasanya ±190 m³ sebulan</text>
+    </g>
+  </g>
+</svg>

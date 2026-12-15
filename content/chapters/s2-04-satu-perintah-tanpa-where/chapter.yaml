@@ -1,0 +1,234 @@
+formatVersion: 1
+id: s2-ch04-satu-perintah-tanpa-where
+slug: satu-perintah-tanpa-where
+season: 2
+order: 4
+version: 1.0.0
+locale: id-ID
+title: "Satu Perintah Tanpa WHERE"
+tagline: "Semua inspeksi Tirtamaya Residence mendadak selesai. Katanya cuma salah ketik."
+synopsis: >
+  Inspeksi atas aduan warga Griya Tirtamaya baru dijadwalkan. Semalam sebelum hari pertama, semua
+  jadwal inspeksi Tirtamaya Residence berubah menjadi "selesai, Layak", dan pemancangan kembali
+  berjalan. Dinas Penataan Bangunan menyebutnya salah ketik operator: satu UPDATE tanpa WHERE.
+  Baca foto-foto bukti, uji alasan itu di database, lalu temukan siapa yang sebenarnya duduk di
+  depan terminal malam itu.
+difficulty: menengah
+estimatedMinutes: 35
+concepts: [join, subquery, date-time, group-by, between]
+engine: sqlite
+# Season 2: investigasi bebas dari foto bukti (docs/04-season-2.md). Hanya membaca data.
+mode: bukti
+violence: none
+setting: { city: Wiralaga, district: "Tirtamaya", date: "2026-10-14", timezone: WIB }
+characters:
+  - { id: laras, name: "Bu Laras Wibisono", role: "Kepala Unit, Divisi Investigasi Data" }
+  - { id: gilang, name: "Gilang", role: "Analis Data; memotret bukti dan menulis petunjuk di panel Bantuan" }
+  - { id: nadia, name: "Nadia Pramesti", role: "Kepala Seksi Integritas Data, Pusat Data Kota Wiralaga; membuka akses baca basis data Dinas Penataan Bangunan untuk DID" }
+
+database:
+  schema: schema.sql
+  # Dihasilkan oleh scripts/seed/s2ch04.ts (npm run content:seed:s2ch04). Jangan diedit manual.
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pegawai.sql
+    - seed/03_proyek.sql
+    - seed/04_jadwal_inspeksi.sql
+    - seed/05_log_perubahan.sql
+    - seed/06_akses_ruang.sql
+  tables:
+    - name: jadwal_inspeksi
+      label: "Jadwal Inspeksi Bangunan"
+      icon: dokumen
+      description: "Jadwal inspeksi Dinas Penataan Bangunan, Agustus – November 2026, sesuai isinya pagi ini (Rabu 14 Oktober)."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor jadwal" }
+        - { name: id_proyek, type: INTEGER, key: FK, references: proyek.id, description: "Proyek yang diinspeksi" }
+        - { name: rujukan, type: TEXT, description: "Nomor aduan pemicu inspeksi, atau 'rutin'", example: "TT-L3-0915-01" }
+        - { name: tanggal_rencana, type: TEXT, description: "Tanggal inspeksi (YYYY-MM-DD)" }
+        - { name: id_inspektur, type: INTEGER, key: FK, references: pegawai.id, description: "Inspektur yang ditugaskan" }
+        - { name: status, type: TEXT, description: "'dijadwalkan', 'selesai', atau 'ditunda'" }
+        - { name: hasil, type: TEXT, description: "Hasil inspeksi. NULL bila belum dilaksanakan.", example: "Layak" }
+        - { name: lokasi_berkas, type: TEXT, description: "Rak tempat berkas fisik disimpan", example: "Rak B-11" }
+    - name: log_perubahan
+      label: "Log Perubahan Data"
+      icon: buku
+      description: "Setiap nilai yang berubah di jadwal_inspeksi tercatat di sini, satu baris per kolom yang berubah."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor urut" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM (WIB)" }
+        - { name: akun_db, type: TEXT, description: "Akun basis data yang menjalankan perubahan", example: "fikri.r" }
+        - { name: terminal, type: TEXT, description: "Terminal asal perubahan", example: "DPB-INSP-01" }
+        - { name: tabel, type: TEXT, description: "Tabel yang diubah" }
+        - { name: id_baris, type: INTEGER, description: "id baris yang diubah (untuk jadwal_inspeksi: jadwal_inspeksi.id)" }
+        - { name: kolom, type: TEXT, description: "Kolom yang diubah", example: "status" }
+        - { name: nilai_lama, type: TEXT, description: "Nilai sebelum diubah" }
+        - { name: nilai_baru, type: TEXT, description: "Nilai sesudah diubah" }
+    - name: proyek
+      label: "Proyek Bangunan"
+      icon: peta
+      description: "Proyek bangunan yang diawasi Dinas Penataan Bangunan."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor proyek" }
+        - { name: nama, type: TEXT, description: "Nama proyek", example: "Tirtamaya Residence" }
+        - { name: pengembang, type: TEXT, description: "Perusahaan pengembang" }
+        - { name: kelurahan, type: TEXT, description: "Lokasi" }
+        - { name: jenis, type: TEXT, description: "Jenis bangunan" }
+    - name: pegawai
+      label: "Pegawai Dinas Penataan Bangunan"
+      icon: orang
+      description: "Pegawai dinas dan akun basis data pribadinya."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor pegawai" }
+        - { name: nik, type: TEXT, key: FK, references: penduduk.nik, description: "NIK pegawai" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jabatan, type: TEXT, description: "Jabatan" }
+        - { name: akun, type: TEXT, description: "Akun basis data pribadi. NULL = tidak punya akun.", example: "rendi.s" }
+    - name: akses_ruang
+      label: "Tap Kartu Akses"
+      icon: peta
+      description: "Tap kartu pegawai di pintu-pintu kantor Dinas Penataan Bangunan, 1–13 Oktober 2026."
+      columns:
+        - { name: id, type: INTEGER, key: PK, description: "Nomor tap" }
+        - { name: waktu, type: TEXT, description: "YYYY-MM-DD HH:MM (WIB)" }
+        - { name: id_pegawai, type: INTEGER, key: FK, references: pegawai.id, description: "Pemilik kartu" }
+        - { name: pintu, type: TEXT, description: "Pintu yang dilewati", example: "Pintu Utama" }
+        - { name: arah, type: TEXT, description: "'masuk' atau 'keluar'" }
+    - name: penduduk
+      label: "Data Penduduk"
+      icon: orang
+      description: "Data kependudukan Kota Wiralaga (fiktif)."
+      columns:
+        - { name: nik, type: TEXT, key: PK, description: "Nomor Induk Kependudukan (fiktif)" }
+        - { name: nama, type: TEXT, description: "Nama lengkap" }
+        - { name: jenis_kelamin, type: TEXT, description: "'L' atau 'P'" }
+        - { name: tanggal_lahir, type: TEXT, description: "YYYY-MM-DD" }
+        - { name: pekerjaan, type: TEXT, description: "Pekerjaan" }
+        - { name: alamat, type: TEXT, description: "Alamat" }
+        - { name: kelurahan, type: TEXT, description: "Kelurahan di Wiralaga" }
+
+briefing: { file: story/briefing.md }
+
+steps:
+  # Bab mode bukti: SATU kasus. Tidak ada validator; kasus dinilai dari laporan.
+  - id: kasus
+    title: "Satu Perintah Tanpa WHERE"
+    story: { file: story/kasus.md }
+    objective: >
+      Siapa yang mengubah semua jadwal inspeksi Tirtamaya Residence menjadi "selesai" malam itu?
+    concepts: [join, subquery, date-time, group-by, between]
+    relatedTables: [jadwal_inspeksi, log_perubahan, proyek, pegawai, akses_ruang, penduduk]
+    starterSql: "SELECT * FROM log_perubahan ORDER BY waktu DESC LIMIT 30;"
+    evidence:
+      - image: bukti/layar-jadwal-fikri.svg
+        caption: "Layar HP inspektur Fikri Ramadhan"
+        note: "Dikirim Fikri ke Bu Laras Rabu pagi, sebelum ia berangkat ke Tirtamaya."
+        alt: >
+          Tangkapan layar aplikasi SiPantau DPB, Jadwal Inspeksi Saya milik Fikri Ramadhan, difilter proyek
+          Tirtamaya Residence mulai Rabu 14 Oktober 2026. Semua jadwal, baik inspeksi aduan TT-L3 maupun
+          inspeksi rutin, berstatus SELESAI dengan hasil Layak. Kertas tempel di sampingnya: "Saya belum
+          berangkat ke satu pun! Pagi ini pemancangan jalan lagi. — Fikri".
+      - image: bukti/surat-kepala-bidang.svg
+        caption: "Surat Kepala Bidang Pengawasan Bangunan"
+        note: "Tiba di kantor DID Selasa sore, sebelum ada yang bertanya."
+        alt: >
+          Surat Dinas Penataan Bangunan bertanggal 13 Oktober 2026 dari Kepala Bidang Pengawasan Bangunan,
+          Hartono Wirawan, kepada Kepala Unit DID. Berdasarkan laporan Kepala Seksi Pengawasan, status jadwal
+          berubah karena kesalahan ketik operator data pada Senin sore 12 Oktober 2026. Kalimat yang disorot:
+          satu perintah UPDATE dijalankan tanpa WHERE, sehingga SEMUA jadwal inspeksi yang belum dilaksanakan
+          ikut berubah menjadi selesai. Tidak ada unsur kesengajaan; operatornya sudah ditegur.
+      - image: bukti/inventaris-terminal.svg
+        caption: "Inventaris terminal basis data"
+        note: "Lembar inventaris Subbagian Umum, dipotret Gilang. Ruangan tiap terminal tidak ada di database."
+        alt: >
+          Tabel inventaris terminal basis data Dinas Penataan Bangunan per 1 Oktober 2026. DPB-INSP-01, 02, 03
+          di Ruang Inspektur Lt. 1 (pengguna para inspektur); DPB-OPS-03 di Ruang Operator Lt. 1 (Wina Kartika);
+          DPB-OPS-04 di Ruang Operator Lt. 1 (Rendi Saputra); DPB-ARSIP-01 di Loket Arsip Lt. 1 dan DPB-ARSIP-02
+          di Ruang Arsip Lt. 2, keduanya dipakai bersama dengan akun svc_arsip. Catatan: terminal hanya bisa
+          dipakai dari dalam gedung; setiap perubahan tercatat dengan akun dan terminal asalnya.
+      - image: bukti/berita-acara-svc-arsip.svg
+        caption: "Berita acara sandi akun svc_arsip"
+        note: "Ditemukan di lemari Staf TI. Akun layanan tidak terhubung ke satu orang."
+        alt: >
+          Berita acara serah terima kata sandi akun layanan basis data svc_arsip, untuk mencatat lokasi rak
+          berkas inspeksi, Senin 6 Juli 2026. Kata sandi hanya boleh diketahui oleh empat orang yang memaraf:
+          Agus Salim (Staf TI), Yudha Prakoso (Kepala Seksi Pengawasan), Mirna Lestari (Kepala Subbagian Umum
+          dan Arsip), dan Rendi Saputra (Operator Data). Dicap RAHASIA.
+      - image: bukti/pintu-ruang-arsip.svg
+        caption: "Pintu Ruang Arsip Lt. 2"
+        note: "Dipotret Gilang dari lorong dan dari dalam ruangan."
+        alt: >
+          Kiri: pintu RUANG ARSIP lantai 2 dari lorong, dengan pembaca kartu TAP MASUK dan tulisan "Pintu
+          terkunci otomatis. Masuk DAN keluar wajib tap kartu." Kanan: sisi dalam pintu dengan pembaca kartu
+          TAP KELUAR dan tulisan "Tercatat: nama, pintu, arah, jam", serta meja dengan satu komputer berlabel
+          DPB-ARSIP-02, satu-satunya terminal di Ruang Arsip Lt. 2.
+    hints:
+      - level: 1
+        kind: direction
+        body: >
+          Uji dulu klaim surat ini. Kalau benar UPDATE tanpa WHERE, jadwal SEMUA proyek yang belum dilaksanakan
+          ikut berubah. Lihat `log_perubahan` pada malam itu: baris mana saja yang berubah, dengan akun apa,
+          dari terminal mana? Kalau hanya satu proyek yang tersentuh, itu bukan salah ketik.
+        focus: { evidence: 1, x: 8, y: 47, w: 84, h: 11 }
+      - level: 2
+        kind: tables
+        body: >
+          Akun bersama tidak menunjuk ke orang, tapi terminal menunjuk ke ruangan. Cari ruangan terminal itu
+          di foto inventaris. Pintunya mencatat `arah` 'masuk' dan 'keluar' di `akses_ruang`: siapa yang tap
+          masuk sebelum jam perubahan dan baru tap keluar sesudahnya? Cocokkan dengan daftar pemegang sandi.
+        focus: { evidence: 4, x: 32, y: 36, w: 16, h: 56 }
+      - level: 3
+        kind: skeleton
+        body: "Untuk setiap tap masuk Ruang Arsip hari itu, cari tap keluar pertama sesudahnya:"
+        insertSql: |
+          SELECT p.nama, r.waktu AS masuk,
+                 (SELECT MIN(k.waktu) FROM akses_ruang AS k
+                   WHERE k.id_pegawai = r.id_pegawai AND k.pintu = r.pintu
+                     AND k.arah = 'keluar' AND k.waktu > r.waktu) AS keluar
+          FROM akses_ruang AS r
+          JOIN pegawai AS p ON p.id = r.id_pegawai
+          WHERE r.pintu = '____'
+            AND r.arah = 'masuk'
+            AND r.waktu BETWEEN '____' AND '____'
+          ORDER BY keluar DESC;
+      - level: 4
+        kind: solution
+        body: |
+          - Perubahan Senin 12 Oktober pukul 19.42 hanya menyentuh jadwal Tirtamaya Residence: perintahnya memakai WHERE.
+          - Akunnya `svc_arsip`, terminalnya DPB-ARSIP-02, satu-satunya terminal di Ruang Arsip Lt. 2.
+          - Pukul 19.42 hanya dua orang yang masih di dalam ruangan. Hanya satu dari mereka yang memegang sandi `svc_arsip`. Tulis namanya di laporan.
+        insertSql: |
+          SELECT p.nama, p.jabatan, r.waktu AS masuk,
+                 (SELECT MIN(k.waktu) FROM akses_ruang AS k
+                   WHERE k.id_pegawai = r.id_pegawai AND k.pintu = r.pintu
+                     AND k.arah = 'keluar' AND k.waktu > r.waktu) AS keluar
+          FROM akses_ruang AS r
+          JOIN pegawai AS p ON p.id = r.id_pegawai
+          WHERE r.pintu = 'Ruang Arsip Lt. 2'
+            AND r.arah = 'masuk'
+            AND r.waktu BETWEEN '2026-10-12 00:00' AND '2026-10-12 19:42'
+          ORDER BY keluar DESC;
+
+report:
+  suspects:
+    - id: tersangka
+      label: "Nama Tersangka"
+      answers: ["Yudha Prakoso"]
+  identity:
+    - { table: penduduk, key: nik, name: nama }
+    - { table: pegawai, key: nik, name: nama }
+  lookup: { table: penduduk, column: nama }
+  wrongSuspectNotes:
+    - { name: "Rendi Saputra", note: "Surat menyalahkan operator, tapi perubahan terakhir Rendi sore itu pukul 16.31 dari terminalnya sendiri dengan akunnya sendiri. Ia keluar Ruang Arsip pukul 17.05 dan pulang pukul 17.12." }
+    - { name: "Mirna Lestari", note: "Mirna memegang sandi svc_arsip dan berada di Ruang Arsip malam itu, tapi kartunya tap keluar pukul 19.18, sebelum perubahan terjadi." }
+    - { name: "Agus Salim", note: "Agus memegang sandi svc_arsip, tapi kartunya tidak tap di pintu mana pun pada 12 Oktober. Ia tidak ada di gedung." }
+    - { name: "Sukardi Wiyono", note: "Satpam itu memang ada di Ruang Arsip pukul 19.42 saat patroli, tapi ia tidak punya akun dan bukan pemegang sandi svc_arsip." }
+    - { name: "Sumarni Rahayu", note: "Petugas kebersihan itu keluar dari Ruang Arsip pukul 19.14 dan tidak punya akses ke basis data." }
+    - { name: "Fikri Ramadhan", note: "Fikri sempat ke Ruang Arsip sore itu, tapi keluar pukul 18.30. Dialah yang melapor bahwa jadwalnya berubah." }
+    - { name: "Hartono Wirawan", note: "Kepala Bidang menandatangani surat berdasarkan laporan bawahannya. Kartunya tap keluar gedung pukul 16.30." }
+    - { name: "Bramantyo Setiaji", note: "Bramantyo tidak muncul di data Dinas Penataan Bangunan. Tetap saja, cara kerja akun bersama ini patut diingat." }
+  defaultWrongNote: "Orang ini tidak cocok dengan rantai bukti: akun svc_arsip dari terminal DPB-ARSIP-02 pukul 19.42, siapa yang masih di dalam Ruang Arsip, dan siapa yang memegang sandinya."
+  arrest:
+    scene: penangkapan-graha-layanan
+    subtitle: "Akun bersama menyembunyikan nama, tapi pintu mencatat siapa yang masih di dalam. Inspeksi Tirtamaya Residence dijadwalkan ulang. Kerja bagus, Penyidik."
+    epilogue: { file: story/epilog.md }

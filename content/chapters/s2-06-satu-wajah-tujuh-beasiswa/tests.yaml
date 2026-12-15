@@ -1,0 +1,5 @@
+# Uji konten Season 2 · Bab 6 (dijalankan otomatis oleh scripts/build-content.ts tahap 5).
+# Bab mode bukti: tidak ada uji per langkah karena query pemain tidak dinilai.
+report:
+  pass: ["Hendro Susilo", "  hendro   SUSILO ", "Bpk. Hendro Susilo", "Hendro Susilo."]
+  fail: ["Ratna Dewi Anggraini", "Yusuf Effendi", "Lilis Suryani", "Wahono Prabowo", "Anita Rahman", "Purnama Sidi", "Gunadi Wirasena", "Johan Siswanto", "Hendro", "Susilo", "Bramantyo Setiaji"]

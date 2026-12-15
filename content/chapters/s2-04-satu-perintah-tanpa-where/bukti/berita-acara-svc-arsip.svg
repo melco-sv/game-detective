@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 800" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".5"/>
+    </filter></defs>
+  <rect width="560" height="800" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(-1.2 280 400)" filter="url(#bayang)">
+    <rect x="34" y="34" width="492" height="728" fill="#fbfbf8"/>
+    <rect x="34" y="34" width="492" height="10" fill="#7a4b12"/>
+    <text x="280" y="84" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="13" letter-spacing="3" fill="#5d6472">DINAS PENATAAN BANGUNAN</text>
+    <text x="280" y="116" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="19" font-weight="800" fill="#1d2330">BERITA ACARA SERAH TERIMA</text>
+    <text x="280" y="140" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="19" font-weight="800" fill="#1d2330">KATA SANDI AKUN LAYANAN</text>
+    <line x1="64" y1="158" x2="496" y2="158" stroke="#1d2330" stroke-width="2"/>
+    <text x="64" y="196" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Akun basis data</text>
+    <text x="220" y="196" font-family="'Courier New', Courier, monospace" font-size="18" font-weight="700" fill="#1d2330">svc_arsip</text>
+    <text x="64" y="226" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Kegunaan</text>
+    <text x="220" y="226" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#1d2330">Mencatat lokasi rak berkas inspeksi</text>
+    <text x="64" y="256" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#5d6472">Tanggal</text>
+    <text x="220" y="256" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#1d2330">Senin, 6 Juli 2026</text>
+    <text x="64" y="298" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#1d2330">Kata sandi akun di atas diserahkan kepada dan</text>
+    <text x="64" y="320" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#1d2330">hanya boleh diketahui oleh:</text>
+    <text x="400" y="366" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5" fill="#5d6472">PARAF</text>
+    <line x1="64" y1="380" x2="496" y2="380" stroke="#1d2330" stroke-width="1.2"/>
+    <text x="70" y="406" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">1. Agus Salim</text>
+    <text x="88" y="426" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#5d6472">Staf TI</text>
+    <path d="M388 418 c10 -22 20 -4 28 -14 s10 -14 22 -2 s12 4 24 -10" fill="none" stroke="#26418f" stroke-width="2" stroke-linecap="round"/>
+    <line x1="64" y1="438" x2="496" y2="438" stroke="#d6d2c6" stroke-width="1"/>
+    <text x="70" y="464" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">2. Yudha Prakoso</text>
+    <text x="88" y="484" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#5d6472">Kepala Seksi Pengawasan</text>
+    <path d="M396 476 c10 -22 20 -4 28 -14 s10 -14 22 -2 s12 4 24 -10" fill="none" stroke="#26418f" stroke-width="2" stroke-linecap="round"/>
+    <line x1="64" y1="496" x2="496" y2="496" stroke="#d6d2c6" stroke-width="1"/>
+    <text x="70" y="522" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">3. Mirna Lestari</text>
+    <text x="88" y="542" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#5d6472">Kepala Subbagian Umum dan Arsip</text>
+    <path d="M388 534 c10 -22 20 -4 28 -14 s10 -14 22 -2 s12 4 24 -10" fill="none" stroke="#26418f" stroke-width="2" stroke-linecap="round"/>
+    <line x1="64" y1="554" x2="496" y2="554" stroke="#d6d2c6" stroke-width="1"/>
+    <text x="70" y="580" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">4. Rendi Saputra</text>
+    <text x="88" y="600" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#5d6472">Operator Data</text>
+    <path d="M396 592 c10 -22 20 -4 28 -14 s10 -14 22 -2 s12 4 24 -10" fill="none" stroke="#26418f" stroke-width="2" stroke-linecap="round"/>
+    <line x1="64" y1="612" x2="496" y2="612" stroke="#d6d2c6" stroke-width="1"/>
+    <text x="64" y="652" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#5d6472">Akun ini tidak terhubung ke satu orang. Penggunaan di luar</text>
+    <text x="64" y="672" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#5d6472">keperluan arsip dilarang.</text>
+    <g transform="rotate(-10 420 700)" opacity=".7">
+      <rect x="350" y="676" width="150" height="42" rx="6" fill="none" stroke="#b3261e" stroke-width="3"/>
+      <text x="425" y="704" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="18" font-weight="900" letter-spacing="3" fill="#b3261e">RAHASIA</text>
+    </g>
+  </g>
+</svg>

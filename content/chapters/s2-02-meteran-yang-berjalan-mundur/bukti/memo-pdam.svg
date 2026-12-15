@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 700" role="img">
+  <defs><filter id="bayang" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".5"/>
+    </filter></defs>
+  <rect width="560" height="700" rx="18" fill="#2b2f38"/>
+  <g transform="rotate(0.7 280 350)" filter="url(#bayang)">
+    <rect x="34" y="34" width="492" height="628" fill="#fbfbf8"/>
+    <text x="280" y="80" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="13" letter-spacing="3" fill="#5d6472">PDAM TIRTA WIRALAGA</text>
+    <text x="280" y="108" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="20" font-weight="800" fill="#1d2330">MEMO INTERNAL</text>
+    <line x1="64" y1="126" x2="496" y2="126" stroke="#1d2330" stroke-width="2"/>
+    <text x="64" y="160" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Tanggal: 29 September 2026</text>
+    <text x="64" y="184" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" font-weight="700">Kepada: Seluruh petugas catat meter</text>
+    <rect x="64" y="206" width="432" height="96" rx="6" fill="#eef1f5"/>
+    <text x="280" y="254" text-anchor="middle" font-family="'Courier New', Courier, monospace" font-size="38" font-weight="700" fill="#b3261e">−32%</text>
+    <text x="280" y="284" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#5d6472">pemakaian tercatat pelanggan niaga, September dibanding Juni</text>
+    <text x="64" y="340" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Kode T (taksiran) HANYA boleh dipakai bila meter</text>
+    <text x="64" y="362" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >benar-benar tidak dapat dibaca.</text>
+    <text x="64" y="402" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Pengecualian: Agustus–September, meteran di</text>
+    <text x="64" y="424" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Kelurahan Kali Jernih terendam banjir. Taksiran di</text>
+    <text x="64" y="446" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >wilayah itu sudah disetujui.</text>
+    <text x="64" y="486" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >Bagian Pembacaan Meter akan memeriksa ulang setiap</text>
+    <text x="64" y="508" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" >taksiran untuk pelanggan niaga.</text>
+    <text x="64" y="570" font-family="'Segoe UI', Arial, sans-serif" font-size="15" fill="#1d2330" font-weight="700">Kepala Bagian Pembacaan Meter</text>
+  </g>
+</svg>

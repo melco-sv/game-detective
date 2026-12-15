@@ -179,7 +179,9 @@ export default async function BriefingPage({ params }: { params: Promise<{ slug:
             <p>Tekan Ctrl + Enter untuk menjalankan query.</p>
             <p className="mt-1">Query yang gagal tidak mengurangi skor. Bereksperimenlah.</p>
             <p className="mt-1">
-              {requiredSteps
+              {manifest.mode === "bukti"
+                ? "Poin penuh bila kasus ditutup tanpa bantuan berbayar dan tanpa salah tuduh."
+                : requiredSteps
                 ? `Laporan baru bisa diajukan setelah ${requiredSteps} selesai. Step yang belum selesai tidak memberi poin.`
                 : "Laporan bisa diajukan kapan saja, tapi step yang belum selesai tidak memberi poin."}
             </p>

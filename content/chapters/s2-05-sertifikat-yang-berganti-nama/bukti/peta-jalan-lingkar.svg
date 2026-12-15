@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img">
+  <defs>
+    <pattern id="air" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 8 q4 -4 8 0 t8 0" fill="none" stroke="#8fb7d6" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="520" rx="18" fill="#2b2f38"/>
+  <rect x="24" y="24" width="752" height="472" rx="6" fill="#f2efe4"/>
+  <text x="48" y="60" font-family="'Segoe UI', Arial, sans-serif" font-size="20" font-weight="800" fill="#1d2330">Rencana Jalan Lingkar Timur Wiralaga</text>
+  <text x="48" y="82" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#5d6472">Lampiran pengumuman pembebasan lahan · Dinas Pekerjaan Umum</text>
+  <rect x="560" y="100" width="200" height="380" fill="url(#air)"/>
+  <text x="660" y="300" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-style="italic" fill="#4a7aa0">Teluk Wiralaga</text>
+  <path d="M60 140 H540 V470 H60 Z" fill="#e5e1cf" stroke="#c9c2a8"/>
+  <path d="M60 300 H540" stroke="#c9c2a8" stroke-dasharray="6 5"/>
+  <path d="M300 140 V470" stroke="#c9c2a8" stroke-dasharray="6 5"/>
+  <text x="180" y="220" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#8a8370">Niagaraya</text>
+  <text x="455" y="172" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">Gerbang Timur</text>
+  <text x="180" y="390" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#8a8370">Kali Jernih</text>
+  <text x="385" y="345" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#1d2330">Pelabuhan Lama</text>
+  <path d="M330 120 C 360 220, 470 250, 500 320 S 470 430, 520 490" fill="none" stroke="#c8372d" stroke-width="16" stroke-opacity=".3" stroke-linecap="round"/>
+  <path d="M330 120 C 360 220, 470 250, 500 320 S 470 430, 520 490" fill="none" stroke="#c8372d" stroke-width="4" stroke-dasharray="14 8" stroke-linecap="round"/>
+  <rect x="64" y="420" width="220" height="70" rx="4" fill="#fbfbf8" stroke="#c9c2a8"/>
+  <text x="78" y="442" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#1d2330">Ganti rugi dibayar mulai</text>
+  <text x="78" y="460" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#c8372d">2 November 2026</text>
+  <text x="78" y="478" font-family="'Segoe UI', Arial, sans-serif" font-size="11" fill="#5d6472">kepada pemegang hak tercatat.</text>
+</svg>

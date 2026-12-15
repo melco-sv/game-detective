@@ -6,21 +6,20 @@
   mode: "Mode baca"
 - season: 2
   title: "Data yang Dipalsukan"
-  tagline: "Kali ini datanya sendiri yang berbohong. Pulihkan yang dihapus, lalu jebak orang yang menghapusnya."
-  mode: "Mode tulis"
+  tagline: "Kali ini datanya sendiri yang berbohong. Baca foto bukti, cari celahnya di database, lalu tuduh orangnya."
+  mode: "Investigasi bebas"
   plannedChapters: 8
-  # Kotak "Yang baru di Season 2" di briefing Bab 1. Poin "laporan menunggu
-  # langkah tertentu" ditambahkan otomatis dari report.requireSteps bab itu.
+  # Kotak "Yang baru di Season 2" di briefing Bab 1.
   whatsNew:
-    - icon: "✎"
-      title: "Kamu sekarang bisa menulis data."
-      body: "Selain `SELECT`, kamu boleh memakai `INSERT` untuk menambah baris, tapi hanya di langkah yang bertanda **INSERT**. Langkah lain tetap baca saja."
-    - icon: "✓"
-      title: "Yang dinilai adalah isi tabel."
-      body: "Di langkah menulis, jawabanmu benar kalau isi tabel setelah query sudah sesuai, bukan karena hasil query-nya."
-    - icon: "💾"
-      title: "Perubahan tersimpan dan terbawa."
-      body: "Baris yang kamu tambahkan tetap ada di langkah berikutnya, juga setelah halaman ditutup."
-    - icon: "↺"
-      title: "Salah tulis? Kembalikan."
-      body: "Tombol **Kembalikan ke awal langkah** membatalkan perubahan di langkah yang sedang dikerjakan. Langkah yang sudah selesai tidak ikut terhapus."
+    - icon: "📷"
+      title: "Tidak ada daftar misi. Ada Daftar Bukti."
+      body: "Semua foto bukti terbuka sejak awal di panel kiri. Klik untuk memperbesar, lalu geser dengan tombol panah. Apa yang harus dicari di database, kamu yang menyimpulkan."
+    - icon: "🔎"
+      title: "Query-mu tidak dinilai."
+      body: "Jalankan `SELECT` sebanyak yang kamu mau. Tidak ada jawaban benar per query, jadi jejak yang kamu ikuti sepenuhnya pilihanmu."
+    - icon: "⚑"
+      title: "Kasus ditutup lewat laporan."
+      body: "Kalau sudah yakin, tulis nama pelakunya di **Ajukan Laporan**. Salah tuduh tetap memotong poin, jadi pastikan buktimu cukup."
+    - icon: "?"
+      title: "Bantuan menunjuk ke foto."
+      body: "Buntu? Buka **Bantuan**. Petunjuk pertama gratis dan melingkari bagian foto yang penting. Petunjuk berikutnya baru menyebut tabel, dengan potongan poin."

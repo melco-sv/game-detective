@@ -128,11 +128,29 @@ const hintOfferTriggerSchema = z.object({
   minSecondsOnStep: z.number().min(0),
 });
 
+const percentSchema = z.number().min(0).max(100);
+
+const evidenceFocusSchema = z.object({
+  evidence: z.number().int().min(0).optional(),
+  x: percentSchema,
+  y: percentSchema,
+  w: percentSchema.positive(),
+  h: percentSchema.positive(),
+});
+
+const evidenceImageSchema = z.object({
+  image: z.string().regex(/^[a-z0-9/_-]+\.svg$/, "Gambar bukti harus berkas .svg di folder bab (huruf kecil)."),
+  alt: z.string().min(10),
+  caption: z.string().min(1).optional(),
+  note: z.string().min(1).optional(),
+});
+
 const hintSchema = z.object({
   level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   kind: z.enum(["direction", "tables", "skeleton", "solution"]),
   body: richTextSchema,
   insertSql: z.string().optional(),
+  focus: evidenceFocusSchema.optional(),
   offer: hintOfferTriggerSchema.partial().optional(),
 });
 
@@ -144,12 +162,14 @@ const stepSchema = z.object({
   concepts: z.array(sqlConceptSchema),
   relatedTables: z.array(z.string()),
   starterSql: z.string().optional(),
-  validator: validatorSchema,
+  // Wajib di bab mode 'langkah'; dilarang di mode 'bukti' (lihat refine bab).
+  validator: validatorSchema.optional(),
   feedback: feedbackSpecSchema.optional(),
   hints: z.tuple([hintSchema, hintSchema, hintSchema, hintSchema]),
   onComplete: richTextSchema.optional(),
   suggestNote: z.object({ title: z.string(), tags: z.array(z.string()).optional() }).optional(),
   replaces: z.array(z.string()).optional(),
+  evidence: z.array(evidenceImageSchema).min(1).max(8).optional(),
 });
 
 const suspectSlotSchema = z.object({
@@ -216,6 +236,7 @@ export const chapterSourceSchema = z
     concepts: z.array(sqlConceptSchema).min(1),
     engine: z.enum(["sqlite", "postgres"]),
     sandbox: z.object({ allow: z.array(z.enum(["insert"])).min(1) }).optional(),
+    mode: z.enum(["langkah", "bukti"]).optional(),
     cover: z.string().optional(),
     violence: z.enum(["none", "offscreen"]),
     contentWarning: contentWarningSchema.optional(),
@@ -248,6 +269,24 @@ export const chapterSourceSchema = z
   .refine((c) => (c.violence === "offscreen") === (c.contentWarning !== undefined), {
     message: "contentWarning wajib bila violence='offscreen', dan dilarang bila violence='none' (B6).",
     path: ["contentWarning"],
+  })
+  .superRefine((c, ctx) => {
+    if (c.mode === "bukti") {
+      // Investigasi bebas: satu kasus, foto bukti wajib, tidak ada penilaian per query.
+      const issue = (message: string, path: (string | number)[]) => ctx.addIssue({ code: "custom", message, path });
+      if (c.steps.length !== 1) issue("Bab mode 'bukti' berisi tepat SATU langkah (kasus).", ["steps"]);
+      if (c.sandbox) issue("Bab mode 'bukti' hanya membaca data: 'sandbox' tidak boleh dipakai.", ["sandbox"]);
+      if (c.report.requireSteps) issue("Bab mode 'bukti' tidak memakai report.requireSteps.", ["report", "requireSteps"]);
+      c.steps.forEach((s, i) => {
+        if (s.validator) issue("Langkah bab mode 'bukti' tidak punya validator: kasus dinilai dari laporan.", ["steps", i, "validator"]);
+        if (!s.evidence) issue("Langkah bab mode 'bukti' wajib punya foto bukti (evidence).", ["steps", i, "evidence"]);
+        if (s.feedback || s.suggestNote) issue("Langkah bab mode 'bukti' tidak memakai feedback/suggestNote.", ["steps", i]);
+      });
+    } else {
+      c.steps.forEach((s, i) => {
+        if (!s.validator) ctx.addIssue({ code: "custom", message: "validator wajib diisi.", path: ["steps", i, "validator"] });
+      });
+    }
   });
 
 export type ChapterSource = z.infer<typeof chapterSourceSchema>;
