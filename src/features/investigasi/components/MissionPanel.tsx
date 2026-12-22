@@ -14,6 +14,8 @@ import { EvidenceGallery } from "./Evidence";
 
 export interface MissionPanelProps {
   steps: CompiledStep[];
+  /** Pemberi misi: tokoh pertama di `characters` bab ini. */
+  chief?: { name: string; role: string };
   runtimes: Record<string, StepRuntime>;
   completedStepIds: Set<string>;
   activeStepId: string | undefined;
@@ -45,6 +47,7 @@ function ChiefAvatar() {
 
 export function MissionPanel({
   steps,
+  chief,
   runtimes,
   completedStepIds,
   activeStepId,
@@ -64,7 +67,10 @@ export function MissionPanel({
           <ChiefAvatar />
           <div className="min-w-0">
             <p className="font-display text-[15px] font-bold uppercase tracking-[0.06em] text-primary">
-              Bu Laras <small className="ml-1 font-mono text-[10px] tracking-[0.08em] text-text-muted">KEPALA UNIT</small>
+              {chief ? chief.name.split(" ").slice(0, 2).join(" ") : "Bu Laras"}{" "}
+              <small className="ml-1 font-mono text-[10px] uppercase tracking-[0.08em] text-text-muted">
+                {chief ? chief.role.split(",")[0] : "Kepala Unit"}
+              </small>
             </p>
             <div className="g-fade-up prose prose-sm prose-invert mt-1 max-w-none text-[13px] leading-normal text-text-primary">
               <StoryMarkdown text={activeStep.story} />

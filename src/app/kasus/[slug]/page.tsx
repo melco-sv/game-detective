@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ChapterManifest, ChapterSummary, SeasonNewsItem, SeasonSummary } from "@/engine/content/manifest";
 import { StoryMarkdown } from "@/components/story-markdown";
 import { SiteHeader } from "@/components/site-header";
-import { caseFileNumber, chapterLabel, seasonOf } from "@/engine/content/season";
+import { boardHref, caseFileNumber, chapterLabel, seasonOf } from "@/engine/content/season";
 
 // Briefing Kasus (docs/03-design.md §4.3). Server Component: manifest dibaca
 // langsung dari public/generated/ saat build (situs statis). Worker & DB
@@ -194,7 +194,7 @@ export default async function BriefingPage({ params }: { params: Promise<{ slug:
             >
               <span aria-hidden="true">&#9654;</span> Mulai Investigasi
             </Link>
-            <Link href="/kasus" className="text-center text-sm text-text-secondary hover:text-text-primary">
+            <Link href={boardHref(manifest)} className="text-center text-sm text-text-secondary hover:text-text-primary">
               Kembali ke Papan Kasus
             </Link>
           </div>

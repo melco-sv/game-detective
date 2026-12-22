@@ -1,0 +1,368 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch01-lampion-yang-hilang-di-gudang
+slug: lampion-yang-hilang-di-gudang
+season: 7
+order: 1
+version: 1.0.0
+locale: id-ID
+title: Lampion yang Hilang di Gudang
+tagline: Empat puluh lampion lenyap dalam satu karung.
+synopsis: Tiga minggu menjelang Festival Lampion, 40 lampion teratai hilang dari gudang kampung. Buku gudang
+  mencatat siapa yang masuk, kapan keluar, dan apa yang dibawanya.
+difficulty: pemula
+estimatedMinutes: 10
+concepts:
+  - select
+  - where
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-01-09
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_laporan.sql
+    - seed/03_buku_gudang.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: laporan
+      label: Arsip Laporan
+      icon: dokumen
+      description: Laporan warga yang masuk ke pos.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor laporan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: lokasi
+          type: TEXT
+          description: Tempat kejadian
+        - name: jenis
+          type: TEXT
+          description: Jenis laporan
+        - name: keterangan
+          type: TEXT
+          description: Uraian singkat
+    - name: buku_gudang
+      label: Buku Gudang
+      icon: buku
+      description: Catatan orang yang masuk gudang festival dan barang bawaannya saat keluar.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nama
+          type: TEXT
+          description: Nama pengunjung
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pengunjung
+        - name: keperluan
+          type: TEXT
+          description: Keperluan
+        - name: jam_masuk
+          type: TEXT
+          description: HH:MM
+        - name: jam_keluar
+          type: TEXT
+          description: HH:MM
+        - name: bawaan
+          type: TEXT
+          description: Barang yang dibawa keluar
+briefing:
+  file: story/briefing.md
+steps:
+  - id: laporan-gudang
+    title: Baca laporannya
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan SEMUA kolom dari sheet laporan untuk lokasi 'Gudang Festival'.
+    concepts:
+      - select
+      - where
+    relatedTables:
+      - laporan
+    starterSql: SELECT * FROM laporan;
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT *
+        FROM laporan
+        WHERE lokasi = 'Gudang Festival';
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT * FROM laporan
+          message: Semua laporan ikut tampil. Saring dengan WHERE lokasi = '...'.
+        - sql: SELECT * FROM laporan WHERE jenis = 'Kehilangan'
+          message: "Itu semua laporan kehilangan di kampung. Yang dicari laporan dari satu lokasi: Gudang Festival."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Cukup satu sheet dan satu syarat: tempat kejadiannya."
+      - level: 2
+        kind: tables
+        body: Sheet `laporan`, kolom `lokasi`. Teks ditulis di antara tanda kutip tunggal.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT *
+          FROM laporan
+          WHERE lokasi = '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - `SELECT *` mengambil semua kolom.
+          - `WHERE lokasi = '...'` hanya menyisakan baris dari gudang.
+        insertSql: |-
+          SELECT *
+          FROM laporan
+          WHERE lokasi = 'Gudang Festival';
+    onComplete: Lampion hilang pada 8 Januari. Saksi melihat seseorang memanggul karung setelah pukul 20.00.
+    suggestNote:
+      title: Laporan gudang festival
+      tags:
+        - bukti
+  - id: tamu-malam-itu
+    title: Siapa masuk gudang
+    story:
+      file: story/langkah-2.md
+    objective: Siapa saja yang masuk gudang pada tanggal 2027-01-08? Tampilkan nama, nik, jam_keluar, dan bawaan
+      dari buku_gudang.
+    concepts:
+      - select
+      - where
+    relatedTables:
+      - buku_gudang
+    validator:
+      type: keyColumn
+      column: nik
+      compare: set
+      solution: |-
+        SELECT nama, nik, jam_keluar, bawaan
+        FROM buku_gudang
+        WHERE tanggal = '2027-01-08';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nama, nik, jam_keluar, bawaan FROM buku_gudang
+          message: Catatan dari hari lain ikut terbawa. Saring tanggalnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Ambil beberapa kolom saja, lalu saring harinya.
+      - level: 2
+        kind: tables
+        body: Sheet `buku_gudang`, kolom `tanggal` dengan format `'YYYY-MM-DD'`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nama, nik, jam_keluar, bawaan
+          FROM buku_gudang
+          WHERE tanggal = '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - Nama kolom dipisah koma setelah `SELECT`.
+          - Tanggal ditulis sebagai teks: `'2027-01-08'`.
+        insertSql: |-
+          SELECT nama, nik, jam_keluar, bawaan
+          FROM buku_gudang
+          WHERE tanggal = '2027-01-08';
+    onComplete: Enam orang masuk hari itu. Barang bawaannya berbeda-beda.
+    suggestNote:
+      title: Pengunjung gudang 8 Januari
+      tags:
+        - bukti
+  - id: karung
+    title: Yang membawa karung
+    story:
+      file: story/langkah-3.md
+    objective: Dari pengunjung tanggal 2027-01-08, tampilkan nama, nik, dan jam_keluar orang yang bawaannya 'karung'.
+    concepts:
+      - where
+    relatedTables:
+      - buku_gudang
+    validator:
+      type: keyColumn
+      column: nik
+      compare: set
+      solution: |-
+        SELECT nama, nik, jam_keluar
+        FROM buku_gudang
+        WHERE tanggal = '2027-01-08'
+          AND bawaan = 'karung';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nama, nik, jam_keluar FROM buku_gudang WHERE bawaan = 'karung'
+          message: Karung dari hari lain ikut tampil. Gabungkan dengan syarat tanggal memakai AND.
+    hints:
+      - level: 1
+        kind: direction
+        body: Dua syarat harus benar bersamaan.
+      - level: 2
+        kind: tables
+        body: Pakai query sebelumnya, lalu tambahkan `AND` dan kolom `bawaan`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nama, nik, jam_keluar
+          FROM buku_gudang
+          WHERE tanggal = '2027-01-08'
+            AND bawaan = '____';
+      - level: 4
+        kind: solution
+        body: "- `AND` berarti kedua syarat wajib terpenuhi."
+        insertSql: |-
+          SELECT nama, nik, jam_keluar
+          FROM buku_gudang
+          WHERE tanggal = '2027-01-08'
+            AND bawaan = 'karung';
+    onComplete: Tiga orang keluar membawa karung. Sekarang cocokkan jamnya.
+    suggestNote:
+      title: Pembawa karung
+      tags:
+        - bukti
+  - id: setelah-jam-delapan
+    title: Setelah pukul delapan
+    story:
+      file: story/langkah-4.md
+    objective: Siapa yang keluar SETELAH pukul 20:00 pada 2027-01-08 dengan membawa karung? Tampilkan nama, nik,
+      dan jam_keluar.
+    concepts:
+      - where
+    relatedTables:
+      - buku_gudang
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT nama, nik, jam_keluar
+        FROM buku_gudang
+        WHERE tanggal = '2027-01-08'
+          AND bawaan = 'karung'
+          AND jam_keluar > '20:00';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nama, nik, jam_keluar FROM buku_gudang WHERE tanggal = '2027-01-08' AND jam_keluar > '20:00'
+          message: Tidak semuanya membawa karung. Pertahankan syarat bawaannya.
+        - sql: SELECT nama, nik, jam_keluar FROM buku_gudang WHERE tanggal = '2027-01-08' AND bawaan = 'karung' AND
+            jam_keluar < '20:00'
+          message: Itu yang keluar SEBELUM pukul delapan. Balik tandanya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Jam berformat HH:MM bisa dibandingkan dengan > dan <.
+      - level: 2
+        kind: tables
+        body: Tambahkan syarat ketiga pada kolom `jam_keluar`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nama, nik, jam_keluar
+          FROM buku_gudang
+          WHERE tanggal = '2027-01-08'
+            AND bawaan = 'karung'
+            AND jam_keluar > '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - `jam_keluar > '20:00'` berarti lebih malam dari pukul delapan.
+          - Tiga syarat digabung dengan `AND`.
+        insertSql: |-
+          SELECT nama, nik, jam_keluar
+          FROM buku_gudang
+          WHERE tanggal = '2027-01-08'
+            AND bawaan = 'karung'
+            AND jam_keluar > '20:00';
+    onComplete: Hanya satu nama yang tersisa. Saatnya mengajukan laporan.
+    suggestNote:
+      title: Keluar malam membawa karung
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Karsono Wiguna
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Mirna Kusumawati
+      note: Mirna memang membawa karung, tapi isinya kain bekas dan ia sudah pulang pukul 18.10.
+    - name: Darto Suwignyo
+      note: Darto penjaga gudang. Ia pulang malam karena memang bertugas, dan hanya membawa senter.
+    - name: Wening Astuti
+      note: Wening justru pembuat lampion itu. Ia datang untuk menyetor, dan keluar sore hari.
+  defaultWrongNote: "Orang ini tidak cocok dengan keterangan saksi: membawa karung dan keluar setelah pukul
+    20.00 pada 8 Januari."
+  arrest:
+    scene: penangkapan-lampion-yang-hilang-di-gudang
+    subtitle: Satu karung, satu jam, satu nama. Kasus pertamamu ditutup, Penyidik.
+    epilogue:
+      file: story/epilog.md

@@ -11,6 +11,7 @@ Game web detektif berbahasa Indonesia, gratis penuh, untuk desktop. Pemain menca
 | [docs/02-arsitektur.md](docs/02-arsitektur.md) | Stack (Next.js + SQLite WASM di Web Worker), konten-sebagai-data, sandbox, validasi, skor, struktur folder, roadmap |
 | [docs/03-design.md](docs/03-design.md) | Design system "Berkas Malam", spesifikasi layar, animasi penangkapan, **prompt Google Stitch** (bagian 7) + DESIGN.md (Lampiran A) |
 | [docs/04-season-2.md](docs/04-season-2.md) | Rancangan Season 2 "Data yang Dipalsukan": mode tulis (INSERT, UPDATE, …), rangka 8 bab, Bab 1 percontohan, dan rancangan teknisnya |
+| [docs/05-level.md](docs/05-level.md) | Pilihan level Mudah / Sedang / Sulit: tiga cerita mandiri, aturan kunci, dan cara membuat babnya |
 
 ## Menjalankan proyek
 

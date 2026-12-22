@@ -128,6 +128,62 @@
   --focus: #137a6c;
 }
 
+/* Jalur level (docs/05-level.md): hijau, biru, merah. */
+[data-season="7"] {
+  /* Mudah */
+  --primary: #7bc86c;
+  --primary-hover: #9ad98d;
+  --primary-pressed: #5fa951;
+  --on-primary: #0b2106;
+  --focus: #7bc86c;
+  --paper: #dfe6cf;
+  --paper-tab: #cbd6b6;
+}
+[data-theme="light"] [data-season="7"],
+[data-theme="light"][data-season="7"] {
+  --primary: #3f8a30;
+  --primary-hover: #4c9e3b;
+  --primary-pressed: #2f6b23;
+  --on-primary: #ffffff;
+  --focus: #2f6b23;
+}
+[data-season="8"] {
+  /* Sedang */
+  --primary: #6fb1f0;
+  --primary-hover: #94c6f6;
+  --primary-pressed: #4f93d3;
+  --on-primary: #06192c;
+  --focus: #6fb1f0;
+  --paper: #d6dfe9;
+  --paper-tab: #c0cedd;
+}
+[data-theme="light"] [data-season="8"],
+[data-theme="light"][data-season="8"] {
+  --primary: #2a6fb0;
+  --primary-hover: #347fc5;
+  --primary-pressed: #1f5689;
+  --on-primary: #ffffff;
+  --focus: #1f5689;
+}
+[data-season="9"] {
+  /* Sulit */
+  --primary: #f07a6a;
+  --primary-hover: #f59a8d;
+  --primary-pressed: #d05c4c;
+  --on-primary: #2b0803;
+  --focus: #f07a6a;
+  --paper: #e8d8d2;
+  --paper-tab: #d9c2ba;
+}
+[data-theme="light"] [data-season="9"],
+[data-theme="light"][data-season="9"] {
+  --primary: #b8402f;
+  --primary-hover: #cc4d3b;
+  --primary-pressed: #923022;
+  --on-primary: #ffffff;
+  --focus: #923022;
+}
+
 /* ────────────────────────────────────────────────────────────────────────
  * Jembatan token → utilitas Tailwind v4. `--font-*` diisi oleh next/font
  * lewat variabel CSS yang dipasang di <html> (src/app/layout.tsx).

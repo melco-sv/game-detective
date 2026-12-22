@@ -1,0 +1,393 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch03-gerbong-kelebihan-berat
+slug: gerbong-kelebihan-berat
+season: 8
+order: 3
+version: 1.0.0
+locale: id-ID
+title: Gerbong Kelebihan Berat
+tagline: Timbangan mencatat apa yang tidak ditulis di manifes.
+synopsis: Lima gerbong barang lebih berat ratusan kilo daripada daftar isinya. Jumlahkan manifes, bandingkan
+  dengan timbangan, lalu cari siapa yang memuatnya.
+difficulty: menengah
+estimatedMinutes: 22
+concepts:
+  - group-by
+  - aggregate
+  - where
+  - join
+  - having
+  - subquery
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Pelabuhan Lama
+  date: 2027-02-18
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pengirim.sql
+    - seed/03_manifes.sql
+    - seed/04_timbangan.sql
+    - seed/05_tugas_muat.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: pengirim
+      label: Pengirim
+      icon: orang
+      description: Usaha yang rutin mengirim barang.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pengirim
+        - name: nama
+          type: TEXT
+          description: Nama usaha
+    - name: manifes
+      label: Manifes
+      icon: dokumen
+      description: Barang yang tercatat dimuat ke tiap gerbong.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor baris
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: gerbong
+          type: TEXT
+          description: "'G1', 'G2', atau 'G3'"
+        - name: pengirim_id
+          type: INTEGER
+          key: FK
+          references: pengirim.id
+          description: Pengirim
+        - name: berat_kg
+          type: INTEGER
+          description: Berat menurut pengirim
+    - name: timbangan
+      label: Timbangan Gerbong
+      icon: dokumen
+      description: Berat muatan tiap gerbong menurut timbangan depo.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor cetakan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: gerbong
+          type: TEXT
+          description: Gerbong
+        - name: berat_kg
+          type: INTEGER
+          description: Berat muatan sebenarnya
+    - name: tugas_muat
+      label: Tugas Muat
+      icon: orang
+      description: Petugas yang memuat tiap gerbong.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor tugas
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: gerbong
+          type: TEXT
+          description: Gerbong
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK petugas
+briefing:
+  file: story/briefing.md
+steps:
+  - id: total-manifes
+    title: Jumlahkan manifes
+    story:
+      file: story/langkah-1.md
+    objective: Untuk tanggal 2027-02-17, tampilkan tiap gerbong dan TOTAL berat_kg menurut manifes.
+    concepts:
+      - group-by
+      - aggregate
+      - where
+    relatedTables:
+      - manifes
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT gerbong, SUM(berat_kg) AS total
+        FROM manifes
+        WHERE tanggal = '2027-02-17'
+        GROUP BY gerbong;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT gerbong, COUNT(*) AS total FROM manifes WHERE tanggal = '2027-02-17' GROUP BY gerbong
+          message: Itu jumlah kirimannya. Yang diminta jumlah BERATNYA, pakai SUM.
+        - sql: SELECT gerbong, SUM(berat_kg) AS total FROM manifes GROUP BY gerbong
+          message: Semua tanggal ikut dijumlahkan. Saring satu tanggal.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu baris per gerbong, berisi jumlah berat kirimannya.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY gerbong` dengan `SUM(berat_kg)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT gerbong, ____ AS total
+          FROM manifes
+          WHERE tanggal = '2027-02-17'
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: "- `SUM` menjumlahkan nilai, `COUNT` menghitung baris."
+        insertSql: |-
+          SELECT gerbong, SUM(berat_kg) AS total
+          FROM manifes
+          WHERE tanggal = '2027-02-17'
+          GROUP BY gerbong;
+    onComplete: Tiga angka. Sekarang bandingkan dengan timbangan.
+    suggestNote:
+      title: Total manifes 17 Februari
+      tags:
+        - bukti
+  - id: selisih
+    title: Selisih yang janggal
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan tanggal, gerbong, dan selisih (timbangan dikurangi total manifes) untuk gerbong yang
+      selisihnya LEBIH DARI 200 kg.
+    concepts:
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - manifes
+      - timbangan
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT t.tanggal, t.gerbong, t.berat_kg - SUM(m.berat_kg) AS selisih
+        FROM timbangan AS t
+        JOIN manifes AS m
+          ON m.tanggal = t.tanggal
+         AND m.gerbong = t.gerbong
+        GROUP BY t.tanggal, t.gerbong, t.berat_kg
+        HAVING t.berat_kg - SUM(m.berat_kg) > 200;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT t.tanggal, t.gerbong, t.berat_kg - SUM(m.berat_kg) AS selisih FROM timbangan AS t JOIN manifes AS
+            m ON m.tanggal = t.tanggal AND m.gerbong = t.gerbong GROUP BY t.tanggal, t.gerbong, t.berat_kg
+          message: Selisih kecil karena tali dan palet ikut tampil. Saring dengan HAVING.
+        - sql: SELECT t.tanggal, t.gerbong, t.berat_kg - SUM(m.berat_kg) AS selisih FROM timbangan AS t JOIN manifes AS
+            m ON m.tanggal = t.tanggal GROUP BY t.tanggal, t.gerbong, t.berat_kg
+          message: Manifes ketiga gerbong tercampur. Sambungkan lewat tanggal DAN gerbong.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Satu gerbong dikenali dari dua kolom: tanggal dan gerbongnya."
+      - level: 2
+        kind: tables
+        body: "`JOIN ... ON` dengan dua syarat, `GROUP BY` tanggal dan gerbong, lalu `HAVING`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT t.tanggal, t.gerbong, t.berat_kg - ____ AS selisih
+          FROM timbangan AS t
+          JOIN manifes AS m
+            ON m.tanggal = t.tanggal
+           AND m.gerbong = ____
+          GROUP BY t.tanggal, t.gerbong, t.berat_kg
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Syarat `ON` boleh lebih dari satu, digabung `AND`.
+          - `HAVING` dipakai karena syaratnya memuat `SUM`.
+        insertSql: |-
+          SELECT t.tanggal, t.gerbong, t.berat_kg - SUM(m.berat_kg) AS selisih
+          FROM timbangan AS t
+          JOIN manifes AS m
+            ON m.tanggal = t.tanggal
+           AND m.gerbong = t.gerbong
+          GROUP BY t.tanggal, t.gerbong, t.berat_kg
+          HAVING t.berat_kg - SUM(m.berat_kg) > 200;
+    onComplete: Lima gerbong, masing-masing kelebihan 245 sampai 335 kilo.
+    suggestNote:
+      title: Gerbong dengan selisih besar
+      tags:
+        - bukti
+  - id: selalu-ada
+    title: Siapa yang memuat
+    story:
+      file: story/langkah-3.md
+    objective: Siapa yang memuat gerbong-gerbong dengan selisih lebih dari 200 kg itu? Tampilkan nama dan berapa
+      gerbong yang ia muat. (Taruh query langkah 2 di dalam kurung setelah FROM.)
+    concepts:
+      - subquery
+      - join
+      - group-by
+      - aggregate
+    relatedTables:
+      - manifes
+      - timbangan
+      - tugas_muat
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS gerbong_janggal
+        FROM (
+          SELECT t.tanggal, t.gerbong
+          FROM timbangan AS t
+          JOIN manifes AS m ON m.tanggal = t.tanggal AND m.gerbong = t.gerbong
+          GROUP BY t.tanggal, t.gerbong, t.berat_kg
+          HAVING t.berat_kg - SUM(m.berat_kg) > 200
+        ) AS janggal
+        JOIN tugas_muat AS g
+          ON g.tanggal = janggal.tanggal
+         AND g.gerbong = janggal.gerbong
+        JOIN penduduk AS w ON w.nik = g.nik
+        GROUP BY w.nik, w.nama;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS gerbong_janggal FROM tugas_muat AS g JOIN penduduk AS w ON w.nik = g.nik GROUP
+            BY w.nik, w.nama
+          message: Itu seluruh tugas muat. Batasi ke lima gerbong yang janggal.
+    hints:
+      - level: 1
+        kind: direction
+        body: Hasil sebuah query bisa diperlakukan seperti sheet biasa.
+      - level: 2
+        kind: tables
+        body: "`FROM ( query langkah 2 ) AS janggal`, lalu sambungkan dengan `tugas_muat` dan `penduduk`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS gerbong_janggal
+          FROM (
+            SELECT t.tanggal, t.gerbong
+            FROM timbangan AS t
+            JOIN manifes AS m ON m.tanggal = t.tanggal AND m.gerbong = t.gerbong
+            GROUP BY t.tanggal, t.gerbong, t.berat_kg
+            HAVING t.berat_kg - SUM(m.berat_kg) > 200
+          ) AS janggal
+          JOIN tugas_muat AS g
+            ON g.tanggal = ____
+           AND g.gerbong = ____
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama;
+      - level: 4
+        kind: solution
+        body: |-
+          - Subquery di `FROM` wajib diberi alias.
+          - Sambungkan lagi lewat dua kolom: tanggal dan gerbong.
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS gerbong_janggal
+          FROM (
+            SELECT t.tanggal, t.gerbong
+            FROM timbangan AS t
+            JOIN manifes AS m ON m.tanggal = t.tanggal AND m.gerbong = t.gerbong
+            GROUP BY t.tanggal, t.gerbong, t.berat_kg
+            HAVING t.berat_kg - SUM(m.berat_kg) > 200
+          ) AS janggal
+          JOIN tugas_muat AS g
+            ON g.tanggal = janggal.tanggal
+           AND g.gerbong = janggal.gerbong
+          JOIN penduduk AS w ON w.nik = g.nik
+          GROUP BY w.nik, w.nama;
+    onComplete: Lima dari lima. Orang yang sama.
+    suggestNote:
+      title: Pemuat gerbong janggal
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Rosyid Baskara
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Yakub Mandacan
+      note: Yakub sering bertugas, tapi tidak satu pun gerbongnya kelebihan berat.
+    - name: Sutopo Hadi
+      note: Gerbong yang dimuat Sutopo selisihnya wajar, hanya tali dan palet.
+    - name: Marlina Tobing
+      note: Gerbong yang dimuat Marlina sesuai dengan manifesnya.
+  defaultWrongNote: Orang ini tidak memuat satu pun gerbong yang kelebihan berat.
+  arrest:
+    scene: penangkapan-gerbong-kelebihan-berat
+    subtitle: Manifes bisa dikarang. Gravitasi tidak.
+    epilogue:
+      file: story/epilog.md

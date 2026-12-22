@@ -1,0 +1,75 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  per-shift:
+    pass:
+      - |-
+        SELECT CASE
+                 WHEN time(mulai) < '12:00' THEN 'pagi'
+                 WHEN time(mulai) < '20:00' THEN 'siang'
+                 ELSE 'malam'
+               END AS shift,
+               COUNT(*) AS jumlah
+        FROM presensi
+        GROUP BY shift;
+      - SELECT CASE WHEN substr(mulai, 12, 5) < '12:00' THEN 'pagi' WHEN substr(mulai, 12, 5) < '20:00' THEN 'siang' ELSE 'malam' END AS shift, COUNT(*) FROM presensi GROUP BY 1
+    fail:
+      - SELECT CASE WHEN mulai < '12:00' THEN 'pagi' WHEN mulai < '20:00' THEN 'siang' ELSE 'malam' END AS shift, COUNT(*) AS jumlah FROM presensi GROUP BY shift
+    expectMistake:
+      - sql: SELECT CASE WHEN mulai < '12:00' THEN 'pagi' WHEN mulai < '20:00' THEN 'siang' ELSE 'malam' END AS shift, COUNT(*) AS jumlah FROM presensi GROUP BY shift
+        mistake: 0
+  bentrok:
+    pass:
+      - |-
+        SELECT a.id, b.id
+        FROM presensi AS a
+        JOIN presensi AS b
+          ON b.nik = a.nik
+         AND b.stasiun <> a.stasiun
+         AND a.id < b.id
+        WHERE a.mulai < b.selesai
+          AND b.mulai < a.selesai;
+    fail:
+      - SELECT a.id, b.id FROM presensi AS a JOIN presensi AS b ON b.nik = a.nik AND b.stasiun <> a.stasiun WHERE a.mulai < b.selesai AND b.mulai < a.selesai
+      - SELECT a.id, b.id FROM presensi AS a JOIN presensi AS b ON b.nik = a.nik AND b.stasiun <> a.stasiun AND a.id < b.id
+    expectMistake:
+      - sql: SELECT a.id, b.id FROM presensi AS a JOIN presensi AS b ON b.nik = a.nik AND b.stasiun <> a.stasiun WHERE a.mulai < b.selesai AND b.mulai < a.selesai
+        mistake: 0
+      - sql: SELECT a.id, b.id FROM presensi AS a JOIN presensi AS b ON b.nik = a.nik AND b.stasiun <> a.stasiun AND a.id < b.id
+        mistake: 1
+  berapa-lama:
+    pass:
+      - |-
+        SELECT a.id AS id_pertama, b.id AS id_kedua, b.stasiun AS stasiun_kedua
+        FROM presensi AS a
+        JOIN presensi AS b
+          ON b.nik = a.nik
+         AND b.stasiun <> a.stasiun
+         AND a.id < b.id
+        WHERE unixepoch(MIN(a.selesai, b.selesai))
+            - unixepoch(MAX(a.mulai, b.mulai)) > 60 * 60;
+    fail:
+      - SELECT a.id AS id_pertama, b.id AS id_kedua, b.stasiun AS stasiun_kedua FROM presensi AS a JOIN presensi AS b ON b.nik = a.nik AND b.stasiun <> a.stasiun AND a.id < b.id WHERE a.mulai < b.selesai AND b.mulai < a.selesai
+    expectMistake:
+      - sql: SELECT a.id AS id_pertama, b.id AS id_kedua, b.stasiun AS stasiun_kedua FROM presensi AS a JOIN presensi AS b ON b.nik = a.nik AND b.stasiun <> a.stasiun AND a.id < b.id WHERE a.mulai < b.selesai AND b.mulai < a.selesai
+        mistake: 0
+  pencatatnya:
+    pass:
+      - |-
+        SELECT DISTINCT w.nama
+        FROM presensi AS p
+        JOIN penduduk AS w ON w.nik = p.dicatat_oleh
+        WHERE p.stasiun = 'Halte Karang Sari';
+    fail:
+      - SELECT DISTINCT w.nama FROM presensi AS p JOIN penduduk AS w ON w.nik = p.nik WHERE p.stasiun = 'Halte Karang Sari'
+    expectMistake:
+      - sql: SELECT DISTINCT w.nama FROM presensi AS p JOIN penduduk AS w ON w.nik = p.nik WHERE p.stasiun = 'Halte Karang Sari'
+        mistake: 0
+report:
+  pass:
+    - Gunarto Wibisana
+    - "  GUNARTO WIBISANA "
+  fail:
+    - Theresia Bahagia
+    - Syarif Maulidin
+    - Nanik Hidayat
+    - Gunarto

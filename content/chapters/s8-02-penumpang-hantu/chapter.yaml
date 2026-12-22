@@ -1,0 +1,410 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch02-penumpang-hantu
+slug: penumpang-hantu
+season: 8
+order: 2
+version: 1.0.0
+locale: id-ID
+title: Penumpang Hantu
+tagline: Kursinya terjual, tapi tidak ada yang duduk di sana.
+synopsis: Kursi di gerbong belakang kereta malam selalu kosong padahal tiketnya terjual. NIK penumpangnya
+  tidak pernah lahir. LEFT JOIN menemukan yang tidak ada.
+difficulty: menengah
+estimatedMinutes: 20
+concepts:
+  - left-join
+  - "null"
+  - group-by
+  - aggregate
+  - order-by
+  - join
+  - distinct
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-02-11
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_petugas_loket.sql
+    - seed/03_tiket.sql
+    - seed/04_scan_gerbang.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: petugas_loket
+      label: Petugas Loket
+      icon: orang
+      description: Petugas penjual tiket.
+      columns:
+        - name: loket
+          type: INTEGER
+          key: PK
+          description: Nomor loket
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+        - name: nama
+          type: TEXT
+          description: Nama petugas
+    - name: tiket
+      label: Tiket Argo Wiralaga
+      icon: dokumen
+      description: Tiket kereta malam yang terjual di loket.
+      columns:
+        - name: kode
+          type: TEXT
+          key: PK
+          description: Kode tiket
+        - name: tanggal
+          type: TEXT
+          description: Tanggal berangkat
+        - name: nik_penumpang
+          type: TEXT
+          description: NIK yang diketik petugas
+        - name: loket
+          type: INTEGER
+          key: FK
+          references: petugas_loket.loket
+          description: Loket penjual
+        - name: harga
+          type: INTEGER
+          description: Rupiah
+    - name: scan_gerbang
+      label: Pemindaian Gerbang
+      icon: kamera
+      description: Tiket yang dipindai saat penumpang masuk peron.
+      columns:
+        - name: kode_tiket
+          type: TEXT
+          key: PK
+          description: Kode tiket
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+briefing:
+  file: story/briefing.md
+steps:
+  - id: tidak-dipindai
+    title: Tidak pernah masuk peron
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan kode dan nik_penumpang dari tiket tanggal 2027-02-10 yang TIDAK punya catatan di scan_gerbang.
+    concepts:
+      - left-join
+      - "null"
+    relatedTables:
+      - tiket
+      - scan_gerbang
+    validator:
+      type: keyColumn
+      column: kode
+      compare: set
+      solution: |-
+        SELECT t.kode, t.nik_penumpang
+        FROM tiket AS t
+        LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode
+        WHERE t.tanggal = '2027-02-10'
+          AND s.kode_tiket IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT t.kode, t.nik_penumpang FROM tiket AS t JOIN scan_gerbang AS s ON s.kode_tiket = t.kode WHERE
+            t.tanggal = '2027-02-10'
+          message: JOIN biasa hanya menampilkan yang SUDAH dipindai. Kamu butuh kebalikannya.
+        - sql: SELECT t.kode, t.nik_penumpang FROM tiket AS t LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode WHERE
+            t.tanggal = '2027-02-10'
+          message: Semua tiket masih tampil. Ambil hanya yang pasangannya kosong.
+    hints:
+      - level: 1
+        kind: direction
+        body: Cari baris di sheet kiri yang tidak punya pasangan di sheet kanan.
+      - level: 2
+        kind: tables
+        body: "`tiket LEFT JOIN scan_gerbang`, lalu `WHERE ... IS NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT t.kode, t.nik_penumpang
+          FROM tiket AS t
+          LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode
+          WHERE t.tanggal = '____'
+            AND s.kode_tiket ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `LEFT JOIN` mempertahankan semua tiket, walau tidak ada pemindaiannya.
+          - Tiket tanpa pasangan punya `s.kode_tiket` bernilai NULL.
+        insertSql: |-
+          SELECT t.kode, t.nik_penumpang
+          FROM tiket AS t
+          LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode
+          WHERE t.tanggal = '2027-02-10'
+            AND s.kode_tiket IS NULL;
+    onComplete: Beberapa tiket tidak dipakai. Dua di antaranya penumpang biasa yang mungkin terlambat. Satu NIK
+      terlihat ganjil.
+    suggestNote:
+      title: Tiket yang tidak dipindai
+      tags:
+        - bukti
+  - id: nik-tak-dikenal
+    title: NIK yang tidak pernah lahir
+    story:
+      file: story/langkah-2.md
+    objective: Dari SEMUA tiket, tampilkan kode, tanggal, dan loket yang nik_penumpang-nya TIDAK ada di penduduk.
+    concepts:
+      - left-join
+      - "null"
+    relatedTables:
+      - tiket
+      - penduduk
+    validator:
+      type: keyColumn
+      column: kode
+      compare: set
+      solution: |-
+        SELECT t.kode, t.tanggal, t.loket
+        FROM tiket AS t
+        LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+        WHERE w.nik IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT t.kode, t.tanggal, t.loket FROM tiket AS t LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode
+            WHERE s.kode_tiket IS NULL
+          message: Itu tiket yang tidak dipindai. Kali ini cocokkan dengan sheet penduduk.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pola yang sama dengan langkah 1, sheet pasangannya berbeda.
+      - level: 2
+        kind: tables
+        body: "`tiket LEFT JOIN penduduk` lewat NIK."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT t.kode, t.tanggal, t.loket
+          FROM tiket AS t
+          LEFT JOIN penduduk AS w ON w.nik = ____
+          WHERE ____ IS NULL;
+      - level: 4
+        kind: solution
+        body: "- `w.nik IS NULL` berarti tidak ada penduduk dengan NIK itu."
+        insertSql: |-
+          SELECT t.kode, t.tanggal, t.loket
+          FROM tiket AS t
+          LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+          WHERE w.nik IS NULL;
+    onComplete: 17 tiket atas nama orang yang tidak ada, dari tiga loket berbeda.
+    suggestNote:
+      title: Tiket dengan NIK palsu
+      tags:
+        - bukti
+  - id: per-loket
+    title: Loket mana?
+    story:
+      file: story/langkah-3.md
+    objective: "Untuk tiket ber-NIK palsu, hitung per loket: jumlah tiketnya, dan berapa TANGGAL BERBEDA. Kolom:
+      loket, jumlah tiket, jumlah tanggal. Urut dari jumlah TANGGAL terbanyak."
+    concepts:
+      - left-join
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - tiket
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT t.loket, COUNT(*) AS tiket, COUNT(DISTINCT t.tanggal) AS hari
+        FROM tiket AS t
+        LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+        WHERE w.nik IS NULL
+        GROUP BY t.loket
+        ORDER BY hari DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT t.loket, COUNT(*) AS tiket, COUNT(t.tanggal) AS hari FROM tiket AS t LEFT JOIN penduduk AS w ON
+            w.nik = t.nik_penumpang WHERE w.nik IS NULL GROUP BY t.loket ORDER BY hari DESC
+          message: Tanggal yang sama terhitung berkali-kali. Pakai COUNT(DISTINCT ...).
+        - sql: SELECT t.loket, COUNT(*) AS tiket, COUNT(DISTINCT t.tanggal) AS hari FROM tiket AS t LEFT JOIN penduduk
+            AS w ON w.nik = t.nik_penumpang WHERE w.nik IS NULL GROUP BY t.loket ORDER BY tiket DESC
+          message: Angkanya benar, tapi urutkan menurut jumlah tanggal, bukan jumlah tiket.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Dua hitungan dalam satu kelompok: semua baris, dan tanggal yang berbeda."
+      - level: 2
+        kind: tables
+        body: "`GROUP BY loket`, `COUNT(*)`, dan `COUNT(DISTINCT tanggal)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT t.loket, COUNT(*) AS tiket, COUNT(____) AS hari
+          FROM tiket AS t
+          LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+          WHERE w.nik IS NULL
+          GROUP BY ____
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: "- Kejadian sekali yang ramai berbeda dari kebiasaan yang berulang."
+        insertSql: |-
+          SELECT t.loket, COUNT(*) AS tiket, COUNT(DISTINCT t.tanggal) AS hari
+          FROM tiket AS t
+          LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+          WHERE w.nik IS NULL
+          GROUP BY t.loket
+          ORDER BY hari DESC;
+    onComplete: Loket 2 punya tiket terbanyak, tapi semuanya di satu hari. Loket 1 melakukannya di tujuh hari berbeda.
+    suggestNote:
+      title: Tiket palsu per loket
+      tags:
+        - bukti
+  - id: kursi-kosong
+    title: Hantu yang benar-benar kosong
+    story:
+      file: story/langkah-4.md
+    objective: Siapa petugas yang menjual tiket ber-NIK palsu DAN tiketnya tidak pernah dipindai di gerbang?
+      Tampilkan nama petugas, tanpa pengulangan.
+    concepts:
+      - left-join
+      - "null"
+      - join
+      - distinct
+    relatedTables:
+      - tiket
+      - penduduk
+      - scan_gerbang
+      - petugas_loket
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT DISTINCT p.nama
+        FROM tiket AS t
+        LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+        LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode
+        JOIN petugas_loket AS p ON p.loket = t.loket
+        WHERE w.nik IS NULL
+          AND s.kode_tiket IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT DISTINCT p.nama FROM tiket AS t LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang JOIN
+            petugas_loket AS p ON p.loket = t.loket WHERE w.nik IS NULL
+          message: Penumpang nyata yang NIK-nya salah ketik ikut terhitung. Tambahkan syarat tidak dipindai.
+        - sql: SELECT DISTINCT p.nama FROM tiket AS t LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode JOIN
+            petugas_loket AS p ON p.loket = t.loket WHERE s.kode_tiket IS NULL
+          message: Penumpang sungguhan yang ketinggalan kereta ikut terhitung. Tambahkan syarat NIK palsu.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Dua ketiadaan sekaligus: tidak ada orangnya, tidak ada pemindaiannya."
+      - level: 2
+        kind: tables
+        body: Dua `LEFT JOIN` dengan dua `IS NULL`, lalu `JOIN petugas_loket` untuk namanya.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT DISTINCT p.nama
+          FROM tiket AS t
+          LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+          LEFT JOIN scan_gerbang AS s ON s.kode_tiket = ____
+          JOIN petugas_loket AS p ON p.loket = ____
+          WHERE w.nik ____
+            AND s.kode_tiket ____;
+      - level: 4
+        kind: solution
+        body: "- Setiap `LEFT JOIN` membawa kolom kosongnya sendiri."
+        insertSql: |-
+          SELECT DISTINCT p.nama
+          FROM tiket AS t
+          LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+          LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode
+          JOIN petugas_loket AS p ON p.loket = t.loket
+          WHERE w.nik IS NULL
+            AND s.kode_tiket IS NULL;
+    onComplete: Satu petugas, tujuh malam, tujuh kursi kosong.
+    suggestNote:
+      title: Petugas penjual tiket hantu
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Desmira Lubis
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Roni Setiadi
+      note: Roni mengetik NIK asal karena sistem KTP mati seharian. Kedelapan penumpangnya naik kereta dan tiketnya
+        dipindai.
+    - name: Amalia Fauziah
+      note: Amalia dua kali salah ketik NIK, tapi kedua penumpangnya benar-benar naik.
+    - name: Yosafat Tirta
+      note: Yosafat tidak pernah menjual tiket dengan NIK palsu.
+  defaultWrongNote: Orang ini tidak menjual tiket yang NIK-nya palsu dan tidak pernah dipindai.
+  arrest:
+    scene: penangkapan-penumpang-hantu
+    subtitle: Ia menjual tujuh kursi kepada orang yang tidak pernah ada.
+    epilogue:
+      file: story/epilog.md

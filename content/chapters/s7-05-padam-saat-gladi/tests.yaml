@@ -1,0 +1,69 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  yang-mati:
+    pass:
+      - |-
+        SELECT waktu, panel, no_kartu
+        FROM log_panel
+        WHERE aksi = 'mati'
+          AND waktu LIKE '2027-01-22%'
+        ORDER BY waktu;
+    fail:
+      - SELECT waktu, panel, no_kartu FROM log_panel WHERE waktu LIKE '2027-01-22%' ORDER BY waktu
+      - SELECT waktu, panel, no_kartu FROM log_panel WHERE aksi = 'mati' ORDER BY waktu
+    expectMistake:
+      - sql: SELECT waktu, panel, no_kartu FROM log_panel WHERE waktu LIKE '2027-01-22%' ORDER BY waktu
+        mistake: 0
+      - sql: SELECT waktu, panel, no_kartu FROM log_panel WHERE aksi = 'mati' ORDER BY waktu
+        mistake: 1
+  dimatikan-orang:
+    pass:
+      - |-
+        SELECT DISTINCT no_kartu
+        FROM log_panel
+        WHERE aksi = 'mati'
+          AND waktu LIKE '2027-01-22%'
+          AND no_kartu IS NOT NULL;
+    fail:
+      - SELECT DISTINCT no_kartu FROM log_panel WHERE aksi = 'mati' AND waktu LIKE '2027-01-22%'
+      - SELECT DISTINCT no_kartu FROM log_panel WHERE waktu LIKE '2027-01-22%' AND no_kartu IS NOT NULL
+    expectMistake:
+      - sql: SELECT DISTINCT no_kartu FROM log_panel WHERE aksi = 'mati' AND waktu LIKE '2027-01-22%'
+        mistake: 0
+      - sql: SELECT DISTINCT no_kartu FROM log_panel WHERE waktu LIKE '2027-01-22%' AND no_kartu IS NOT NULL
+        mistake: 1
+  belum-kembali:
+    pass:
+      - |-
+        SELECT no_kartu, nama, nik
+        FROM kartu_panel
+        WHERE tanggal_kembali IS NULL;
+    fail:
+      - SELECT no_kartu, nama, nik FROM kartu_panel WHERE tanggal_kembali = NULL
+      - SELECT no_kartu, nama, nik FROM kartu_panel WHERE tanggal_kembali IS NOT NULL
+    expectMistake:
+      - sql: SELECT no_kartu, nama, nik FROM kartu_panel WHERE tanggal_kembali = NULL
+        mistake: 0
+      - sql: SELECT no_kartu, nama, nik FROM kartu_panel WHERE tanggal_kembali IS NOT NULL
+        mistake: 1
+  pemilik-kartu:
+    pass:
+      - |-
+        SELECT no_kartu, nama, nik
+        FROM kartu_panel
+        WHERE no_kartu IN ('KP-02', 'KP-08')
+          AND tanggal_kembali IS NULL;
+    fail:
+      - SELECT no_kartu, nama, nik FROM kartu_panel WHERE no_kartu IN ('KP-02', 'KP-08')
+    expectMistake:
+      - sql: SELECT no_kartu, nama, nik FROM kartu_panel WHERE no_kartu IN ('KP-02', 'KP-08')
+        mistake: 0
+report:
+  pass:
+    - Endah Puspitasari
+    - "  ENDAH PUSPITASARI "
+  fail:
+    - Suryo Atmojo
+    - Pipit Maharani
+    - Tika Hakim
+    - Endah

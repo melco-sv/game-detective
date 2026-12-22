@@ -1,0 +1,20 @@
+-- Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+INSERT INTO muat_kapal (no_kontainer, kapal) VALUES
+  ('KTR-2100', 'KM Bidara'),
+  ('KTR-2121', 'KM Laut Tenang'),
+  ('KTR-2135', 'KM Laut Tenang'),
+  ('KTR-2142', 'KM Bidara'),
+  ('KTR-2163', 'KM Laut Tenang'),
+  ('KTR-2184', 'KM Bidara'),
+  ('KTR-2198', 'KM Bidara'),
+  ('KTR-2205', 'KM Laut Tenang'),
+  ('KTR-2226', 'KM Bidara'),
+  ('KTR-2247', 'KM Laut Tenang'),
+  ('KTR-2268', 'KM Bidara'),
+  ('KTR-2289', 'KM Laut Tenang'),
+  ('KTR-2310', 'KM Bidara'),
+  ('KTR-2331', 'KM Laut Tenang'),
+  ('KTR-2352', 'KM Bidara'),
+  ('KTR-2366', 'KM Bidara'),
+  ('KTR-2373', 'KM Laut Tenang'),
+  ('KTR-2394', 'KM Bidara');

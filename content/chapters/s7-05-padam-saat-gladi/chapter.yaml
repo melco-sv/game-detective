@@ -1,0 +1,374 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch05-padam-saat-gladi
+slug: padam-saat-gladi
+season: 7
+order: 5
+version: 1.0.0
+locale: id-ID
+title: Padam Saat Gladi
+tagline: Sebagian panel mati karena beban. Sebagian dimatikan orang.
+synopsis: Listrik padam di tengah gladi bersih. Log panel punya kolom kartu yang kadang kosong, dan justru
+  yang kosong itu membedakan kecelakaan dari kesengajaan.
+difficulty: pemula
+estimatedMinutes: 12
+concepts:
+  - where
+  - like
+  - order-by
+  - "null"
+  - distinct
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-01-23
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_log_panel.sql
+    - seed/03_kartu_panel.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: log_panel
+      label: Log Panel Listrik
+      icon: dokumen
+      description: Panel yang dinyalakan atau mati di area festival.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor log
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: panel
+          type: TEXT
+          description: Nama panel
+        - name: aksi
+          type: TEXT
+          description: "'nyala' atau 'mati'"
+        - name: no_kartu
+          type: TEXT
+          description: Kartu yang dipakai. NULL bila panel mati sendiri.
+    - name: kartu_panel
+      label: Kartu Panel
+      icon: dokumen
+      description: Kartu pembuka panel dan peminjamnya.
+      columns:
+        - name: no_kartu
+          type: TEXT
+          key: PK
+          description: Nomor kartu
+        - name: nama
+          type: TEXT
+          description: Peminjam
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK peminjam
+        - name: tanggal_pinjam
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: tanggal_kembali
+          type: TEXT
+          description: YYYY-MM-DD. NULL bila belum dikembalikan.
+briefing:
+  file: story/briefing.md
+steps:
+  - id: yang-mati
+    title: Panel yang mati
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan waktu, panel, dan no_kartu dari log_panel dengan aksi 'mati' pada tanggal 2027-01-22,
+      urut dari yang paling awal.
+    concepts:
+      - where
+      - like
+      - order-by
+    relatedTables:
+      - log_panel
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT waktu, panel, no_kartu
+        FROM log_panel
+        WHERE aksi = 'mati'
+          AND waktu LIKE '2027-01-22%'
+        ORDER BY waktu;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT waktu, panel, no_kartu FROM log_panel WHERE waktu LIKE '2027-01-22%' ORDER BY waktu
+          message: Panel yang dinyalakan ikut tampil. Saring aksinya.
+        - sql: SELECT waktu, panel, no_kartu FROM log_panel WHERE aksi = 'mati' ORDER BY waktu
+          message: Padam dari hari lain ikut tampil. Saring tanggalnya dengan LIKE '2027-01-22%'.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kolom waktu berisi tanggal dan jam. Cocokkan bagian depannya saja.
+      - level: 2
+        kind: tables
+        body: "Sheet `log_panel`: `aksi`, lalu `waktu LIKE 'tanggal%'`, lalu `ORDER BY waktu`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT waktu, panel, no_kartu
+          FROM log_panel
+          WHERE aksi = '____'
+            AND waktu LIKE '____'
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `LIKE '2027-01-22%'` cocok dengan semua jam di tanggal itu.
+          - `ORDER BY waktu` mengurutkan dari yang paling awal.
+        insertSql: |-
+          SELECT waktu, panel, no_kartu
+          FROM log_panel
+          WHERE aksi = 'mati'
+            AND waktu LIKE '2027-01-22%'
+          ORDER BY waktu;
+    onComplete: Panggung mati lebih dulu. Beberapa baris punya nomor kartu, beberapa kosong.
+    suggestNote:
+      title: Urutan panel yang padam
+      tags:
+        - bukti
+  - id: dimatikan-orang
+    title: Dimatikan orang
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan no_kartu (tanpa pengulangan) yang dipakai untuk aksi 'mati' pada 2027-01-22. Jangan
+      ikutkan yang kosong (NULL).
+    concepts:
+      - "null"
+      - distinct
+    relatedTables:
+      - log_panel
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT DISTINCT no_kartu
+        FROM log_panel
+        WHERE aksi = 'mati'
+          AND waktu LIKE '2027-01-22%'
+          AND no_kartu IS NOT NULL;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT DISTINCT no_kartu FROM log_panel WHERE aksi = 'mati' AND waktu LIKE '2027-01-22%'
+          message: Masih ada baris kosong. Buang dengan IS NOT NULL.
+        - sql: SELECT DISTINCT no_kartu FROM log_panel WHERE waktu LIKE '2027-01-22%' AND no_kartu IS NOT NULL
+          message: Kartu yang dipakai menyalakan ikut tampil. Saring aksi 'mati'.
+    hints:
+      - level: 1
+        kind: direction
+        body: Nilai kosong tidak bisa dicari dengan tanda =. Ada pasangan kata khusus.
+      - level: 2
+        kind: tables
+        body: Kolom `no_kartu` dengan `IS NOT NULL`, dan `DISTINCT` agar tidak berulang.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT ____ no_kartu
+          FROM log_panel
+          WHERE aksi = 'mati'
+            AND waktu LIKE '2027-01-22%'
+            AND no_kartu IS ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `IS NOT NULL` berarti ada isinya.
+          - `DISTINCT` membuang nilai yang sama.
+        insertSql: |-
+          SELECT DISTINCT no_kartu
+          FROM log_panel
+          WHERE aksi = 'mati'
+            AND waktu LIKE '2027-01-22%'
+            AND no_kartu IS NOT NULL;
+    onComplete: "Dua kartu: KP-08 dan KP-02."
+    suggestNote:
+      title: Kartu yang mematikan panel
+      tags:
+        - bukti
+  - id: belum-kembali
+    title: Belum dikembalikan
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan no_kartu, nama, dan nik dari kartu_panel yang tanggal_kembali-nya masih kosong.
+    concepts:
+      - "null"
+    relatedTables:
+      - kartu_panel
+    validator:
+      type: keyColumn
+      column: no_kartu
+      compare: set
+      solution: |-
+        SELECT no_kartu, nama, nik
+        FROM kartu_panel
+        WHERE tanggal_kembali IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT no_kartu, nama, nik FROM kartu_panel WHERE tanggal_kembali = NULL
+          message: Tanda = tidak pernah cocok dengan NULL. Pakai IS NULL.
+        - sql: SELECT no_kartu, nama, nik FROM kartu_panel WHERE tanggal_kembali IS NOT NULL
+          message: Itu yang SUDAH dikembalikan. Balik syaratnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Belum dikembalikan berarti tanggalnya tidak pernah diisi.
+      - level: 2
+        kind: tables
+        body: Sheet `kartu_panel`, kolom `tanggal_kembali`, `IS NULL`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT no_kartu, nama, nik
+          FROM kartu_panel
+          WHERE tanggal_kembali ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `= NULL` selalu gagal, karena NULL tidak sama dengan apa pun.
+          - `IS NULL` adalah cara yang benar.
+        insertSql: |-
+          SELECT no_kartu, nama, nik
+          FROM kartu_panel
+          WHERE tanggal_kembali IS NULL;
+    onComplete: Tiga kartu masih di luar. Satu milik Pak Suryo, dan ia sedang menyalakan kembali panel-panel itu.
+    suggestNote:
+      title: Kartu yang belum kembali
+      tags:
+        - bukti
+  - id: pemilik-kartu
+    title: Kartu yang seharusnya tidak ada
+    story:
+      file: story/langkah-4.md
+    objective: Dari dua kartu yang mematikan panel ('KP-02' dan 'KP-08'), siapa pemegang kartu yang belum
+      dikembalikan? Tampilkan no_kartu, nama, dan nik.
+    concepts:
+      - where
+      - "null"
+    relatedTables:
+      - kartu_panel
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT no_kartu, nama, nik
+        FROM kartu_panel
+        WHERE no_kartu IN ('KP-02', 'KP-08')
+          AND tanggal_kembali IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT no_kartu, nama, nik FROM kartu_panel WHERE no_kartu IN ('KP-02', 'KP-08')
+          message: Dua nama. Yang satu sudah mengembalikan kartunya sesuai aturan. Tambahkan syarat IS NULL.
+    hints:
+      - level: 1
+        kind: direction
+        body: Gabungkan temuan langkah 2 dan langkah 3.
+      - level: 2
+        kind: tables
+        body: "Sheet `kartu_panel`: `no_kartu IN (...)` dan `tanggal_kembali IS NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT no_kartu, nama, nik
+          FROM kartu_panel
+          WHERE no_kartu IN (____)
+            AND tanggal_kembali ____;
+      - level: 4
+        kind: solution
+        body: "- Syarat biasa dan syarat `IS NULL` boleh digabung dengan `AND`."
+        insertSql: |-
+          SELECT no_kartu, nama, nik
+          FROM kartu_panel
+          WHERE no_kartu IN ('KP-02', 'KP-08')
+            AND tanggal_kembali IS NULL;
+    onComplete: Satu kartu, satu peminjam, dua panel yang mati dalam dua menit.
+    suggestNote:
+      title: Pemegang kartu KP-08
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Endah Puspitasari
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Suryo Atmojo
+      note: Pak Suryo memang belum mengembalikan kartu karena ia teknisi tetap. Kartunya dipakai untuk MENYALAKAN
+        panel.
+    - name: Pipit Maharani
+      note: Pipit hanya mematikan lampu parkir pukul 20.10, sesuai tugasnya.
+    - name: Tika Hakim
+      note: Kartunya memang belum kembali, tapi tidak pernah dipakai malam itu.
+  defaultWrongNote: Kartu orang ini tidak dipakai mematikan panel saat gladi, atau sudah dikembalikan.
+  arrest:
+    scene: penangkapan-padam-saat-gladi
+    subtitle: Kolom yang kosong pun bercerita, kalau kita tahu cara bertanya.
+    epilogue:
+      file: story/epilog.md

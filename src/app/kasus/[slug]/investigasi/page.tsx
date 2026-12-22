@@ -49,7 +49,7 @@ import {
   loadUsableSandboxRecord,
 } from "@/features/investigasi/sandbox-session";
 import { sandboxModeLabel } from "@/engine/sql/guard";
-import { chapterBadge, chapterLabel } from "@/engine/content/season";
+import { boardHref, chapterBadge, chapterLabel } from "@/engine/content/season";
 
 type RightTab = "skema" | "bantuan" | "buku-saku";
 
@@ -588,7 +588,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
     >
       <header className="relative flex h-[60px] shrink-0 items-center gap-4 border-b border-border-subtle bg-bg-base/90 px-4 after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-gradient-to-r after:from-transparent after:via-primary/50 after:to-transparent">
         <Link
-          href="/kasus"
+          href={boardHref(manifest)}
           className="shrink-0 rounded-lg border border-border-subtle px-2.5 py-1.5 text-[13px] text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
         >
           &#9666; Papan Kasus
@@ -697,6 +697,7 @@ export default function RuangInvestigasiPage({ params }: { params: Promise<{ slu
           ) : (
             <MissionPanel
               steps={manifest.steps}
+              chief={manifest.characters[0]}
               runtimes={steps}
               completedStepIds={completedStepIds}
               activeStepId={activeStepId}

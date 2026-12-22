@@ -1,0 +1,21 @@
+-- Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+INSERT INTO penduduk (nik, nama, jenis_kelamin, tanggal_lahir, pekerjaan, alamat, kelurahan) VALUES
+  ('9971011402700002', 'Suryo Atmojo', 'L', '1970-02-14', 'Teknisi kelurahan', 'Jl. Anggrek No. 61', 'Rawa Teratai'),
+  ('9971012204690011', 'Zainal Kusuma', 'L', '1969-04-22', 'Karyawan swasta', 'Jl. Kenanga No. 4', 'Rawa Teratai'),
+  ('9971014212860001', 'Endah Puspitasari', 'P', '1986-12-02', 'Teknisi listrik lepas', 'Jl. Mawar No. 77', 'Rawa Teratai'),
+  ('9971016511780007', 'Lusi Manurung', 'P', '1978-11-25', 'Nelayan', 'Jl. Kenanga No. 69', 'Rawa Teratai'),
+  ('9971020305050013', 'Lukman Permana', 'L', '2005-05-03', 'Wiraswasta', 'Jl. Mawar No. 7', 'Tirtamaya'),
+  ('9971020701730016', 'Arif Pratama', 'L', '1973-01-07', 'Petani', 'Jl. Tirta Kencana No. 25', 'Tirtamaya'),
+  ('9971020710990015', 'Hadi Susanto', 'L', '1999-10-07', 'Pedagang', 'Jl. Mawar No. 60', 'Tirtamaya'),
+  ('9971025408740019', 'Tika Sinaga', 'P', '1974-08-14', 'Ibu rumah tangga', 'Jl. Cempaka No. 54', 'Tirtamaya'),
+  ('9971050806020018', 'Bambang Utomo', 'L', '2002-06-08', 'Pedagang', 'Jl. Sendang No. 64', 'Kali Jernih'),
+  ('9971052507920012', 'Iwan Santoso', 'L', '1992-07-25', 'Penjahit', 'Jl. Nangka No. 38', 'Kali Jernih'),
+  ('9971054505050014', 'Nanik Hakim', 'P', '2005-05-05', 'Karyawan swasta', 'Jl. Mawar No. 63', 'Kali Jernih'),
+  ('9971056802760009', 'Maria Setiawan', 'P', '1976-02-28', 'Nelayan', 'Jl. Kenanga No. 15', 'Kali Jernih'),
+  ('9971061512650005', 'Dimas Harahap', 'L', '1965-12-15', 'Buruh', 'Jl. Delima No. 33', 'Niagaraya'),
+  ('9971065909980003', 'Pipit Maharani', 'P', '1998-09-19', 'Penata cahaya', 'Jl. Cempaka No. 59', 'Niagaraya'),
+  ('9971072810900004', 'Anton Wijaya', 'L', '1990-10-28', 'Buruh', 'Jl. Anggrek No. 62', 'Candrawati'),
+  ('9971081110610008', 'Arif Setiawan', 'L', '1961-10-11', 'Nelayan', 'Jl. Anggrek No. 49', 'Gerbang Timur'),
+  ('9971081510990006', 'Dedi Sinaga', 'L', '1999-10-15', 'Buruh', 'Jl. Tirta Kencana No. 48', 'Gerbang Timur'),
+  ('9971085009620010', 'Tika Hakim', 'P', '1962-09-10', 'Pensiunan', 'Jl. Pahlawan No. 85', 'Gerbang Timur'),
+  ('9971091109760017', 'Arif Manurung', 'L', '1976-09-11', 'Pedagang', 'Jl. Sendang No. 66', 'Pelabuhan Lama');

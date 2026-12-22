@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { ChapterSummary, SeasonSummary } from "@/engine/content/manifest";
-import { seasonOf } from "@/engine/content/season";
+import { levelOf, seasonOf } from "@/engine/content/season";
 import {
   computeChapterCardStatus,
   ownStatusForCard,
@@ -63,6 +63,7 @@ function StatusBadge({ status, progress }: CardBadge) {
 }
 
 export interface ChapterGridProps {
+  /** Bab yang ditampilkan di papan ini (cerita utama, atau satu jalur level). */
   chapters: ChapterSummary[];
   /** Metadata season (seasons.json); season tanpa metadata tetap tampil dengan judul bawaan. */
   seasons: SeasonSummary[];
@@ -80,11 +81,12 @@ function groupBySeason(chapters: ChapterSummary[], seasons: SeasonSummary[]) {
 function SeasonHeader({ season, chapters, solvedIds }: { season: SeasonSummary; chapters: ChapterSummary[]; solvedIds: ReadonlySet<string> }) {
   const solvedInSeason = chapters.filter((c) => solvedIds.has(c.id)).length;
   const planned = season.plannedChapters ?? chapters.length;
+  const level = levelOf(season);
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b border-border-subtle pb-4">
       <div className="min-w-0">
         <p className="font-mono text-xs uppercase tracking-[0.16em] text-primary">
-          Season {season.season}
+          {level ? `Level ${level.label}` : `Season ${season.season}`}
           {season.mode ? <> &middot; {season.mode}</> : null}
         </p>
         <h2 id={`season-${season.season}`} className="mt-1.5 font-display text-4xl font-black uppercase leading-none text-text-primary">
@@ -128,7 +130,7 @@ export function ChapterGrid({ chapters, seasons }: ChapterGridProps) {
           aria-labelledby={`season-${season.season}`}
           className={gi === 0 ? "mt-12" : "mt-24"}
         >
-          {groups.length > 1 ? (
+          {groups.length > 1 || levelOf(season) ? (
             <SeasonHeader season={season} chapters={list} solvedIds={solvedIds} />
           ) : (
             <h2 id={`season-${season.season}`} className="sr-only">

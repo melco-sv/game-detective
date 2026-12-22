@@ -1,0 +1,405 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch06-satu-orang-dua-stasiun
+slug: satu-orang-dua-stasiun
+season: 8
+order: 6
+version: 1.0.0
+locale: id-ID
+title: Satu Orang, Dua Stasiun
+tagline: Penjaga malam hadir di dua tempat pada jam yang sama.
+synopsis: Halte tua yang sudah ditutup ternyata punya penjaga malam. Setidaknya di atas kertas. Sebuah sheet
+  disambungkan dengan dirinya sendiri untuk menemukan kehadiran yang mustahil.
+difficulty: menengah
+estimatedMinutes: 24
+concepts:
+  - case
+  - group-by
+  - aggregate
+  - string-fn
+  - self-join
+  - join
+  - date-time
+  - where
+  - distinct
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Sendang Mulyo
+  date: 2027-03-08
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_presensi.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: presensi
+      label: Presensi Penjaga
+      icon: buku
+      description: Kehadiran penjaga stasiun, 1–7 Maret 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: tanggal
+          type: TEXT
+          description: Tanggal mulai jaga
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penjaga
+        - name: stasiun
+          type: TEXT
+          description: Tempat jaga
+        - name: mulai
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: selesai
+          type: TEXT
+          description: YYYY-MM-DD HH:MM (bisa keesokan harinya)
+        - name: dicatat_oleh
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pengawas yang mencatat
+briefing:
+  file: story/briefing.md
+steps:
+  - id: per-shift
+    title: Bagi per shift
+    story:
+      file: story/langkah-1.md
+    objective: "Beri label shift dari jam mulai: sebelum '12:00' = 'pagi', sebelum '20:00' = 'siang', selebihnya
+      'malam'. Tampilkan shift dan jumlah catatannya."
+    concepts:
+      - case
+      - group-by
+      - aggregate
+      - string-fn
+    relatedTables:
+      - presensi
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT CASE
+                 WHEN time(mulai) < '12:00' THEN 'pagi'
+                 WHEN time(mulai) < '20:00' THEN 'siang'
+                 ELSE 'malam'
+               END AS shift,
+               COUNT(*) AS jumlah
+        FROM presensi
+        GROUP BY shift;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT CASE WHEN mulai < '12:00' THEN 'pagi' WHEN mulai < '20:00' THEN 'siang' ELSE 'malam' END AS shift,
+            COUNT(*) AS jumlah FROM presensi GROUP BY shift
+          message: Kolom mulai berisi tanggal juga. Ambil jamnya saja dengan time(mulai).
+    hints:
+      - level: 1
+        kind: direction
+        body: CASE memberi label menurut syarat, dan label itu bisa dikelompokkan.
+      - level: 2
+        kind: tables
+        body: "`CASE WHEN time(mulai) < ... THEN ... END`, lalu `GROUP BY` label itu."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT CASE
+                   WHEN time(mulai) < '____' THEN 'pagi'
+                   WHEN time(mulai) < '____' THEN 'siang'
+                   ELSE '____'
+                 END AS shift,
+                 COUNT(*) AS jumlah
+          FROM presensi
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `CASE` memeriksa syarat dari atas dan berhenti di yang pertama cocok.
+          - `time(...)` mengambil bagian jamnya.
+        insertSql: |-
+          SELECT CASE
+                   WHEN time(mulai) < '12:00' THEN 'pagi'
+                   WHEN time(mulai) < '20:00' THEN 'siang'
+                   ELSE 'malam'
+                 END AS shift,
+                 COUNT(*) AS jumlah
+          FROM presensi
+          GROUP BY shift;
+    onComplete: "Ada lebih banyak catatan malam daripada seharusnya: tiga stasiun kali tujuh malam hanya dua puluh satu."
+    suggestNote:
+      title: Presensi per shift
+      tags:
+        - bukti
+  - id: bentrok
+    title: Hadir di dua tempat
+    story:
+      file: story/langkah-2.md
+    objective: Cari pasangan catatan milik orang yang SAMA, di stasiun BERBEDA, yang waktunya bertumpuk. Tampilkan
+      id keduanya, satu baris per pasangan (id pertama lebih kecil dari id kedua).
+    concepts:
+      - self-join
+      - join
+    relatedTables:
+      - presensi
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT a.id, b.id
+        FROM presensi AS a
+        JOIN presensi AS b
+          ON b.nik = a.nik
+         AND b.stasiun <> a.stasiun
+         AND a.id < b.id
+        WHERE a.mulai < b.selesai
+          AND b.mulai < a.selesai;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT a.id, b.id FROM presensi AS a JOIN presensi AS b ON b.nik = a.nik AND b.stasiun <> a.stasiun WHERE
+            a.mulai < b.selesai AND b.mulai < a.selesai
+          message: Setiap pasangan muncul dua kali. Tambahkan a.id < b.id.
+        - sql: SELECT a.id, b.id FROM presensi AS a JOIN presensi AS b ON b.nik = a.nik AND b.stasiun <> a.stasiun AND
+            a.id < b.id
+          message: Jaga di hari berbeda ikut terpasang. Tambahkan syarat waktunya bertumpuk.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai sheet yang sama dua kali, seolah-olah dua sheet berbeda.
+      - level: 2
+        kind: tables
+        body: "`presensi AS a JOIN presensi AS b` dengan NIK sama dan stasiun beda, lalu syarat bertumpuk."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT a.id, b.id
+          FROM presensi AS a
+          JOIN presensi AS b
+            ON b.nik = ____
+           AND b.stasiun ____
+           AND a.id < b.id
+          WHERE a.mulai < ____
+            AND b.mulai < ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Dua rentang bertumpuk bila A mulai sebelum B selesai DAN B mulai sebelum A selesai.
+          - `a.id < b.id` mencegah pasangan muncul bolak-balik.
+        insertSql: |-
+          SELECT a.id, b.id
+          FROM presensi AS a
+          JOIN presensi AS b
+            ON b.nik = a.nik
+           AND b.stasiun <> a.stasiun
+           AND a.id < b.id
+          WHERE a.mulai < b.selesai
+            AND b.mulai < a.selesai;
+    onComplete: Lima pasang kehadiran yang mustahil.
+    suggestNote:
+      title: Presensi yang bertumpuk
+      tags:
+        - bukti
+  - id: berapa-lama
+    title: Bertumpuk berapa lama
+    story:
+      file: story/langkah-3.md
+    objective: "Dari pasangan yang bertumpuk itu, tampilkan yang tumpang tindihnya LEBIH DARI 60 menit. Kolom: id
+      catatan pertama (id_pertama), id catatan kedua (id_kedua), dan stasiun catatan kedua (stasiun_kedua).
+      Akhir tumpukan = MIN dari kedua selesai, awalnya = MAX dari kedua mulai."
+    concepts:
+      - self-join
+      - date-time
+      - join
+    relatedTables:
+      - presensi
+    validator:
+      type: keyColumn
+      column: stasiun_kedua
+      compare: set
+      solution: |-
+        SELECT a.id AS id_pertama, b.id AS id_kedua, b.stasiun AS stasiun_kedua
+        FROM presensi AS a
+        JOIN presensi AS b
+          ON b.nik = a.nik
+         AND b.stasiun <> a.stasiun
+         AND a.id < b.id
+        WHERE unixepoch(MIN(a.selesai, b.selesai))
+            - unixepoch(MAX(a.mulai, b.mulai)) > 60 * 60;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT a.id AS id_pertama, b.id AS id_kedua, b.stasiun AS stasiun_kedua FROM presensi AS a JOIN presensi
+            AS b ON b.nik = a.nik AND b.stasiun <> a.stasiun AND a.id < b.id WHERE a.mulai < b.selesai AND
+            b.mulai < a.selesai
+          message: Yang bertumpuk beberapa menit karena pindah pos ikut tampil. Hitung lamanya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tumpukan dimulai saat orang kedua datang dan berakhir saat orang pertama pulang.
+      - level: 2
+        kind: tables
+        body: "`MIN(x, y)` dan `MAX(x, y)` dengan dua nilai memilih yang lebih kecil atau lebih besar dalam satu
+          baris."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT a.id AS id_pertama, b.id AS id_kedua, b.stasiun AS stasiun_kedua
+          FROM presensi AS a
+          JOIN presensi AS b
+            ON b.nik = a.nik
+           AND b.stasiun <> a.stasiun
+           AND a.id < b.id
+          WHERE unixepoch(____)
+              - unixepoch(____) > ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Dengan dua isi, `MIN`/`MAX` membandingkan nilai di baris yang sama, bukan mengelompokkan.
+          - Selisih `unixepoch` dalam detik, jadi 60 menit = 3600.
+        insertSql: |-
+          SELECT a.id AS id_pertama, b.id AS id_kedua, b.stasiun AS stasiun_kedua
+          FROM presensi AS a
+          JOIN presensi AS b
+            ON b.nik = a.nik
+           AND b.stasiun <> a.stasiun
+           AND a.id < b.id
+          WHERE unixepoch(MIN(a.selesai, b.selesai))
+              - unixepoch(MAX(a.mulai, b.mulai)) > 60 * 60;
+    onComplete: Empat malam. Keempatnya di Halte Karang Sari.
+    suggestNote:
+      title: Tumpang tindih lebih dari sejam
+      tags:
+        - bukti
+  - id: pencatatnya
+    title: Siapa yang mencatat
+    story:
+      file: story/langkah-4.md
+    objective: Tampilkan nama pengawas (tanpa pengulangan) yang mencatat presensi di 'Halte Karang Sari'.
+    concepts:
+      - join
+      - where
+      - distinct
+    relatedTables:
+      - presensi
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT DISTINCT w.nama
+        FROM presensi AS p
+        JOIN penduduk AS w ON w.nik = p.dicatat_oleh
+        WHERE p.stasiun = 'Halte Karang Sari';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT DISTINCT w.nama FROM presensi AS p JOIN penduduk AS w ON w.nik = p.nik WHERE p.stasiun = 'Halte
+            Karang Sari'
+          message: Itu para penjaganya, dan mereka tidak tahu namanya dipakai. Sambungkan lewat dicatat_oleh.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sheet presensi menyimpan dua NIK. Pilih yang tepat.
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk` lewat `dicatat_oleh`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT DISTINCT w.nama
+          FROM presensi AS p
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE p.stasiun = '____';
+      - level: 4
+        kind: solution
+        body: "- Satu sheet bisa merujuk penduduk lewat dua kolom dengan arti berbeda."
+        insertSql: |-
+          SELECT DISTINCT w.nama
+          FROM presensi AS p
+          JOIN penduduk AS w ON w.nik = p.dicatat_oleh
+          WHERE p.stasiun = 'Halte Karang Sari';
+    onComplete: Empat kehadiran palsu, satu tanda tangan pengawas.
+    suggestNote:
+      title: Pencatat presensi palsu
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Gunarto Wibisana
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Theresia Bahagia
+      note: Theresia mencatat penjaga yang berpindah pos. Tumpang tindihnya hanya enam menit.
+    - name: Syarif Maulidin
+      note: Syarif tidak pernah mencatat presensi di Halte Karang Sari.
+    - name: Nanik Hidayat
+      note: Ia hanya pindah pos di tengah hari, dan tumpang tindihnya cuma enam menit.
+  defaultWrongNote: Orang ini tidak mencatat kehadiran palsu di Halte Karang Sari.
+  arrest:
+    scene: penangkapan-satu-orang-dua-stasiun
+    subtitle: Ia mengisi halte kosong dengan nama orang lain.
+    epilogue:
+      file: story/epilog.md

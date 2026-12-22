@@ -1,0 +1,65 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  total-manifes:
+    pass:
+      - |-
+        SELECT gerbong, SUM(berat_kg) AS total
+        FROM manifes
+        WHERE tanggal = '2027-02-17'
+        GROUP BY gerbong;
+    fail:
+      - SELECT gerbong, COUNT(*) AS total FROM manifes WHERE tanggal = '2027-02-17' GROUP BY gerbong
+      - SELECT gerbong, SUM(berat_kg) AS total FROM manifes GROUP BY gerbong
+    expectMistake:
+      - sql: SELECT gerbong, COUNT(*) AS total FROM manifes WHERE tanggal = '2027-02-17' GROUP BY gerbong
+        mistake: 0
+      - sql: SELECT gerbong, SUM(berat_kg) AS total FROM manifes GROUP BY gerbong
+        mistake: 1
+  selisih:
+    pass:
+      - |-
+        SELECT t.tanggal, t.gerbong, t.berat_kg - SUM(m.berat_kg) AS selisih
+        FROM timbangan AS t
+        JOIN manifes AS m
+          ON m.tanggal = t.tanggal
+         AND m.gerbong = t.gerbong
+        GROUP BY t.tanggal, t.gerbong, t.berat_kg
+        HAVING t.berat_kg - SUM(m.berat_kg) > 200;
+    fail:
+      - SELECT t.tanggal, t.gerbong, t.berat_kg - SUM(m.berat_kg) AS selisih FROM timbangan AS t JOIN manifes AS m ON m.tanggal = t.tanggal AND m.gerbong = t.gerbong GROUP BY t.tanggal, t.gerbong, t.berat_kg
+      - SELECT t.tanggal, t.gerbong, t.berat_kg - SUM(m.berat_kg) AS selisih FROM timbangan AS t JOIN manifes AS m ON m.tanggal = t.tanggal GROUP BY t.tanggal, t.gerbong, t.berat_kg
+    expectMistake:
+      - sql: SELECT t.tanggal, t.gerbong, t.berat_kg - SUM(m.berat_kg) AS selisih FROM timbangan AS t JOIN manifes AS m ON m.tanggal = t.tanggal AND m.gerbong = t.gerbong GROUP BY t.tanggal, t.gerbong, t.berat_kg
+        mistake: 0
+      - sql: SELECT t.tanggal, t.gerbong, t.berat_kg - SUM(m.berat_kg) AS selisih FROM timbangan AS t JOIN manifes AS m ON m.tanggal = t.tanggal GROUP BY t.tanggal, t.gerbong, t.berat_kg
+        mistake: 1
+  selalu-ada:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS gerbong_janggal
+        FROM (
+          SELECT t.tanggal, t.gerbong
+          FROM timbangan AS t
+          JOIN manifes AS m ON m.tanggal = t.tanggal AND m.gerbong = t.gerbong
+          GROUP BY t.tanggal, t.gerbong, t.berat_kg
+          HAVING t.berat_kg - SUM(m.berat_kg) > 200
+        ) AS janggal
+        JOIN tugas_muat AS g
+          ON g.tanggal = janggal.tanggal
+         AND g.gerbong = janggal.gerbong
+        JOIN penduduk AS w ON w.nik = g.nik
+        GROUP BY w.nik, w.nama;
+    fail:
+      - SELECT w.nama, COUNT(*) AS gerbong_janggal FROM tugas_muat AS g JOIN penduduk AS w ON w.nik = g.nik GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS gerbong_janggal FROM tugas_muat AS g JOIN penduduk AS w ON w.nik = g.nik GROUP BY w.nik, w.nama
+        mistake: 0
+report:
+  pass:
+    - Rosyid Baskara
+    - "  ROSYID BASKARA "
+  fail:
+    - Yakub Mandacan
+    - Sutopo Hadi
+    - Marlina Tobing
+    - Rosyid

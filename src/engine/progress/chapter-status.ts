@@ -4,7 +4,7 @@
  * statis bab (urutan, `unlock`) dengan `ChapterProgress` tersimpan (Dexie)
  * untuk memutuskan apakah kartu terkunci/terbuka/berjalan/selesai.
  */
-import { chapterLabel, compareChapters, seasonOf } from "../content/season";
+import { chapterLabel, compareChapters, levelOf, seasonOf } from "../content/season";
 import type { ChapterId } from "../content/types";
 import type { ChapterProgress, ChapterStatus } from "./types";
 
@@ -35,11 +35,13 @@ export function previousSeasonOf(chapter: ChapterForStatus, allChapters: readonl
  * eksplisit, defaultnya bab dengan `order` tepat satu sebelumnya DI SEASON
  * YANG SAMA (komentar `unlock` di content/types.ts: "default: bab
  * sebelumnya"). Bab 1 sebuah season baru terbuka setelah SEMUA bab season
- * sebelumnya ditutup; Bab 1 Season 1 tidak butuh syarat apa pun.
+ * sebelumnya ditutup; Bab 1 Season 1 dan Bab 1 tiap jalur level (Mudah,
+ * Sedang, Sulit) tidak butuh syarat apa pun.
  */
 export function requiredChaptersFor(chapter: ChapterForStatus, allChapters: readonly ChapterForStatus[]): ChapterId[] {
   if (chapter.unlock?.afterChapters) return chapter.unlock.afterChapters;
   if (chapter.order === 1) {
+    if (levelOf(chapter)) return [];
     const previousSeason = previousSeasonOf(chapter, allChapters);
     if (previousSeason === undefined) return [];
     return [...allChapters]
@@ -127,14 +129,16 @@ export function ownStatusForCard(
  * Bab sesudah `chapter` (bab berikutnya di season yang sama; setelah bab
  * terakhir sebuah season, bab pertama season berikutnya) bila ada DAN sudah
  * terbuka menurut aturan unlock; selain itu `undefined` (tombol "Lanjut ke
- * Bab Berikutnya" disembunyikan).
+ * Bab Berikutnya" disembunyikan). Cerita utama tidak menyambung ke jalur level.
  */
 export function nextUnlockedChapter<T extends ChapterForStatus>(
   chapter: ChapterForStatus,
   allChapters: readonly T[],
   solvedChapterIds: ReadonlySet<ChapterId>
 ): T | undefined {
-  const next = [...allChapters].sort(compareChapters).find((c) => compareChapters(c, chapter) > 0);
+  const next = [...allChapters].sort(compareChapters).find(
+    (c) => compareChapters(c, chapter) > 0 && (levelOf(c) === undefined) === (levelOf(chapter) === undefined)
+  );
   if (!next) return undefined;
   const required = requiredChaptersFor(next, allChapters);
   return required.every((id) => solvedChapterIds.has(id)) ? next : undefined;

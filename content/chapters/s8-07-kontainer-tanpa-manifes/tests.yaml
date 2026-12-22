@@ -1,0 +1,77 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  tanpa-manifes:
+    pass:
+      - |-
+        SELECT no_kontainer FROM bongkar
+        EXCEPT
+        SELECT no_kontainer FROM manifes_asal;
+      - SELECT b.no_kontainer FROM bongkar AS b LEFT JOIN manifes_asal AS m ON m.no_kontainer = b.no_kontainer WHERE m.no_kontainer IS NULL
+    fail:
+      - SELECT no_kontainer FROM manifes_asal EXCEPT SELECT no_kontainer FROM bongkar
+    expectMistake:
+      - sql: SELECT no_kontainer FROM manifes_asal EXCEPT SELECT no_kontainer FROM bongkar
+        mistake: 0
+  sudah-di-kapal:
+    pass:
+      - |-
+        SELECT no_kontainer FROM bongkar
+        EXCEPT
+        SELECT no_kontainer FROM manifes_asal
+        INTERSECT
+        SELECT no_kontainer FROM muat_kapal;
+    fail:
+      - SELECT no_kontainer FROM bongkar INTERSECT SELECT no_kontainer FROM muat_kapal
+    expectMistake:
+      - sql: SELECT no_kontainer FROM bongkar INTERSECT SELECT no_kontainer FROM muat_kapal
+        mistake: 0
+  dua-gerbang:
+    pass:
+      - |-
+        SELECT plat, no_kontainer
+        FROM (
+          SELECT plat, no_kontainer FROM gerbang_utara
+          UNION ALL
+          SELECT plat, no_kontainer FROM gerbang_selatan
+        ) AS gerbang
+        WHERE no_kontainer IN (
+          SELECT no_kontainer FROM bongkar
+          EXCEPT
+          SELECT no_kontainer FROM manifes_asal
+        );
+    fail:
+      - SELECT plat, no_kontainer FROM gerbang_utara WHERE no_kontainer IN (SELECT no_kontainer FROM bongkar EXCEPT SELECT no_kontainer FROM manifes_asal)
+    expectMistake:
+      - sql: SELECT plat, no_kontainer FROM gerbang_utara WHERE no_kontainer IN (SELECT no_kontainer FROM bongkar EXCEPT SELECT no_kontainer FROM manifes_asal)
+        mistake: 0
+  membawa-semua:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(DISTINCT g.no_kontainer) AS jumlah
+        FROM (
+          SELECT plat, no_kontainer FROM gerbang_utara
+          UNION ALL
+          SELECT plat, no_kontainer FROM gerbang_selatan
+        ) AS g
+        JOIN kendaraan AS k ON k.plat = g.plat
+        JOIN penduduk AS w ON w.nik = k.nik_pemilik
+        WHERE g.no_kontainer IN (
+          SELECT no_kontainer FROM bongkar
+          EXCEPT
+          SELECT no_kontainer FROM manifes_asal
+        )
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT g.no_kontainer) = 5;
+    fail:
+      - SELECT w.nama, COUNT(DISTINCT g.no_kontainer) AS jumlah FROM (SELECT plat, no_kontainer FROM gerbang_utara UNION ALL SELECT plat, no_kontainer FROM gerbang_selatan) AS g JOIN kendaraan AS k ON k.plat = g.plat JOIN penduduk AS w ON w.nik = k.nik_pemilik WHERE g.no_kontainer IN (SELECT no_kontainer FROM bongkar EXCEPT SELECT no_kontainer FROM manifes_asal) GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(DISTINCT g.no_kontainer) AS jumlah FROM (SELECT plat, no_kontainer FROM gerbang_utara UNION ALL SELECT plat, no_kontainer FROM gerbang_selatan) AS g JOIN kendaraan AS k ON k.plat = g.plat JOIN penduduk AS w ON w.nik = k.nik_pemilik WHERE g.no_kontainer IN (SELECT no_kontainer FROM bongkar EXCEPT SELECT no_kontainer FROM manifes_asal) GROUP BY w.nik, w.nama
+        mistake: 0
+report:
+  pass:
+    - Samuel Rantung
+    - "  SAMUEL RANTUNG "
+  fail:
+    - Dorkas Wanma
+    - Liem Suwandi
+    - Samuel

@@ -1,0 +1,471 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch01-koper-tertukar-di-peron-tiga
+slug: koper-tertukar-di-peron-tiga
+season: 8
+order: 1
+version: 1.0.0
+locale: id-ID
+title: Koper Tertukar di Peron Tiga
+tagline: Empat koper hitam diambil orang yang sama. Tidak satu pun miliknya.
+synopsis: Seorang penumpang kereta malam kehilangan koper hitam berisi peti kayu titipan. Data tiket, bagasi,
+  dan pengambilan harus disambungkan untuk membedakan salah ambil dari pencurian.
+difficulty: menengah
+estimatedMinutes: 20
+concepts:
+  - join
+  - where
+  - self-join
+  - group-by
+  - having
+  - aggregate
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-02-04
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_kereta.sql
+    - seed/03_tiket.sql
+    - seed/04_bagasi.sql
+    - seed/05_pengambilan.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: kereta
+      label: Kereta
+      icon: kendaraan
+      description: Kereta yang berhenti di Gerbang Timur.
+      columns:
+        - name: id
+          type: TEXT
+          key: PK
+          description: Nomor kereta
+        - name: nama
+          type: TEXT
+          description: Nama kereta
+        - name: berangkat
+          type: TEXT
+          description: Jam berangkat
+        - name: tujuan
+          type: TEXT
+          description: Stasiun akhir
+    - name: tiket
+      label: Tiket
+      icon: dokumen
+      description: Tiket penumpang yang membawa bagasi.
+      columns:
+        - name: kode
+          type: TEXT
+          key: PK
+          description: Kode tiket
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penumpang
+        - name: kereta_id
+          type: TEXT
+          key: FK
+          references: kereta.id
+          description: Kereta
+        - name: tanggal
+          type: TEXT
+          description: Tanggal berangkat (YYYY-MM-DD)
+    - name: bagasi
+      label: Bagasi
+      icon: dokumen
+      description: Koper yang dititipkan di gerbong bagasi.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor bagasi
+        - name: kode_tiket
+          type: TEXT
+          key: FK
+          references: tiket.kode
+          description: Tiket pemilik
+        - name: warna
+          type: TEXT
+          description: Warna koper
+        - name: berat_kg
+          type: INTEGER
+          description: Berat
+    - name: pengambilan
+      label: Pengambilan Bagasi
+      icon: buku
+      description: Orang yang mengambil koper di peron.
+      columns:
+        - name: bagasi_id
+          type: INTEGER
+          key: PK
+          description: Nomor bagasi
+        - name: nik_pengambil
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pengambil
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+briefing:
+  file: story/briefing.md
+steps:
+  - id: koper-hitam
+    title: Koper hitam malam itu
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan id bagasi, nama PEMILIK, dan berat_kg untuk koper 'hitam' di kereta 'KA-07' tanggal 2027-02-03.
+    concepts:
+      - join
+      - where
+    relatedTables:
+      - bagasi
+      - tiket
+      - penduduk
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT b.id, w.nama, b.berat_kg
+        FROM bagasi AS b
+        JOIN tiket AS t ON t.kode = b.kode_tiket
+        JOIN penduduk AS w ON w.nik = t.nik
+        WHERE b.warna = 'hitam'
+          AND t.kereta_id = 'KA-07'
+          AND t.tanggal = '2027-02-03';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT b.id, w.nama, b.berat_kg FROM bagasi AS b JOIN tiket AS t ON t.kode = b.kode_tiket JOIN penduduk
+            AS w ON w.nik = t.nik WHERE b.warna = 'hitam' AND t.tanggal = '2027-02-03'
+          message: Kereta lain di hari yang sama ikut tampil. Saring kereta_id.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pemilik koper tidak tercatat di sheet bagasi. Jalurnya lewat tiket.
+      - level: 2
+        kind: tables
+        body: "`bagasi` → `tiket` (kode) → `penduduk` (nik), lalu tiga syarat di `WHERE`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT b.id, w.nama, b.berat_kg
+          FROM bagasi AS b
+          JOIN tiket AS t ON t.kode = ____
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE b.warna = 'hitam'
+            AND t.kereta_id = 'KA-07'
+            AND t.tanggal = '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - Dua `JOIN` berantai: koper ke tiket, tiket ke orang.
+          - Kolom dari sheet mana pun boleh disaring setelah digabung.
+        insertSql: |-
+          SELECT b.id, w.nama, b.berat_kg
+          FROM bagasi AS b
+          JOIN tiket AS t ON t.kode = b.kode_tiket
+          JOIN penduduk AS w ON w.nik = t.nik
+          WHERE b.warna = 'hitam'
+            AND t.kereta_id = 'KA-07'
+            AND t.tanggal = '2027-02-03';
+    onComplete: Lima koper hitam di kereta yang sama.
+    suggestNote:
+      title: Koper hitam KA-07
+      tags:
+        - bukti
+  - id: bukan-pemilik
+    title: Diambil bukan pemiliknya
+    story:
+      file: story/langkah-2.md
+    objective: Dari koper hitam KA-07 tanggal 2027-02-03, tampilkan id bagasi, berat_kg, dan nik_pengambil yang
+      NIK pengambilnya BERBEDA dari NIK di tiket.
+    concepts:
+      - join
+      - where
+    relatedTables:
+      - bagasi
+      - tiket
+      - pengambilan
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT b.id, b.berat_kg, a.nik_pengambil
+        FROM bagasi AS b
+        JOIN tiket AS t ON t.kode = b.kode_tiket
+        JOIN pengambilan AS a ON a.bagasi_id = b.id
+        WHERE b.warna = 'hitam'
+          AND t.kereta_id = 'KA-07'
+          AND t.tanggal = '2027-02-03'
+          AND a.nik_pengambil <> t.nik;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT b.id, b.berat_kg, a.nik_pengambil FROM bagasi AS b JOIN tiket AS t ON t.kode = b.kode_tiket JOIN
+            pengambilan AS a ON a.bagasi_id = b.id WHERE b.warna = 'hitam' AND t.kereta_id = 'KA-07' AND
+            t.tanggal = '2027-02-03'
+          message: Yang mengambil kopernya sendiri ikut tampil. Bandingkan NIK pengambil dengan NIK tiket.
+    hints:
+      - level: 1
+        kind: direction
+        body: Dua kolom dari dua sheet berbeda bisa dibandingkan langsung.
+      - level: 2
+        kind: tables
+        body: Tambahkan sheet `pengambilan`, lalu syarat `a.nik_pengambil <> t.nik`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT b.id, b.berat_kg, a.nik_pengambil
+          FROM bagasi AS b
+          JOIN tiket AS t ON t.kode = b.kode_tiket
+          JOIN pengambilan AS a ON a.bagasi_id = ____
+          WHERE b.warna = 'hitam'
+            AND t.kereta_id = 'KA-07'
+            AND t.tanggal = '2027-02-03'
+            AND a.nik_pengambil ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `<>` berarti tidak sama dengan.
+          - Yang dibandingkan boleh kolom dengan kolom, bukan hanya kolom dengan nilai.
+        insertSql: |-
+          SELECT b.id, b.berat_kg, a.nik_pengambil
+          FROM bagasi AS b
+          JOIN tiket AS t ON t.kode = b.kode_tiket
+          JOIN pengambilan AS a ON a.bagasi_id = b.id
+          WHERE b.warna = 'hitam'
+            AND t.kereta_id = 'KA-07'
+            AND t.tanggal = '2027-02-03'
+            AND a.nik_pengambil <> t.nik;
+    onComplete: Tiga koper dibawa orang lain. Tapi belum tentu tiga pencuri.
+    suggestNote:
+      title: Koper yang diambil orang lain
+      tags:
+        - bukti
+  - id: bukan-keluarga
+    title: Pemilik dan pengambil
+    story:
+      file: story/langkah-3.md
+    objective: "Untuk ketiga koper itu, tampilkan dua kolom: nama pemilik dan nama pengambil. (Sheet penduduk
+      dipakai DUA kali dengan alias berbeda.)"
+    concepts:
+      - join
+      - self-join
+    relatedTables:
+      - bagasi
+      - tiket
+      - pengambilan
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT pemilik.nama AS pemilik, pengambil.nama AS pengambil
+        FROM bagasi AS b
+        JOIN tiket AS t ON t.kode = b.kode_tiket
+        JOIN pengambilan AS a ON a.bagasi_id = b.id
+        JOIN penduduk AS pemilik ON pemilik.nik = t.nik
+        JOIN penduduk AS pengambil ON pengambil.nik = a.nik_pengambil
+        WHERE b.warna = 'hitam'
+          AND t.kereta_id = 'KA-07'
+          AND t.tanggal = '2027-02-03'
+          AND a.nik_pengambil <> t.nik;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama AS pemilik, w.nama AS pengambil FROM bagasi AS b JOIN tiket AS t ON t.kode = b.kode_tiket
+            JOIN pengambilan AS a ON a.bagasi_id = b.id JOIN penduduk AS w ON w.nik = t.nik WHERE b.warna =
+            'hitam' AND t.kereta_id = 'KA-07' AND t.tanggal = '2027-02-03' AND a.nik_pengambil <> t.nik
+          message: Kedua kolom berisi nama yang sama. Sambungkan penduduk sekali lagi dengan alias lain.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu sheet boleh disambung dua kali, asal namanya dibedakan.
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk AS pemilik` lewat NIK tiket, `JOIN penduduk AS pengambil` lewat NIK pengambil."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT pemilik.nama AS pemilik, pengambil.nama AS pengambil
+          FROM bagasi AS b
+          JOIN tiket AS t ON t.kode = b.kode_tiket
+          JOIN pengambilan AS a ON a.bagasi_id = b.id
+          JOIN penduduk AS pemilik ON pemilik.nik = ____
+          JOIN penduduk AS pengambil ON pengambil.nik = ____
+          WHERE b.warna = 'hitam'
+            AND t.kereta_id = 'KA-07'
+            AND t.tanggal = '2027-02-03'
+            AND a.nik_pengambil <> t.nik;
+      - level: 4
+        kind: solution
+        body: "- Alias membuat satu sheet berperan sebagai dua: daftar pemilik dan daftar pengambil."
+        insertSql: |-
+          SELECT pemilik.nama AS pemilik, pengambil.nama AS pengambil
+          FROM bagasi AS b
+          JOIN tiket AS t ON t.kode = b.kode_tiket
+          JOIN pengambilan AS a ON a.bagasi_id = b.id
+          JOIN penduduk AS pemilik ON pemilik.nik = t.nik
+          JOIN penduduk AS pengambil ON pengambil.nik = a.nik_pengambil
+          WHERE b.warna = 'hitam'
+            AND t.kereta_id = 'KA-07'
+            AND t.tanggal = '2027-02-03'
+            AND a.nik_pengambil <> t.nik;
+    onComplete: Keisha mengambilkan koper kakeknya. Hendra punya koper hitam sendiri dan tertukar. Tinggal satu
+      nama lagi.
+    suggestNote:
+      title: Pemilik dan pengambil koper
+      tags:
+        - bukti
+  - id: berulang
+    title: Bukan yang pertama
+    story:
+      file: story/langkah-4.md
+    objective: Dari SELURUH data (semua tanggal, kereta, dan warna), siapa yang mengambil koper milik orang lain
+      LEBIH DARI SEKALI? Tampilkan nama dan jumlahnya.
+    concepts:
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - pengambilan
+      - bagasi
+      - tiket
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS jumlah
+        FROM pengambilan AS a
+        JOIN bagasi AS b ON b.id = a.bagasi_id
+        JOIN tiket AS t ON t.kode = b.kode_tiket
+        JOIN penduduk AS w ON w.nik = a.nik_pengambil
+        WHERE a.nik_pengambil <> t.nik
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS jumlah FROM pengambilan AS a JOIN bagasi AS b ON b.id = a.bagasi_id JOIN tiket
+            AS t ON t.kode = b.kode_tiket JOIN penduduk AS w ON w.nik = a.nik_pengambil WHERE a.nik_pengambil
+            <> t.nik GROUP BY w.nik, w.nama
+          message: Yang salah ambil sekali ikut tampil. Saring kelompoknya dengan HAVING.
+        - sql: SELECT w.nama, COUNT(*) AS jumlah FROM pengambilan AS a JOIN penduduk AS w ON w.nik = a.nik_pengambil
+            GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+          message: Penumpang yang rajin bepergian ikut terhitung. Hitung hanya koper milik orang lain.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan per pengambil, lalu saring kelompoknya, bukan barisnya.
+      - level: 2
+        kind: tables
+        body: "`WHERE` untuk koper milik orang lain, `GROUP BY` pengambil, `HAVING COUNT(*) > 1`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS jumlah
+          FROM pengambilan AS a
+          JOIN bagasi AS b ON b.id = a.bagasi_id
+          JOIN tiket AS t ON t.kode = b.kode_tiket
+          JOIN penduduk AS w ON w.nik = a.nik_pengambil
+          WHERE a.nik_pengambil <> t.nik
+          GROUP BY ____
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `WHERE` menyaring baris sebelum dikelompokkan.
+          - `HAVING` menyaring kelompok setelah dihitung.
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS jumlah
+          FROM pengambilan AS a
+          JOIN bagasi AS b ON b.id = a.bagasi_id
+          JOIN tiket AS t ON t.kode = b.kode_tiket
+          JOIN penduduk AS w ON w.nik = a.nik_pengambil
+          WHERE a.nik_pengambil <> t.nik
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) > 1;
+    onComplete: Empat koper dalam dua minggu, semuanya hitam, semuanya berat, semuanya dari kereta malam.
+    suggestNote:
+      title: Pengambil koper berulang
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Wirawan Kusnadi
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Keisha Adiputra
+      note: Keisha mengambilkan koper kakeknya sendiri. Nama keluarganya sama.
+    - name: Hendra Lesmana
+      note: Hendra punya koper hitam sendiri di kereta yang sama. Ia tertukar sekali, dan sudah mengembalikannya.
+    - name: Soetrisno Adiputra
+      note: Pak Soetrisno pemilik kopernya.
+  defaultWrongNote: Orang ini tidak berulang kali mengambil koper milik orang lain.
+  arrest:
+    scene: penangkapan-koper-tertukar-di-peron-tiga
+    subtitle: Seragam porter membuatnya tak terlihat. NIK-nya tidak.
+    epilogue:
+      file: story/epilog.md

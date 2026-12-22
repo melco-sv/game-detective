@@ -1,0 +1,369 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch02-kas-panitia-yang-menyusut
+slug: kas-panitia-yang-menyusut
+season: 7
+order: 2
+version: 1.0.0
+locale: id-ID
+title: Kas Panitia yang Menyusut
+tagline: Harga cat naik empat kali lipat. Tokonya sedang tutup.
+synopsis: Uang kas panitia festival lebih cepat habis dari rencana. Di antara puluhan pengeluaran ada satu
+  kuitansi dari toko yang hari itu tidak buka.
+difficulty: pemula
+estimatedMinutes: 12
+concepts:
+  - where
+  - order-by
+  - limit
+  - in
+  - between
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-01-12
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_kas.sql
+    - seed/03_kuitansi.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: kas
+      label: Buku Kas
+      icon: bank
+      description: Uang masuk dan keluar kas panitia.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: jenis
+          type: TEXT
+          description: "'masuk' atau 'keluar'"
+        - name: keterangan
+          type: TEXT
+          description: Untuk apa
+        - name: jumlah
+          type: INTEGER
+          description: Rupiah
+    - name: kuitansi
+      label: Kuitansi
+      icon: dokumen
+      description: Bukti untuk setiap uang keluar.
+      columns:
+        - name: nomor
+          type: TEXT
+          key: PK
+          description: Nomor kuitansi
+        - name: kas_id
+          type: INTEGER
+          key: FK
+          references: kas.id
+          description: Nomor catatan di buku kas
+        - name: tanggal
+          type: TEXT
+          description: Tanggal belanja (YYYY-MM-DD)
+        - name: toko
+          type: TEXT
+          description: Nama toko
+        - name: pembeli
+          type: TEXT
+          description: Yang berbelanja dan menerima uang
+briefing:
+  file: story/briefing.md
+steps:
+  - id: lima-terbesar
+    title: Lima pengeluaran terbesar
+    story:
+      file: story/langkah-1.md
+    objective: "Tampilkan 5 catatan kas berjenis 'keluar' dengan jumlah TERBESAR, urut dari yang terbesar. Kolom:
+      id, tanggal, keterangan, jumlah."
+    concepts:
+      - where
+      - order-by
+      - limit
+    relatedTables:
+      - kas
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT id, tanggal, keterangan, jumlah
+        FROM kas
+        WHERE jenis = 'keluar'
+        ORDER BY jumlah DESC
+        LIMIT 5;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT id, tanggal, keterangan, jumlah FROM kas ORDER BY jumlah DESC LIMIT 5
+          message: Uang masuk ikut tampil. Saring dulu jenisnya.
+        - sql: SELECT id, tanggal, keterangan, jumlah FROM kas WHERE jenis = 'keluar' ORDER BY jumlah LIMIT 5
+          message: Itu lima yang paling kecil. Tambahkan DESC.
+    hints:
+      - level: 1
+        kind: direction
+        body: Saring uang keluar, urutkan, lalu ambil beberapa baris teratas.
+      - level: 2
+        kind: tables
+        body: "Sheet `kas`: `WHERE`, lalu `ORDER BY jumlah DESC`, lalu `LIMIT`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id, tanggal, keterangan, jumlah
+          FROM kas
+          WHERE jenis = '____'
+          ORDER BY ____
+          LIMIT ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `DESC` mengurutkan dari besar ke kecil.
+          - `LIMIT 5` mengambil lima baris pertama.
+        insertSql: |-
+          SELECT id, tanggal, keterangan, jumlah
+          FROM kas
+          WHERE jenis = 'keluar'
+          ORDER BY jumlah DESC
+          LIMIT 5;
+    onComplete: Panggung memang mahal. Tapi cat lampion muncul tiga kali di daftar teratas?
+    suggestNote:
+      title: Lima pengeluaran terbesar
+      tags:
+        - bukti
+  - id: cat-mahal
+    title: Cat yang terlalu mahal
+    story:
+      file: story/langkah-2.md
+    objective: Cari pembelian 'Cat lampion' yang jumlahnya lebih dari 1000000. Tampilkan id, tanggal, dan jumlah.
+    concepts:
+      - where
+    relatedTables:
+      - kas
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT id, tanggal, jumlah
+        FROM kas
+        WHERE keterangan = 'Cat lampion'
+          AND jumlah > 1000000;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT id, tanggal, jumlah FROM kas WHERE keterangan = 'Cat lampion'
+          message: Pembelian cat yang wajar ikut tampil. Batasi jumlahnya.
+        - sql: SELECT id, tanggal, jumlah FROM kas WHERE jumlah > 1000000
+          message: Semua transaksi besar ikut tampil. Yang dicari hanya cat lampion.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu syarat untuk nama barangnya, satu lagi untuk harganya.
+      - level: 2
+        kind: tables
+        body: Sheet `kas`, kolom `keterangan` dan `jumlah`. Angka ditulis tanpa titik dan tanpa kutip.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id, tanggal, jumlah
+          FROM kas
+          WHERE keterangan = '____'
+            AND jumlah > ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Teks memakai kutip tunggal, angka tidak.
+          - `>` berarti lebih besar dari.
+        insertSql: |-
+          SELECT id, tanggal, jumlah
+          FROM kas
+          WHERE keterangan = 'Cat lampion'
+            AND jumlah > 1000000;
+    onComplete: "Tiga pembelian cat mencurigakan. Catat nomor id-nya: 9, 11, dan 13."
+    suggestNote:
+      title: Tiga pembelian cat yang mahal
+      tags:
+        - bukti
+  - id: tiga-kuitansi
+    title: Tiga kuitansi
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan nomor, tanggal, toko, dan pembeli dari kuitansi yang kas_id-nya 9, 11, atau 13.
+    concepts:
+      - where
+      - in
+    relatedTables:
+      - kuitansi
+      - kas
+    validator:
+      type: keyColumn
+      column: nomor
+      compare: set
+      solution: |-
+        SELECT nomor, tanggal, toko, pembeli
+        FROM kuitansi
+        WHERE kas_id IN (9, 11, 13);
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nomor, tanggal, toko, pembeli FROM kuitansi WHERE toko = 'Toko Warna Jaya'
+          message: Itu semua kuitansi dari satu toko. Cari berdasarkan tiga nomor kas_id.
+    hints:
+      - level: 1
+        kind: direction
+        body: Cocokkan satu kolom dengan beberapa nilai sekaligus.
+      - level: 2
+        kind: tables
+        body: Sheet `kuitansi`, kolom `kas_id`, kata kunci `IN (...)`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nomor, tanggal, toko, pembeli
+          FROM kuitansi
+          WHERE kas_id IN (____);
+      - level: 4
+        kind: solution
+        body: "- `IN (9, 11, 13)` sama dengan tiga syarat yang digabung `OR`."
+        insertSql: |-
+          SELECT nomor, tanggal, toko, pembeli
+          FROM kuitansi
+          WHERE kas_id IN (9, 11, 13);
+    onComplete: Tiga pembeli, dua toko. Ingat kata Tegar soal toko yang tutup?
+    suggestNote:
+      title: Kuitansi pembelian cat
+      tags:
+        - bukti
+  - id: toko-tutup
+    title: Belanja di toko tutup
+    story:
+      file: story/langkah-4.md
+    objective: Toko Warna Jaya tutup 2027-01-04 sampai 2027-01-06. Cari kuitansi dari 'Toko Warna Jaya' di rentang
+      tanggal itu. Tampilkan nomor, tanggal, dan pembeli.
+    concepts:
+      - where
+      - between
+    relatedTables:
+      - kuitansi
+    validator:
+      type: keyColumn
+      column: pembeli
+      compare: set
+      solution: |-
+        SELECT nomor, tanggal, pembeli
+        FROM kuitansi
+        WHERE toko = 'Toko Warna Jaya'
+          AND tanggal BETWEEN '2027-01-04' AND '2027-01-06';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nomor, tanggal, pembeli FROM kuitansi WHERE tanggal BETWEEN '2027-01-04' AND '2027-01-06'
+          message: Ada kuitansi dari toko lain yang memang buka. Saring nama tokonya.
+        - sql: SELECT nomor, tanggal, pembeli FROM kuitansi WHERE toko = 'Toko Warna Jaya'
+          message: Toko itu buka di hari lain. Batasi ke tanggal saat tokonya tutup.
+    hints:
+      - level: 1
+        kind: direction
+        body: Gabungkan nama toko dengan rentang tanggal tutupnya.
+      - level: 2
+        kind: tables
+        body: "Sheet `kuitansi`: kolom `toko`, dan `tanggal BETWEEN ... AND ...`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nomor, tanggal, pembeli
+          FROM kuitansi
+          WHERE toko = '____'
+            AND tanggal BETWEEN '____' AND '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - `BETWEEN a AND b` mencakup kedua batasnya.
+          - Tanggal `YYYY-MM-DD` bisa dibandingkan langsung sebagai teks.
+        insertSql: |-
+          SELECT nomor, tanggal, pembeli
+          FROM kuitansi
+          WHERE toko = 'Toko Warna Jaya'
+            AND tanggal BETWEEN '2027-01-04' AND '2027-01-06';
+    onComplete: Satu kuitansi ditulis pada hari toko itu kosong. Nama pembelinya jelas.
+    suggestNote:
+      title: Kuitansi dari toko yang tutup
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Yanuar Prakosa
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Jumadi Wiyono
+      note: Jumadi membeli cat dua kali lipat untuk panggung dan gapura. Tokonya buka hari itu, dan barangnya ada.
+    - name: Sulastri Ningtyas
+      note: Bu Sulastri yang melaporkan kasus ini. Semua belanjanya wajar dan tokonya buka.
+    - name: Bakri Alamsyah
+      note: Pak Bakri sedang menikahkan anaknya. Ia bahkan tidak tahu ada kuitansi atas nama tokonya.
+    - name: Oki Santoso
+      note: Pembelian ini dari Toko Cat Mandiri, yang buka seperti biasa.
+  defaultWrongNote: Orang ini tidak punya kuitansi dari toko yang sedang tutup.
+  arrest:
+    scene: penangkapan-kas-panitia-yang-menyusut
+    subtitle: Kuitansi bisa dicetak sendiri. Hari libur toko tidak.
+    epilogue:
+      file: story/epilog.md

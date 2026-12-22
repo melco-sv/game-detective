@@ -1,0 +1,85 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  tujuh-rekening:
+    pass:
+      - |-
+        SELECT p.nama, r.nomor
+        FROM pembantu AS p
+        JOIN rekening AS r ON r.nik = p.nik;
+    fail:
+      - SELECT nik AS nama, nomor FROM rekening
+    expectMistake:
+      - sql: SELECT nik AS nama, nomor FROM rekening
+        mistake: 0
+  uang-teratai:
+    pass:
+      - |-
+        SELECT t.id, t.dari, t.jumlah, t.berita
+        FROM pembantu AS p
+        JOIN rekening AS r ON r.nik = p.nik
+        JOIN transfer AS t ON t.ke = r.nomor
+        WHERE t.berita LIKE '%termin%';
+    fail:
+      - SELECT t.id, t.dari, t.jumlah, t.berita FROM pembantu AS p JOIN rekening AS r ON r.nik = p.nik JOIN transfer AS t ON t.ke = r.nomor
+      - SELECT id, dari, jumlah, berita FROM transfer WHERE berita LIKE '%teratai%'
+    expectMistake:
+      - sql: SELECT t.id, t.dari, t.jumlah, t.berita FROM pembantu AS p JOIN rekening AS r ON r.nik = p.nik JOIN transfer AS t ON t.ke = r.nomor
+        mistake: 0
+      - sql: SELECT id, dari, jumlah, berita FROM transfer WHERE berita LIKE '%teratai%'
+        mistake: 1
+  pengirim-semua:
+    pass:
+      - |-
+        SELECT t.dari, COUNT(DISTINCT t.ke) AS penerima
+        FROM pembantu AS p
+        JOIN rekening AS r ON r.nik = p.nik
+        JOIN transfer AS t ON t.ke = r.nomor
+        GROUP BY t.dari
+        ORDER BY penerima DESC;
+    fail:
+      - SELECT dari, COUNT(DISTINCT ke) AS penerima FROM transfer GROUP BY dari ORDER BY penerima DESC
+      - SELECT t.dari, SUM(t.jumlah) AS penerima FROM pembantu AS p JOIN rekening AS r ON r.nik = p.nik JOIN transfer AS t ON t.ke = r.nomor GROUP BY t.dari ORDER BY penerima DESC
+    expectMistake:
+      - sql: SELECT dari, COUNT(DISTINCT ke) AS penerima FROM transfer GROUP BY dari ORDER BY penerima DESC
+        mistake: 0
+      - sql: SELECT t.dari, SUM(t.jumlah) AS penerima FROM pembantu AS p JOIN rekening AS r ON r.nik = p.nik JOIN transfer AS t ON t.ke = r.nomor GROUP BY t.dari ORDER BY penerima DESC
+        mistake: 1
+  pemilik-rekening:
+    pass:
+      - |-
+        SELECT w.nama, w.pekerjaan
+        FROM rekening AS r
+        JOIN penduduk AS w ON w.nik = r.nik
+        WHERE r.nomor = '8804417';
+    fail:
+      - SELECT w.nama, w.pekerjaan FROM rekening AS r JOIN penduduk AS w ON w.nik = r.nik WHERE r.nomor = '8801002'
+    expectMistake:
+      - sql: SELECT w.nama, w.pekerjaan FROM rekening AS r JOIN penduduk AS w ON w.nik = r.nik WHERE r.nomor = '8801002'
+        mistake: 0
+  alasannya:
+    pass:
+      - |-
+        SELECT w.nama, l.perusahaan, l.luas_m2, l.status
+        FROM permohonan_lahan AS l
+        JOIN penduduk AS w ON w.nik = l.nik_pemohon
+        ORDER BY l.luas_m2 DESC
+        LIMIT 1;
+    fail:
+      - SELECT w.nama, l.perusahaan, l.luas_m2, l.status FROM permohonan_lahan AS l JOIN penduduk AS w ON w.nik = l.nik_pemohon ORDER BY l.luas_m2 LIMIT 1
+      - SELECT w.nama, l.perusahaan, l.luas_m2, l.status FROM permohonan_lahan AS l JOIN penduduk AS w ON w.nik = l.nik_pemohon
+    expectMistake:
+      - sql: SELECT w.nama, l.perusahaan, l.luas_m2, l.status FROM permohonan_lahan AS l JOIN penduduk AS w ON w.nik = l.nik_pemohon ORDER BY l.luas_m2 LIMIT 1
+        mistake: 0
+      - sql: SELECT w.nama, l.perusahaan, l.luas_m2, l.status FROM permohonan_lahan AS l JOIN penduduk AS w ON w.nik = l.nik_pemohon
+        mistake: 1
+report:
+  pass:
+    - Handoyo Sasmita
+    - "  HANDOYO SASMITA "
+  fail:
+    - Tatik Suharti
+    - Mahmud Effendi
+    - Sulastri Ningtyas
+    - Karsono Wiguna
+    - Ferdian Maulana
+    - Handoyo

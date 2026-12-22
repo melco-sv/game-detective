@@ -1,0 +1,75 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  tidak-dipindai:
+    pass:
+      - |-
+        SELECT t.kode, t.nik_penumpang
+        FROM tiket AS t
+        LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode
+        WHERE t.tanggal = '2027-02-10'
+          AND s.kode_tiket IS NULL;
+      - SELECT kode, nik_penumpang FROM tiket WHERE tanggal = '2027-02-10' AND kode NOT IN (SELECT kode_tiket FROM scan_gerbang)
+    fail:
+      - SELECT t.kode, t.nik_penumpang FROM tiket AS t JOIN scan_gerbang AS s ON s.kode_tiket = t.kode WHERE t.tanggal = '2027-02-10'
+      - SELECT t.kode, t.nik_penumpang FROM tiket AS t LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode WHERE t.tanggal = '2027-02-10'
+    expectMistake:
+      - sql: SELECT t.kode, t.nik_penumpang FROM tiket AS t JOIN scan_gerbang AS s ON s.kode_tiket = t.kode WHERE t.tanggal = '2027-02-10'
+        mistake: 0
+      - sql: SELECT t.kode, t.nik_penumpang FROM tiket AS t LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode WHERE t.tanggal = '2027-02-10'
+        mistake: 1
+  nik-tak-dikenal:
+    pass:
+      - |-
+        SELECT t.kode, t.tanggal, t.loket
+        FROM tiket AS t
+        LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+        WHERE w.nik IS NULL;
+    fail:
+      - SELECT t.kode, t.tanggal, t.loket FROM tiket AS t LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode WHERE s.kode_tiket IS NULL
+    expectMistake:
+      - sql: SELECT t.kode, t.tanggal, t.loket FROM tiket AS t LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode WHERE s.kode_tiket IS NULL
+        mistake: 0
+  per-loket:
+    pass:
+      - |-
+        SELECT t.loket, COUNT(*) AS tiket, COUNT(DISTINCT t.tanggal) AS hari
+        FROM tiket AS t
+        LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+        WHERE w.nik IS NULL
+        GROUP BY t.loket
+        ORDER BY hari DESC;
+    fail:
+      - SELECT t.loket, COUNT(*) AS tiket, COUNT(t.tanggal) AS hari FROM tiket AS t LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang WHERE w.nik IS NULL GROUP BY t.loket ORDER BY hari DESC
+      - SELECT t.loket, COUNT(*) AS tiket, COUNT(DISTINCT t.tanggal) AS hari FROM tiket AS t LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang WHERE w.nik IS NULL GROUP BY t.loket ORDER BY tiket DESC
+    expectMistake:
+      - sql: SELECT t.loket, COUNT(*) AS tiket, COUNT(t.tanggal) AS hari FROM tiket AS t LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang WHERE w.nik IS NULL GROUP BY t.loket ORDER BY hari DESC
+        mistake: 0
+      - sql: SELECT t.loket, COUNT(*) AS tiket, COUNT(DISTINCT t.tanggal) AS hari FROM tiket AS t LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang WHERE w.nik IS NULL GROUP BY t.loket ORDER BY tiket DESC
+        mistake: 1
+  kursi-kosong:
+    pass:
+      - |-
+        SELECT DISTINCT p.nama
+        FROM tiket AS t
+        LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang
+        LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode
+        JOIN petugas_loket AS p ON p.loket = t.loket
+        WHERE w.nik IS NULL
+          AND s.kode_tiket IS NULL;
+    fail:
+      - SELECT DISTINCT p.nama FROM tiket AS t LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang JOIN petugas_loket AS p ON p.loket = t.loket WHERE w.nik IS NULL
+      - SELECT DISTINCT p.nama FROM tiket AS t LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode JOIN petugas_loket AS p ON p.loket = t.loket WHERE s.kode_tiket IS NULL
+    expectMistake:
+      - sql: SELECT DISTINCT p.nama FROM tiket AS t LEFT JOIN penduduk AS w ON w.nik = t.nik_penumpang JOIN petugas_loket AS p ON p.loket = t.loket WHERE w.nik IS NULL
+        mistake: 0
+      - sql: SELECT DISTINCT p.nama FROM tiket AS t LEFT JOIN scan_gerbang AS s ON s.kode_tiket = t.kode JOIN petugas_loket AS p ON p.loket = t.loket WHERE s.kode_tiket IS NULL
+        mistake: 1
+report:
+  pass:
+    - Desmira Lubis
+    - "  DESMIRA LUBIS "
+  fail:
+    - Roni Setiadi
+    - Amalia Fauziah
+    - Yosafat Tirta
+    - Desmira

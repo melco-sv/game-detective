@@ -28,12 +28,14 @@ export interface RingkasanViewProps {
   data: RingkasanData;
   slug: string;
   nextChapterHref?: string;
+  /** Papan tempat kartu bab ini berada (cerita utama atau jalur level). */
+  boardHref: string;
   /** Epilog bab dalam Markdown, sudah dibuka samarannya. */
   epilogue?: string;
   onRestart: () => void;
 }
 
-export function RingkasanView({ data, slug, nextChapterHref, epilogue, onRestart }: RingkasanViewProps) {
+export function RingkasanView({ data, slug, nextChapterHref, boardHref, epilogue, onRestart }: RingkasanViewProps) {
   const [copied, setCopied] = useState(false);
 
   const shareText = `Aku menutup ${data.chapterLabel} Detektif SQL dalam ${formatDuration(data.timeSpentMs)} dengan skor ${data.total}. Berani coba?`;
@@ -185,7 +187,7 @@ export function RingkasanView({ data, slug, nextChapterHref, epilogue, onRestart
       {/* CTA */}
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <Link
-          href={nextChapterHref ?? "/kasus"}
+          href={nextChapterHref ?? boardHref}
           className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover"
         >
           {nextChapterHref ? "Lanjut ke Bab Berikutnya" : "Kembali ke Papan Kasus"}

@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildRingkasan, type RingkasanData } from "@/engine/progress/ringkasan";
 import { nextUnlockedChapter, solvedChapterIdsFrom } from "@/engine/progress/chapter-status";
+import { boardHref } from "@/engine/content/season";
 import { resetForReplay } from "@/engine/progress/snapshot";
 import { deobfuscateText } from "@/engine/content/obfuscate";
 import { staticContentSource } from "@/infra/content/static-content-source";
@@ -22,6 +23,7 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
   const { slug } = use(params);
   const router = useRouter();
   const [data, setData] = useState<RingkasanData>();
+  const [board, setBoard] = useState("/kasus");
   const [nextChapterHref, setNextChapterHref] = useState<string>();
   const [notSolved, setNotSolved] = useState(false);
   const [chapterId, setChapterId] = useState<string>();
@@ -41,6 +43,7 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
         return;
       }
       setChapterId(manifest.id);
+      setBoard(boardHref(manifest));
       // Epilog disamarkan di manifest (menyebut pelaku); buka hanya setelah solved.
       const epilogueText = manifest.report.arrest.epilogue
         ? deobfuscateText(manifest.report.arrest.epilogue, manifest.build.salt).trim()
@@ -94,5 +97,5 @@ export default function RingkasanPage({ params }: { params: Promise<{ slug: stri
     return <div className="flex min-h-screen items-center justify-center bg-bg-base text-text-secondary">Memuat ringkasan…</div>;
   }
 
-  return <RingkasanView data={data} slug={slug} nextChapterHref={nextChapterHref} epilogue={epilogue} onRestart={handleRestart} />;
+  return <RingkasanView data={data} slug={slug} nextChapterHref={nextChapterHref} boardHref={board} epilogue={epilogue} onRestart={handleRestart} />;
 }

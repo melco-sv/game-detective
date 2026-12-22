@@ -1,0 +1,65 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  sambung-kupon:
+    pass:
+      - |-
+        SELECT p.hadiah, p.nomor_kupon, k.waktu_jual
+        FROM pemenang AS p
+        JOIN kupon AS k ON k.nomor = p.nomor_kupon;
+    fail:
+      - SELECT p.hadiah, p.nomor_kupon, k.waktu_jual FROM pemenang AS p JOIN kupon AS k
+    expectMistake:
+      - sql: SELECT p.hadiah, p.nomor_kupon, k.waktu_jual FROM pemenang AS p JOIN kupon AS k
+        mistake: 0
+  setelah-tutup:
+    pass:
+      - |-
+        SELECT p.hadiah, p.nomor_kupon, k.waktu_jual
+        FROM pemenang AS p
+        JOIN kupon AS k ON k.nomor = p.nomor_kupon
+        WHERE k.waktu_jual > '2027-01-27 18:00';
+    fail:
+      - SELECT nomor AS nomor_kupon, waktu_jual FROM kupon WHERE waktu_jual > '2027-01-27 18:00'
+    expectMistake:
+      - sql: SELECT nomor AS nomor_kupon, waktu_jual FROM kupon WHERE waktu_jual > '2027-01-27 18:00'
+        mistake: 0
+  nama-pembeli:
+    pass:
+      - |-
+        SELECT p.hadiah, w.nama
+        FROM pemenang AS p
+        JOIN kupon AS k ON k.nomor = p.nomor_kupon
+        JOIN penduduk AS w ON w.nik = k.nik_pembeli
+        WHERE k.waktu_jual > '2027-01-27 18:00';
+    fail:
+      - SELECT p.hadiah, w.nama FROM pemenang AS p JOIN kupon AS k ON k.nomor = p.nomor_kupon JOIN penduduk AS w ON w.nik = k.nik_penjual WHERE k.waktu_jual > '2027-01-27 18:00'
+      - SELECT p.hadiah, w.nama FROM pemenang AS p JOIN kupon AS k ON k.nomor = p.nomor_kupon JOIN penduduk AS w ON w.nik = k.nik_pembeli
+    expectMistake:
+      - sql: SELECT p.hadiah, w.nama FROM pemenang AS p JOIN kupon AS k ON k.nomor = p.nomor_kupon JOIN penduduk AS w ON w.nik = k.nik_penjual WHERE k.waktu_jual > '2027-01-27 18:00'
+        mistake: 0
+      - sql: SELECT p.hadiah, w.nama FROM pemenang AS p JOIN kupon AS k ON k.nomor = p.nomor_kupon JOIN penduduk AS w ON w.nik = k.nik_pembeli
+        mistake: 1
+  penjual-yang-sama:
+    pass:
+      - |-
+        SELECT DISTINCT w.nama
+        FROM pemenang AS p
+        JOIN kupon AS k ON k.nomor = p.nomor_kupon
+        JOIN penduduk AS w ON w.nik = k.nik_penjual
+        WHERE k.waktu_jual > '2027-01-27 18:00';
+    fail:
+      - SELECT DISTINCT w.nama FROM kupon AS k JOIN penduduk AS w ON w.nik = k.nik_penjual WHERE k.waktu_jual > '2027-01-27 18:00'
+    expectMistake:
+      - sql: SELECT DISTINCT w.nama FROM kupon AS k JOIN penduduk AS w ON w.nik = k.nik_penjual WHERE k.waktu_jual > '2027-01-27 18:00'
+        mistake: 0
+report:
+  pass:
+    - Ferdian Maulana
+    - "  FERDIAN MAULANA "
+  fail:
+    - Rukmini Lestari
+    - Paulus Wenda
+    - Fanny Maulida
+    - Hasan Basri
+    - Nuraini Safitri
+    - Ferdian

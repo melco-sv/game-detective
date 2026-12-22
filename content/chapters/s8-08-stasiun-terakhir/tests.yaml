@@ -1,0 +1,91 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  penelepon-bersama:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS ditelepon
+        FROM telepon AS t
+        JOIN tersangka AS s ON s.nik = t.nik_penerima
+        JOIN penduduk AS w ON w.nik = t.nik_penelepon
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT t.nik_penerima) >= 5;
+    fail:
+      - SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS ditelepon FROM telepon AS t JOIN penduduk AS w ON w.nik = t.nik_penelepon GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT t.nik_penerima) >= 5
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS ditelepon FROM telepon AS t JOIN penduduk AS w ON w.nik = t.nik_penelepon GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT t.nik_penerima) >= 5
+        mistake: 0
+  sehari-sebelum:
+    pass:
+      - |-
+        WITH malam_sebelum AS (
+          SELECT date(tanggal, '-1 day') AS tgl
+          FROM pengiriman
+        )
+        SELECT DISTINCT m.tgl, w.nama
+        FROM malam_sebelum AS m
+        JOIN telepon AS t ON date(t.waktu) = m.tgl
+        JOIN tersangka AS s ON s.nik = t.nik_penerima
+        JOIN penduduk AS w ON w.nik = t.nik_penelepon
+        WHERE time(t.waktu) > '18:00';
+    fail:
+      - WITH malam_sebelum AS (SELECT tanggal AS tgl FROM pengiriman) SELECT DISTINCT m.tgl, w.nama FROM malam_sebelum AS m JOIN telepon AS t ON date(t.waktu) = m.tgl JOIN tersangka AS s ON s.nik = t.nik_penerima JOIN penduduk AS w ON w.nik = t.nik_penelepon WHERE time(t.waktu) > '18:00'
+    expectMistake:
+      - sql: WITH malam_sebelum AS (SELECT tanggal AS tgl FROM pengiriman) SELECT DISTINCT m.tgl, w.nama FROM malam_sebelum AS m JOIN telepon AS t ON date(t.waktu) = m.tgl JOIN tersangka AS s ON s.nik = t.nik_penerima JOIN penduduk AS w ON w.nik = t.nik_penelepon WHERE time(t.waktu) > '18:00'
+        mistake: 0
+  membuka-ruang:
+    pass:
+      - |-
+        WITH malam_sebelum AS (
+          SELECT date(tanggal, '-1 day') AS tgl
+          FROM pengiriman
+        )
+        SELECT w.nama, COUNT(DISTINCT m.tgl) AS hari
+        FROM malam_sebelum AS m
+        JOIN pintu_koleksi AS p ON date(p.waktu) = m.tgl
+        JOIN penduduk AS w ON w.nik = p.nik
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT m.tgl) = (SELECT COUNT(*) FROM pengiriman);
+      - SELECT w.nama, COUNT(DISTINCT date(p.waktu)) AS hari FROM pintu_koleksi AS p JOIN penduduk AS w ON w.nik = p.nik WHERE date(p.waktu) IN (SELECT date(tanggal, '-1 day') FROM pengiriman) GROUP BY w.nik HAVING hari = 7
+    fail:
+      - WITH malam_sebelum AS (SELECT date(tanggal, '-1 day') AS tgl FROM pengiriman) SELECT w.nama, COUNT(DISTINCT m.tgl) AS hari FROM malam_sebelum AS m JOIN pintu_koleksi AS p ON date(p.waktu) = m.tgl JOIN penduduk AS w ON w.nik = p.nik GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: WITH malam_sebelum AS (SELECT date(tanggal, '-1 day') AS tgl FROM pengiriman) SELECT w.nama, COUNT(DISTINCT m.tgl) AS hari FROM malam_sebelum AS m JOIN pintu_koleksi AS p ON date(p.waktu) = m.tgl JOIN penduduk AS w ON w.nik = p.nik GROUP BY w.nik, w.nama
+        mistake: 0
+  satu-nama:
+    pass:
+      - |-
+        WITH malam_sebelum AS (
+          SELECT date(tanggal, '-1 day') AS tgl FROM pengiriman
+        ),
+        menelepon AS (
+          SELECT date(t.waktu) AS tgl, t.waktu, t.nik_penelepon AS nik
+          FROM telepon AS t
+          JOIN tersangka AS s ON s.nik = t.nik_penerima
+        )
+        SELECT w.nama, w.pekerjaan
+        FROM malam_sebelum AS m
+        JOIN menelepon AS a ON a.tgl = m.tgl
+        JOIN pintu_koleksi AS p
+          ON p.nik = a.nik
+         AND date(p.waktu) = m.tgl
+         AND p.waktu < a.waktu
+        JOIN penduduk AS w ON w.nik = a.nik
+        GROUP BY w.nik, w.nama, w.pekerjaan
+        HAVING COUNT(DISTINCT m.tgl) = (SELECT COUNT(*) FROM pengiriman);
+    fail:
+      - SELECT DISTINCT w.nama, w.pekerjaan FROM telepon AS t JOIN tersangka AS s ON s.nik = t.nik_penerima JOIN penduduk AS w ON w.nik = t.nik_penelepon
+    expectMistake:
+      - sql: SELECT DISTINCT w.nama, w.pekerjaan FROM telepon AS t JOIN tersangka AS s ON s.nik = t.nik_penerima JOIN penduduk AS w ON w.nik = t.nik_penelepon
+        mistake: 0
+report:
+  pass:
+    - Kurnia Adiwinata
+    - "  KURNIA ADIWINATA "
+  fail:
+    - Agustina Rumbiak
+    - Paijo Sumarto
+    - Lukas Fernandez
+    - Ratih Paramita
+    - Arimbi Kusumastuti
+    - Samuel Rantung
+    - Kurnia

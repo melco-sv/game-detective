@@ -1,0 +1,491 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch07-kontainer-tanpa-manifes
+slug: kontainer-tanpa-manifes
+season: 8
+order: 7
+version: 1.0.0
+locale: id-ID
+title: Kontainer Tanpa Manifes
+tagline: Lima kontainer turun di pelabuhan. Tidak ada yang mengirimnya.
+synopsis: Di stasiun akhir, kontainer yang dibongkar lebih banyak daripada yang dikirim. Bandingkan daftar
+  sebagai himpunan, lalu ikuti truknya lewat dua gerbang.
+difficulty: menengah
+estimatedMinutes: 24
+concepts:
+  - set-ops
+  - subquery
+  - in
+  - join
+  - group-by
+  - having
+  - aggregate
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Pelabuhan Lama
+  date: 2027-03-16
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_manifes_asal.sql
+    - seed/03_bongkar.sql
+    - seed/04_muat_kapal.sql
+    - seed/05_kendaraan.sql
+    - seed/06_gerbang_utara.sql
+    - seed/07_gerbang_selatan.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: manifes_asal
+      label: Manifes Asal
+      icon: dokumen
+      description: Kontainer yang resmi dimuat di stasiun asal.
+      columns:
+        - name: no_kontainer
+          type: TEXT
+          key: PK
+          description: Nomor kontainer
+        - name: tanggal
+          type: TEXT
+          description: Tanggal berangkat
+        - name: isi
+          type: TEXT
+          description: Isi menurut pengirim
+    - name: bongkar
+      label: Bongkar di Pelabuhan
+      icon: dokumen
+      description: Kontainer yang diturunkan di Pelabuhan Karang.
+      columns:
+        - name: no_kontainer
+          type: TEXT
+          key: PK
+          description: Nomor kontainer
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+    - name: muat_kapal
+      label: Muat ke Kapal
+      icon: dokumen
+      description: Kontainer yang sudah dinaikkan ke kapal.
+      columns:
+        - name: no_kontainer
+          type: TEXT
+          key: PK
+          description: Nomor kontainer
+        - name: kapal
+          type: TEXT
+          description: Nama kapal
+    - name: kendaraan
+      label: Data Truk
+      icon: kendaraan
+      description: Truk yang terdaftar di pelabuhan.
+      columns:
+        - name: plat
+          type: TEXT
+          key: PK
+          description: Nomor plat
+        - name: nik_pemilik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemilik
+    - name: gerbang_utara
+      label: Gerbang Utara
+      icon: kamera
+      description: Truk yang membawa kontainer lewat gerbang utara.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: plat
+          type: TEXT
+          key: FK
+          references: kendaraan.plat
+          description: Plat truk
+        - name: no_kontainer
+          type: TEXT
+          description: Kontainer yang dibawa
+    - name: gerbang_selatan
+      label: Gerbang Selatan
+      icon: kamera
+      description: Truk yang membawa kontainer lewat gerbang selatan.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: plat
+          type: TEXT
+          key: FK
+          references: kendaraan.plat
+          description: Plat truk
+        - name: no_kontainer
+          type: TEXT
+          description: Kontainer yang dibawa
+briefing:
+  file: story/briefing.md
+steps:
+  - id: tanpa-manifes
+    title: Ada di sini, tidak ada di sana
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan no_kontainer yang dibongkar di pelabuhan tetapi TIDAK ada di manifes_asal. Satu kolom saja.
+    concepts:
+      - set-ops
+    relatedTables:
+      - bongkar
+      - manifes_asal
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT no_kontainer FROM bongkar
+        EXCEPT
+        SELECT no_kontainer FROM manifes_asal;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT no_kontainer FROM manifes_asal EXCEPT SELECT no_kontainer FROM bongkar
+          message: "Terbalik: itu yang berangkat tapi belum sampai. Tukar urutannya."
+    hints:
+      - level: 1
+        kind: direction
+        body: Kurangi satu daftar dengan daftar lain. Urutannya menentukan.
+      - level: 2
+        kind: tables
+        body: "`SELECT ... FROM bongkar EXCEPT SELECT ... FROM manifes_asal`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT no_kontainer FROM ____
+          ____
+          SELECT no_kontainer FROM ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `EXCEPT` mengambil baris dari query pertama yang tidak ada di query kedua.
+          - Kedua query harus punya jumlah kolom yang sama.
+        insertSql: |-
+          SELECT no_kontainer FROM bongkar
+          EXCEPT
+          SELECT no_kontainer FROM manifes_asal;
+    onComplete: Lima kontainer tanpa pengirim.
+    suggestNote:
+      title: Kontainer tanpa manifes
+      tags:
+        - bukti
+  - id: sudah-di-kapal
+    title: Yang sudah naik kapal
+    story:
+      file: story/langkah-2.md
+    objective: Dari kelima kontainer itu, mana yang SUDAH ada di muat_kapal? Tampilkan no_kontainer.
+    concepts:
+      - set-ops
+    relatedTables:
+      - bongkar
+      - manifes_asal
+      - muat_kapal
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT no_kontainer FROM bongkar
+        EXCEPT
+        SELECT no_kontainer FROM manifes_asal
+        INTERSECT
+        SELECT no_kontainer FROM muat_kapal;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT no_kontainer FROM bongkar INTERSECT SELECT no_kontainer FROM muat_kapal
+          message: Kontainer resmi ikut tampil. Buang dulu yang ada di manifes_asal.
+    hints:
+      - level: 1
+        kind: direction
+        body: Ambil hasil langkah 1, lalu cari irisannya dengan daftar kapal.
+      - level: 2
+        kind: tables
+        body: Sambungkan satu `INTERSECT SELECT no_kontainer FROM muat_kapal` di akhir.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT no_kontainer FROM bongkar
+          EXCEPT
+          SELECT no_kontainer FROM manifes_asal
+          ____
+          SELECT no_kontainer FROM ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Operasi himpunan dibaca dari atas ke bawah.
+          - `INTERSECT` hanya menyisakan yang ada di kedua sisi.
+        insertSql: |-
+          SELECT no_kontainer FROM bongkar
+          EXCEPT
+          SELECT no_kontainer FROM manifes_asal
+          INTERSECT
+          SELECT no_kontainer FROM muat_kapal;
+    onComplete: Tiga sudah di kapal. Bayu berlari ke kantor syahbandar untuk menahan keberangkatan.
+    suggestNote:
+      title: Kontainer gelap di kapal
+      tags:
+        - bukti
+  - id: dua-gerbang
+    title: Dua gerbang
+    story:
+      file: story/langkah-3.md
+    objective: Gabungkan gerbang_utara dan gerbang_selatan, lalu tampilkan plat dan no_kontainer untuk truk yang
+      membawa kelima kontainer tanpa manifes.
+    concepts:
+      - set-ops
+      - subquery
+      - in
+    relatedTables:
+      - gerbang_utara
+      - gerbang_selatan
+      - bongkar
+      - manifes_asal
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT plat, no_kontainer
+        FROM (
+          SELECT plat, no_kontainer FROM gerbang_utara
+          UNION ALL
+          SELECT plat, no_kontainer FROM gerbang_selatan
+        ) AS gerbang
+        WHERE no_kontainer IN (
+          SELECT no_kontainer FROM bongkar
+          EXCEPT
+          SELECT no_kontainer FROM manifes_asal
+        );
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT plat, no_kontainer FROM gerbang_utara WHERE no_kontainer IN (SELECT no_kontainer FROM bongkar
+            EXCEPT SELECT no_kontainer FROM manifes_asal)
+          message: Itu baru satu gerbang. Gabungkan dengan gerbang_selatan.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tumpuk dua daftar gerbang menjadi satu, baru disaring.
+      - level: 2
+        kind: tables
+        body: "`UNION ALL` di dalam `FROM (...)`, dan query langkah 1 di dalam `IN (...)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT plat, no_kontainer
+          FROM (
+            SELECT plat, no_kontainer FROM gerbang_utara
+            ____
+            SELECT plat, no_kontainer FROM gerbang_selatan
+          ) AS gerbang
+          WHERE no_kontainer IN (
+            SELECT no_kontainer FROM bongkar
+            ____
+            SELECT no_kontainer FROM manifes_asal
+          );
+      - level: 4
+        kind: solution
+        body: |-
+          - `UNION ALL` menumpuk semua baris tanpa membuang yang sama.
+          - Hasil gabungan diperlakukan sebagai satu sheet.
+        insertSql: |-
+          SELECT plat, no_kontainer
+          FROM (
+            SELECT plat, no_kontainer FROM gerbang_utara
+            UNION ALL
+            SELECT plat, no_kontainer FROM gerbang_selatan
+          ) AS gerbang
+          WHERE no_kontainer IN (
+            SELECT no_kontainer FROM bongkar
+            EXCEPT
+            SELECT no_kontainer FROM manifes_asal
+          );
+    onComplete: Enam perjalanan truk, dua plat berbeda.
+    suggestNote:
+      title: Truk pembawa kontainer gelap
+      tags:
+        - bukti
+  - id: membawa-semua
+    title: Yang membawa kelimanya
+    story:
+      file: story/langkah-4.md
+    objective: Siapa PEMILIK truk yang membawa kelima kontainer tanpa manifes itu? Tampilkan nama pemilik dan
+      jumlah kontainer berbeda yang dibawanya, hanya bila jumlahnya 5.
+    concepts:
+      - set-ops
+      - join
+      - group-by
+      - having
+      - aggregate
+      - subquery
+    relatedTables:
+      - gerbang_utara
+      - gerbang_selatan
+      - bongkar
+      - manifes_asal
+      - kendaraan
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(DISTINCT g.no_kontainer) AS jumlah
+        FROM (
+          SELECT plat, no_kontainer FROM gerbang_utara
+          UNION ALL
+          SELECT plat, no_kontainer FROM gerbang_selatan
+        ) AS g
+        JOIN kendaraan AS k ON k.plat = g.plat
+        JOIN penduduk AS w ON w.nik = k.nik_pemilik
+        WHERE g.no_kontainer IN (
+          SELECT no_kontainer FROM bongkar
+          EXCEPT
+          SELECT no_kontainer FROM manifes_asal
+        )
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT g.no_kontainer) = 5;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(DISTINCT g.no_kontainer) AS jumlah FROM (SELECT plat, no_kontainer FROM
+            gerbang_utara UNION ALL SELECT plat, no_kontainer FROM gerbang_selatan) AS g JOIN kendaraan AS k
+            ON k.plat = g.plat JOIN penduduk AS w ON w.nik = k.nik_pemilik WHERE g.no_kontainer IN (SELECT
+            no_kontainer FROM bongkar EXCEPT SELECT no_kontainer FROM manifes_asal) GROUP BY w.nik, w.nama
+          message: Dorkas ikut tampil padahal hanya membawa satu. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Lanjutkan query langkah 3 sampai ke nama pemilik, lalu hitung.
+      - level: 2
+        kind: tables
+        body: "`JOIN kendaraan`, `JOIN penduduk`, `GROUP BY` pemilik, `HAVING COUNT(DISTINCT ...) = 5`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT g.no_kontainer) AS jumlah
+          FROM (
+            SELECT plat, no_kontainer FROM gerbang_utara
+            UNION ALL
+            SELECT plat, no_kontainer FROM gerbang_selatan
+          ) AS g
+          JOIN kendaraan AS k ON k.plat = ____
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE g.no_kontainer IN (
+            SELECT no_kontainer FROM bongkar
+            EXCEPT
+            SELECT no_kontainer FROM manifes_asal
+          )
+          GROUP BY w.nik, w.nama
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: "- Semua teknik bertemu: gabungan himpunan, sambungan, kelompok, dan saringan kelompok."
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT g.no_kontainer) AS jumlah
+          FROM (
+            SELECT plat, no_kontainer FROM gerbang_utara
+            UNION ALL
+            SELECT plat, no_kontainer FROM gerbang_selatan
+          ) AS g
+          JOIN kendaraan AS k ON k.plat = g.plat
+          JOIN penduduk AS w ON w.nik = k.nik_pemilik
+          WHERE g.no_kontainer IN (
+            SELECT no_kontainer FROM bongkar
+            EXCEPT
+            SELECT no_kontainer FROM manifes_asal
+          )
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT g.no_kontainer) = 5;
+    onComplete: Satu pemilik truk untuk kelima kontainer.
+    suggestNote:
+      title: Pemilik truk kontainer gelap
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Samuel Rantung
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Dorkas Wanma
+      note: Dorkas hanya memindahkan satu kontainer atas pesanan orang lain, dan ia mencatatnya dengan jujur.
+    - name: Liem Suwandi
+      note: Truk Pak Liem hanya membawa kontainer yang ada di manifes.
+  defaultWrongNote: Truk orang ini tidak membawa kelima kontainer tanpa manifes.
+  arrest:
+    scene: penangkapan-kontainer-tanpa-manifes
+    subtitle: Lima kontainer tanpa asal-usul, satu plat nomor.
+    epilogue:
+      file: story/epilog.md

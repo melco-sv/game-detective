@@ -1,0 +1,63 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  potongan-resep:
+    pass:
+      - |-
+        SELECT id, waktu, nomor_hp, isi
+        FROM pesan_grup
+        WHERE isi LIKE '%gula aren%';
+    fail:
+      - SELECT id, waktu, nomor_hp, isi FROM pesan_grup WHERE isi LIKE '%gula%'
+      - SELECT id, waktu, nomor_hp, isi FROM pesan_grup WHERE isi = 'gula aren'
+    expectMistake:
+      - sql: SELECT id, waktu, nomor_hp, isi FROM pesan_grup WHERE isi LIKE '%gula%'
+        mistake: 0
+      - sql: SELECT id, waktu, nomor_hp, isi FROM pesan_grup WHERE isi = 'gula aren'
+        mistake: 1
+  nomor-mirip:
+    pass:
+      - |-
+        SELECT nomor_hp, nama, tanggal_aktif
+        FROM kontak
+        WHERE nomor_hp LIKE '0857%44';
+    fail:
+      - SELECT nomor_hp, nama, tanggal_aktif FROM kontak WHERE nomor_hp LIKE '0857%'
+      - SELECT nomor_hp, nama, tanggal_aktif FROM kontak WHERE nomor_hp LIKE '%44'
+    expectMistake:
+      - sql: SELECT nomor_hp, nama, tanggal_aktif FROM kontak WHERE nomor_hp LIKE '0857%'
+        mistake: 0
+      - sql: SELECT nomor_hp, nama, tanggal_aktif FROM kontak WHERE nomor_hp LIKE '%44'
+        mistake: 1
+  tamu-memotret:
+    pass:
+      - |-
+        SELECT tanggal, nama, keperluan
+        FROM tamu_dapur
+        WHERE keperluan LIKE 'Memotret%';
+    fail:
+      - SELECT tanggal, nama, keperluan FROM tamu_dapur WHERE keperluan LIKE '%dodol%'
+    expectMistake:
+      - sql: SELECT tanggal, nama, keperluan FROM tamu_dapur WHERE keperluan LIKE '%dodol%'
+        mistake: 0
+  sri-yang-mana:
+    pass:
+      - |-
+        SELECT nik, nama, pekerjaan
+        FROM penduduk
+        WHERE nama LIKE 'Sri%'
+          AND pekerjaan = 'Pedagang kue';
+    fail:
+      - SELECT nik, nama, pekerjaan FROM penduduk WHERE nama LIKE 'Sri%'
+    expectMistake:
+      - sql: SELECT nik, nama, pekerjaan FROM penduduk WHERE nama LIKE 'Sri%'
+        mistake: 0
+report:
+  pass:
+    - Sri Wahyuningtyas
+    - "  SRI WAHYUNINGTYAS "
+  fail:
+    - Sri Rejeki
+    - Sri Hartati
+    - Teguh Prayoga
+    - Made Utomo
+    - Sri

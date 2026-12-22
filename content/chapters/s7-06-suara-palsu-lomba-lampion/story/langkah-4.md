@@ -1,0 +1,1 @@
+"HP-901 itu tablet sekolah, dipakai bergantian delapan belas murid," kata Bu Ratih. "Jam delapan pagi, tiga menit sekali. Wajar. Tapi yang satu lagi menekan tombol dua kali semenit pukul satu dini hari."

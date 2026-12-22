@@ -1,0 +1,499 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch08-malam-seribu-lampion
+slug: malam-seribu-lampion
+season: 7
+order: 8
+version: 1.0.0
+locale: id-ID
+title: Malam Seribu Lampion
+tagline: Tujuh amplop, satu rekening.
+synopsis: Beberapa jam sebelum festival, ketujuh pelaku menyerahkan nomor rekening mereka. Satu orang mengirim
+  uang kepada semuanya. Orang itu duduk di barisan panitia.
+difficulty: pemula
+estimatedMinutes: 18
+concepts:
+  - join
+  - like
+  - group-by
+  - aggregate
+  - distinct
+  - order-by
+  - where
+  - limit
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-01-30
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pembantu.sql
+    - seed/03_rekening.sql
+    - seed/04_transfer.sql
+    - seed/05_permohonan_lahan.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: pembantu
+      label: Tujuh Kasus
+      icon: dokumen
+      description: Pelaku tujuh kasus sebelumnya.
+      columns:
+        - name: bab
+          type: INTEGER
+          key: PK
+          description: Nomor kasus
+        - name: kasus
+          type: TEXT
+          description: Judul kasus
+        - name: nama
+          type: TEXT
+          description: Nama pelaku
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pelaku
+    - name: rekening
+      label: Rekening Bank
+      icon: bank
+      description: Pemilik rekening di bank kampung.
+      columns:
+        - name: nomor
+          type: TEXT
+          key: PK
+          description: Nomor rekening
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemilik
+    - name: transfer
+      label: Transfer Bulan Ini
+      icon: bank
+      description: Transfer antar-rekening sepanjang Januari 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor transfer
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: dari
+          type: TEXT
+          key: FK
+          references: rekening.nomor
+          description: Rekening pengirim
+        - name: ke
+          type: TEXT
+          key: FK
+          references: rekening.nomor
+          description: Rekening penerima
+        - name: jumlah
+          type: INTEGER
+          description: Rupiah
+        - name: berita
+          type: TEXT
+          description: Berita transfer
+    - name: permohonan_lahan
+      label: Permohonan Lahan
+      icon: peta
+      description: Permohonan memakai lahan di Rawa Teratai.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor permohonan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nik_pemohon
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemohon
+        - name: perusahaan
+          type: TEXT
+          description: Nama usaha
+        - name: lokasi
+          type: TEXT
+          description: Lokasi lahan
+        - name: luas_m2
+          type: INTEGER
+          description: Luas (meter persegi)
+        - name: status
+          type: TEXT
+          description: Status permohonan
+briefing:
+  file: story/briefing.md
+steps:
+  - id: tujuh-rekening
+    title: Tujuh rekening
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan nama dan nomor rekening ketujuh orang di sheet pembantu, dengan menyambungkannya ke
+      rekening lewat nik.
+    concepts:
+      - join
+    relatedTables:
+      - pembantu
+      - rekening
+    validator:
+      type: keyColumn
+      column: nomor
+      compare: set
+      solution: |-
+        SELECT p.nama, r.nomor
+        FROM pembantu AS p
+        JOIN rekening AS r ON r.nik = p.nik;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nik AS nama, nomor FROM rekening
+          message: Itu semua rekening di kampung. Sambungkan dengan sheet pembantu.
+    hints:
+      - level: 1
+        kind: direction
+        body: Dua sheet, satu kolom yang sama.
+      - level: 2
+        kind: tables
+        body: "`pembantu.nik` cocok dengan `rekening.nik`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.nama, r.nomor
+          FROM pembantu AS p
+          JOIN rekening AS r ON r.nik = ____;
+      - level: 4
+        kind: solution
+        body: "- `JOIN` hanya menyisakan baris yang punya pasangan di kedua sheet."
+        insertSql: |-
+          SELECT p.nama, r.nomor
+          FROM pembantu AS p
+          JOIN rekening AS r ON r.nik = p.nik;
+    onComplete: Tujuh orang, tujuh rekening.
+    suggestNote:
+      title: Rekening tujuh pelaku
+      tags:
+        - bukti
+  - id: uang-teratai
+    title: Berita transfer
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan id, dari, jumlah, dan berita dari transfer yang masuk ke rekening ketujuh orang itu dan
+      beritanya memuat kata 'termin'.
+    concepts:
+      - join
+      - like
+    relatedTables:
+      - pembantu
+      - rekening
+      - transfer
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT t.id, t.dari, t.jumlah, t.berita
+        FROM pembantu AS p
+        JOIN rekening AS r ON r.nik = p.nik
+        JOIN transfer AS t ON t.ke = r.nomor
+        WHERE t.berita LIKE '%termin%';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT t.id, t.dari, t.jumlah, t.berita FROM pembantu AS p JOIN rekening AS r ON r.nik = p.nik JOIN
+            transfer AS t ON t.ke = r.nomor
+          message: Pinjaman koperasi dan upah ikut tampil. Saring berita transfernya.
+        - sql: SELECT id, dari, jumlah, berita FROM transfer WHERE berita LIKE '%teratai%'
+          message: Ada warga yang membeli bunga teratai sungguhan. Cari kata 'termin'.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Lanjutkan sambungannya: dari orang, ke rekening, ke transfer yang masuk."
+      - level: 2
+        kind: tables
+        body: "`transfer.ke` cocok dengan `rekening.nomor`; saring `berita` dengan `LIKE`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT t.id, t.dari, t.jumlah, t.berita
+          FROM pembantu AS p
+          JOIN rekening AS r ON r.nik = p.nik
+          JOIN transfer AS t ON t.ke = ____
+          WHERE t.berita LIKE '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - Kolom `ke` adalah penerima, kolom `dari` adalah pengirim.
+          - `LIKE` tetap dipakai setelah `JOIN`.
+        insertSql: |-
+          SELECT t.id, t.dari, t.jumlah, t.berita
+          FROM pembantu AS p
+          JOIN rekening AS r ON r.nik = p.nik
+          JOIN transfer AS t ON t.ke = r.nomor
+          WHERE t.berita LIKE '%termin%';
+    onComplete: Tujuh transfer bertuliskan 'Teratai termin', dan kolom pengirimnya sama semua.
+    suggestNote:
+      title: Transfer Teratai termin
+      tags:
+        - bukti
+  - id: pengirim-semua
+    title: Yang mengirim ke semua orang
+    story:
+      file: story/langkah-3.md
+    objective: "Untuk tiap rekening pengirim (dari), hitung berapa rekening penerima BERBEDA dari ketujuh orang
+      itu yang pernah ia kirimi uang. Kolom: dari dan jumlah penerimanya, urut dari yang terbanyak."
+    concepts:
+      - join
+      - group-by
+      - aggregate
+      - distinct
+      - order-by
+    relatedTables:
+      - pembantu
+      - rekening
+      - transfer
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT t.dari, COUNT(DISTINCT t.ke) AS penerima
+        FROM pembantu AS p
+        JOIN rekening AS r ON r.nik = p.nik
+        JOIN transfer AS t ON t.ke = r.nomor
+        GROUP BY t.dari
+        ORDER BY penerima DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT dari, COUNT(DISTINCT ke) AS penerima FROM transfer GROUP BY dari ORDER BY penerima DESC
+          message: Itu untuk semua penerima di kampung. Batasi ke rekening tujuh orang itu dengan JOIN.
+        - sql: SELECT t.dari, SUM(t.jumlah) AS penerima FROM pembantu AS p JOIN rekening AS r ON r.nik = p.nik JOIN
+            transfer AS t ON t.ke = r.nomor GROUP BY t.dari ORDER BY penerima DESC
+          message: Itu jumlah UANGNYA, dan koperasi memang paling besar. Yang dicari jumlah ORANG yang dikirimi.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan per pengirim, lalu hitung penerimanya yang berbeda.
+      - level: 2
+        kind: tables
+        body: Pakai sambungan langkah 2 tanpa `LIKE`, lalu `GROUP BY t.dari` dan `COUNT(DISTINCT t.ke)`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT t.dari, COUNT(____) AS penerima
+          FROM pembantu AS p
+          JOIN rekening AS r ON r.nik = p.nik
+          JOIN transfer AS t ON t.ke = r.nomor
+          GROUP BY ____
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `GROUP BY t.dari` membuat satu baris per pengirim.
+          - `COUNT(DISTINCT t.ke)` menghitung orang, bukan jumlah transfer.
+        insertSql: |-
+          SELECT t.dari, COUNT(DISTINCT t.ke) AS penerima
+          FROM pembantu AS p
+          JOIN rekening AS r ON r.nik = p.nik
+          JOIN transfer AS t ON t.ke = r.nomor
+          GROUP BY t.dari
+          ORDER BY penerima DESC;
+    onComplete: "Koperasi mengirim ke empat orang. Juragan ikan ke tiga. Hanya satu rekening yang mengirim ke
+      ketujuhnya: 8804417."
+    suggestNote:
+      title: Pengirim ke ketujuh pelaku
+      tags:
+        - bukti
+  - id: pemilik-rekening
+    title: Pemilik 8804417
+    story:
+      file: story/langkah-4.md
+    objective: Tampilkan nama dan pekerjaan pemilik rekening '8804417'.
+    concepts:
+      - join
+      - where
+    relatedTables:
+      - rekening
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, w.pekerjaan
+        FROM rekening AS r
+        JOIN penduduk AS w ON w.nik = r.nik
+        WHERE r.nomor = '8804417';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, w.pekerjaan FROM rekening AS r JOIN penduduk AS w ON w.nik = r.nik WHERE r.nomor =
+            '8801002'
+          message: Itu rekening koperasi. Pilih rekening yang mengirim ke ketujuh orang.
+    hints:
+      - level: 1
+        kind: direction
+        body: Dari nomor rekening ke NIK, dari NIK ke nama.
+      - level: 2
+        kind: tables
+        body: Sambungkan `rekening` dan `penduduk`, lalu saring `nomor`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, w.pekerjaan
+          FROM rekening AS r
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE r.nomor = '____';
+      - level: 4
+        kind: solution
+        body: "- Nomor rekening disimpan sebagai teks, jadi pakai kutip."
+        insertSql: |-
+          SELECT w.nama, w.pekerjaan
+          FROM rekening AS r
+          JOIN penduduk AS w ON w.nik = r.nik
+          WHERE r.nomor = '8804417';
+    onComplete: Tegar terdiam. Orang itu sedang berdiri di atas panggung, mengatur kursi tamu kehormatan.
+    suggestNote:
+      title: Pemilik rekening 8804417
+      tags:
+        - bukti
+  - id: alasannya
+    title: Alasannya
+    story:
+      file: story/langkah-5.md
+    objective: Tampilkan nama pemohon, perusahaan, luas_m2, dan status dari SATU permohonan lahan yang paling luas.
+    concepts:
+      - join
+      - order-by
+      - limit
+    relatedTables:
+      - permohonan_lahan
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, l.perusahaan, l.luas_m2, l.status
+        FROM permohonan_lahan AS l
+        JOIN penduduk AS w ON w.nik = l.nik_pemohon
+        ORDER BY l.luas_m2 DESC
+        LIMIT 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, l.perusahaan, l.luas_m2, l.status FROM permohonan_lahan AS l JOIN penduduk AS w ON w.nik =
+            l.nik_pemohon ORDER BY l.luas_m2 LIMIT 1
+          message: Itu lahan yang paling SEMPIT. Tambahkan DESC.
+        - sql: SELECT w.nama, l.perusahaan, l.luas_m2, l.status FROM permohonan_lahan AS l JOIN penduduk AS w ON w.nik =
+            l.nik_pemohon
+          message: "Tampilkan satu saja: yang paling luas."
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan nama, urutkan luasnya, ambil satu teratas.
+      - level: 2
+        kind: tables
+        body: Sheet `permohonan_lahan` dan `penduduk`; `ORDER BY luas_m2 DESC LIMIT 1`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, l.perusahaan, l.luas_m2, l.status
+          FROM permohonan_lahan AS l
+          JOIN penduduk AS w ON w.nik = ____
+          ORDER BY ____
+          LIMIT ____;
+      - level: 4
+        kind: solution
+        body: "- Semua yang kamu pelajari di delapan kasus bertemu di sini: sambung, urut, batasi."
+        insertSql: |-
+          SELECT w.nama, l.perusahaan, l.luas_m2, l.status
+          FROM permohonan_lahan AS l
+          JOIN penduduk AS w ON w.nik = l.nik_pemohon
+          ORDER BY l.luas_m2 DESC
+          LIMIT 1;
+    onComplete: Dua belas ribu meter persegi rawa, menunggu status budayanya berakhir. Nama pemohonnya sama.
+    suggestNote:
+      title: Permohonan lahan terluas
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama pengirim amplop teratai
+      answers:
+        - Handoyo Sasmita
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Tatik Suharti
+      note: Bu Tatik mengirim pinjaman koperasi ke empat dari tujuh orang itu. Semuanya tercatat resmi, dan
+        jumlahnya tidak pernah ia sembunyikan.
+    - name: Mahmud Effendi
+      note: Pak Mahmud membayar upah angkut ikan ke tiga orang. Permohonan dermaganya kecil dan sudah disetujui.
+    - name: Sulastri Ningtyas
+      note: Bu Sulastri hanya membayar spanduk ke Yanuar. Ia sendiri korban di kasus kas panitia.
+    - name: Karsono Wiguna
+      note: Karsono hanya salah satu penerima amplop. Cari pengirimnya.
+    - name: Ferdian Maulana
+      note: Ferdian hanya salah satu penerima amplop. Cari pengirimnya.
+  defaultWrongNote: Orang ini tidak mengirim uang kepada ketujuh pelaku.
+  arrest:
+    scene: penangkapan-malam-seribu-lampion
+    subtitle: Ia ingin kampung ini gelap. Malam itu seribu lampion menyala.
+    epilogue:
+      file: story/epilog.md

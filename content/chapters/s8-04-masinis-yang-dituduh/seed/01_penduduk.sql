@@ -1,0 +1,21 @@
+-- Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+INSERT INTO penduduk (nik, nama, jenis_kelamin, tanggal_lahir, pekerjaan, alamat, kelurahan) VALUES
+  ('9971011306800010', 'Hadi Wijaya', 'L', '1980-06-13', 'Sopir', 'Jl. Mawar No. 22', 'Rawa Teratai'),
+  ('9971014308810012', 'Gita Siregar', 'P', '1981-08-03', 'Pedagang', 'Jl. Tirta Kencana No. 77', 'Rawa Teratai'),
+  ('9971024208740016', 'Indah Susanto', 'P', '1974-08-02', 'Mahasiswa', 'Jl. Tirta Kencana No. 22', 'Tirtamaya'),
+  ('9971024802900003', 'Retno Palupi', 'P', '1990-02-08', 'Operator sinyal', 'Jl. Delima No. 17', 'Tirtamaya'),
+  ('9971030409870009', 'Dimas Hidayat', 'L', '1987-09-04', 'Buruh', 'Jl. Tirta Kencana No. 49', 'Banyu Asri'),
+  ('9971031907940004', 'Obet Kambuaya', 'L', '1994-07-19', 'Operator sinyal', 'Jl. Delima No. 58', 'Banyu Asri'),
+  ('9971036206670019', 'Citra Situmorang', 'P', '1967-06-22', 'Petani', 'Jl. Delima No. 31', 'Banyu Asri'),
+  ('9971040711780013', 'Iwan Pangestu', 'L', '1978-11-07', 'Pedagang', 'Jl. Kenanga No. 56', 'Sendang Mulyo'),
+  ('9971041305850001', 'Taufan Herlambang', 'L', '1985-05-13', 'Operator sinyal', 'Jl. Delima No. 71', 'Sendang Mulyo'),
+  ('9971046703820011', 'Maria Pratama', 'P', '1982-03-27', 'Pedagang', 'Jl. Mawar No. 2', 'Sendang Mulyo'),
+  ('9971056505690018', 'Mega Manurung', 'P', '1969-05-25', 'Pedagang', 'Jl. Delima No. 71', 'Kali Jernih'),
+  ('9971060905720007', 'Dedi Situmorang', 'L', '1972-05-09', 'Guru', 'Jl. Tirta Kencana No. 68', 'Niagaraya'),
+  ('9971072108730014', 'Hadi Halim', 'L', '1973-08-21', 'Petani', 'Jl. Cempaka No. 38', 'Candrawati'),
+  ('9971075212860005', 'Lucia Hartanti', 'P', '1986-12-12', 'Masinis', 'Jl. Sendang No. 2', 'Candrawati'),
+  ('9971076811050006', 'Yohana Nugraha', 'P', '2005-11-28', 'Karyawan swasta', 'Jl. Kenanga No. 13', 'Candrawati'),
+  ('9971081504820008', 'Putu Situmorang', 'L', '1982-04-15', 'Perawat', 'Jl. Cempaka No. 16', 'Gerbang Timur'),
+  ('9971083110690002', 'Gunawan Sasongko', 'L', '1969-10-31', 'Masinis', 'Jl. Melati No. 32', 'Gerbang Timur'),
+  ('9971086306620017', 'Tika Hartono', 'P', '1962-06-23', 'Perawat', 'Jl. Cempaka No. 9', 'Gerbang Timur'),
+  ('9971091903050015', 'Kevin Halim', 'L', '2005-03-19', 'Nelayan', 'Jl. Anggrek No. 58', 'Pelabuhan Lama');

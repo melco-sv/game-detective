@@ -1,0 +1,439 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch05-katalog-yang-disalin
+slug: katalog-yang-disalin
+season: 8
+order: 5
+version: 1.0.0
+locale: id-ID
+title: Katalog yang Disalin
+tagline: Lima benda di etalase berubah berat. Benda mati tidak bisa kurus.
+synopsis: Museum Bahari yakin semua koleksinya lengkap. Catatan berat berkala mengatakan lima benda sudah
+  ditukar dengan tiruan. Siapa yang membawanya keluar?
+difficulty: menengah
+estimatedMinutes: 24
+concepts:
+  - subquery
+  - aggregate
+  - where
+  - group-by
+  - having
+  - in
+  - join
+  - case
+  - order-by
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Candrawati
+  date: 2027-02-24
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_koleksi.sql
+    - seed/03_penimbangan.sql
+    - seed/04_restorasi.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: koleksi
+      label: Koleksi Museum
+      icon: dokumen
+      description: Benda koleksi Museum Bahari.
+      columns:
+        - name: no_inventaris
+          type: TEXT
+          key: PK
+          description: Nomor inventaris
+        - name: nama
+          type: TEXT
+          description: Nama benda
+        - name: tahun_masuk
+          type: INTEGER
+          description: Tahun masuk museum
+        - name: nilai
+          type: INTEGER
+          description: Taksiran nilai (rupiah)
+        - name: ruang
+          type: TEXT
+          description: Ruang pamer
+    - name: penimbangan
+      label: Penimbangan Berkala
+      icon: buku
+      description: Berat tiap benda, dicatat tiga bulan sekali.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: no_inventaris
+          type: TEXT
+          key: FK
+          references: koleksi.no_inventaris
+          description: Benda
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: berat_gram
+          type: INTEGER
+          description: Berat (gram)
+    - name: restorasi
+      label: Keluar untuk Restorasi
+      icon: dokumen
+      description: Benda yang dibawa keluar ruang pamer untuk diperbaiki.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor berkas
+        - name: no_inventaris
+          type: TEXT
+          key: FK
+          references: koleksi.no_inventaris
+          description: Benda
+        - name: tanggal_keluar
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: tanggal_kembali
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nik_petugas
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK petugas restorasi
+briefing:
+  file: story/briefing.md
+steps:
+  - id: di-atas-rata
+    title: Yang paling berharga
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan no_inventaris, nama, dan nilai koleksi yang nilainya LEBIH TINGGI dari rata-rata nilai
+      seluruh koleksi.
+    concepts:
+      - subquery
+      - aggregate
+      - where
+    relatedTables:
+      - koleksi
+    validator:
+      type: keyColumn
+      column: no_inventaris
+      compare: set
+      solution: |-
+        SELECT no_inventaris, nama, nilai
+        FROM koleksi
+        WHERE nilai > (SELECT AVG(nilai) FROM koleksi);
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT no_inventaris, nama, nilai FROM koleksi WHERE nilai < (SELECT AVG(nilai) FROM koleksi)
+          message: Itu yang di BAWAH rata-rata. Balik tandanya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kamu perlu tahu rata-ratanya dulu, dan itu pun sebuah query.
+      - level: 2
+        kind: tables
+        body: "`WHERE nilai > (SELECT AVG(nilai) FROM koleksi)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT no_inventaris, nama, nilai
+          FROM koleksi
+          WHERE nilai > (____);
+      - level: 4
+        kind: solution
+        body: |-
+          - Query di dalam kurung dijalankan lebih dulu dan menghasilkan satu angka.
+          - Angka itu lalu dipakai sebagai pembanding.
+        insertSql: |-
+          SELECT no_inventaris, nama, nilai
+          FROM koleksi
+          WHERE nilai > (SELECT AVG(nilai) FROM koleksi);
+    onComplete: Sembilan benda bernilai tinggi. Sekarang periksa apakah beratnya masih sama.
+    suggestNote:
+      title: Koleksi di atas rata-rata
+      tags:
+        - bukti
+  - id: berat-berubah
+    title: Berat yang berubah
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan no_inventaris dan selisih berat terbesar dengan terkecilnya, untuk benda yang selisihnya
+      LEBIH DARI 5 gram.
+    concepts:
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - penimbangan
+    validator:
+      type: keyColumn
+      column: no_inventaris
+      compare: set
+      solution: |-
+        SELECT no_inventaris, MAX(berat_gram) - MIN(berat_gram) AS selisih
+        FROM penimbangan
+        GROUP BY no_inventaris
+        HAVING MAX(berat_gram) - MIN(berat_gram) > 5;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT no_inventaris, MAX(berat_gram) - MIN(berat_gram) AS selisih FROM penimbangan GROUP BY
+            no_inventaris
+          message: Selisih satu-dua gram itu wajar. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu kelompok per benda, lalu cari jarak antara nilai tertinggi dan terendahnya.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY no_inventaris`, `MAX(...) - MIN(...)`, `HAVING`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT no_inventaris, ____ AS selisih
+          FROM penimbangan
+          GROUP BY ____
+          HAVING ____ > 5;
+      - level: 4
+        kind: solution
+        body: "- `MAX` dan `MIN` bekerja di dalam tiap kelompok."
+        insertSql: |-
+          SELECT no_inventaris, MAX(berat_gram) - MIN(berat_gram) AS selisih
+          FROM penimbangan
+          GROUP BY no_inventaris
+          HAVING MAX(berat_gram) - MIN(berat_gram) > 5;
+    onComplete: Lima benda berubah berat puluhan gram. Semuanya berubah di antara Oktober dan Januari.
+    suggestNote:
+      title: Lima benda yang berubah berat
+      tags:
+        - bukti
+  - id: keluar-ruangan
+    title: Pernah keluar ruangan
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan no_inventaris, tanggal_keluar, dan nama petugas restorasi untuk KELIMA benda yang berubah
+      berat itu. (Pakai query langkah 2 di dalam IN.)
+    concepts:
+      - subquery
+      - in
+      - join
+    relatedTables:
+      - restorasi
+      - penimbangan
+      - penduduk
+    validator:
+      type: keyColumn
+      column: no_inventaris
+      compare: set
+      solution: |-
+        SELECT r.no_inventaris, r.tanggal_keluar, w.nama
+        FROM restorasi AS r
+        JOIN penduduk AS w ON w.nik = r.nik_petugas
+        WHERE r.no_inventaris IN (
+          SELECT no_inventaris
+          FROM penimbangan
+          GROUP BY no_inventaris
+          HAVING MAX(berat_gram) - MIN(berat_gram) > 5
+        );
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT r.no_inventaris, r.tanggal_keluar, w.nama FROM restorasi AS r JOIN penduduk AS w ON w.nik =
+            r.nik_petugas
+          message: Itu semua restorasi. Batasi ke lima benda yang beratnya berubah.
+    hints:
+      - level: 1
+        kind: direction
+        body: Daftar kelima benda itu bisa dihasilkan langsung di dalam kurung.
+      - level: 2
+        kind: tables
+        body: "`WHERE no_inventaris IN ( query langkah 2, satu kolom saja )`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT r.no_inventaris, r.tanggal_keluar, w.nama
+          FROM restorasi AS r
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE r.no_inventaris IN (
+            SELECT ____
+            FROM penimbangan
+            GROUP BY no_inventaris
+            HAVING MAX(berat_gram) - MIN(berat_gram) > ____
+          );
+      - level: 4
+        kind: solution
+        body: "- Subquery di dalam `IN` harus menghasilkan tepat satu kolom."
+        insertSql: |-
+          SELECT r.no_inventaris, r.tanggal_keluar, w.nama
+          FROM restorasi AS r
+          JOIN penduduk AS w ON w.nik = r.nik_petugas
+          WHERE r.no_inventaris IN (
+            SELECT no_inventaris
+            FROM penimbangan
+            GROUP BY no_inventaris
+            HAVING MAX(berat_gram) - MIN(berat_gram) > 5
+          );
+    onComplete: Lima benda, lima surat jalan, satu nama petugas.
+    suggestNote:
+      title: Restorasi lima benda
+      tags:
+        - bukti
+  - id: tangan-yang-sama
+    title: Satu tangan
+    story:
+      file: story/langkah-4.md
+    objective: Untuk tiap petugas restorasi, tampilkan nama, jumlah benda yang ditangani, dan jumlah benda di
+      antaranya yang beratnya berubah. Urut dari jumlah yang berubah terbanyak, lalu nama.
+    concepts:
+      - subquery
+      - group-by
+      - aggregate
+      - case
+      - order-by
+    relatedTables:
+      - restorasi
+      - penimbangan
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama,
+               COUNT(*) AS ditangani,
+               SUM(CASE WHEN r.no_inventaris IN (
+                 SELECT no_inventaris
+                 FROM penimbangan
+                 GROUP BY no_inventaris
+                 HAVING MAX(berat_gram) - MIN(berat_gram) > 5
+               ) THEN 1 ELSE 0 END) AS berubah
+        FROM restorasi AS r
+        JOIN penduduk AS w ON w.nik = r.nik_petugas
+        GROUP BY w.nik, w.nama
+        ORDER BY berubah DESC, w.nama;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS ditangani, COUNT(CASE WHEN r.no_inventaris IN (SELECT no_inventaris FROM
+            penimbangan GROUP BY no_inventaris HAVING MAX(berat_gram) - MIN(berat_gram) > 5) THEN 1 ELSE 0
+            END) AS berubah FROM restorasi AS r JOIN penduduk AS w ON w.nik = r.nik_petugas GROUP BY w.nik,
+            w.nama ORDER BY berubah DESC, w.nama
+          message: COUNT menghitung angka 0 juga. Pakai SUM supaya hanya angka 1 yang terjumlah.
+    hints:
+      - level: 1
+        kind: direction
+        body: Beri nilai 1 untuk benda yang berubah dan 0 untuk yang tidak, lalu jumlahkan.
+      - level: 2
+        kind: tables
+        body: "`SUM(CASE WHEN ... IN (langkah 2) THEN 1 ELSE 0 END)` per petugas."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama,
+                 COUNT(*) AS ditangani,
+                 SUM(CASE WHEN r.no_inventaris IN (
+                   SELECT no_inventaris
+                   FROM penimbangan
+                   GROUP BY no_inventaris
+                   HAVING MAX(berat_gram) - MIN(berat_gram) > 5
+                 ) THEN ____ ELSE ____ END) AS berubah
+          FROM restorasi AS r
+          JOIN penduduk AS w ON w.nik = r.nik_petugas
+          GROUP BY ____
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `CASE` memilih nilai menurut syarat.
+          - Menjumlahkan 1 dan 0 sama dengan menghitung yang memenuhi syarat.
+        insertSql: |-
+          SELECT w.nama,
+                 COUNT(*) AS ditangani,
+                 SUM(CASE WHEN r.no_inventaris IN (
+                   SELECT no_inventaris
+                   FROM penimbangan
+                   GROUP BY no_inventaris
+                   HAVING MAX(berat_gram) - MIN(berat_gram) > 5
+                 ) THEN 1 ELSE 0 END) AS berubah
+          FROM restorasi AS r
+          JOIN penduduk AS w ON w.nik = r.nik_petugas
+          GROUP BY w.nik, w.nama
+          ORDER BY berubah DESC, w.nama;
+    onComplete: Dua petugas lain menangani benda juga, dan semuanya kembali dengan berat yang sama.
+    suggestNote:
+      title: Rekap petugas restorasi
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Arimbi Kusumastuti
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Benyamin Sahulata
+      note: Semua benda yang ditangani Benyamin kembali dengan berat yang sama.
+    - name: Nurul Hikmah
+      note: Semua benda yang ditangani Nurul kembali dengan berat yang sama.
+    - name: Kurnia Adiwinata
+      note: Pak Kurnia menandatangani surat jalannya, tapi tidak menyentuh bendanya. Kasus ini mencari siapa yang
+        menukarnya.
+  defaultWrongNote: Orang ini tidak membawa keluar kelima benda yang beratnya berubah.
+  arrest:
+    scene: penangkapan-katalog-yang-disalin
+    subtitle: Tiruannya sempurna, kecuali di atas timbangan.
+    epilogue:
+      file: story/epilog.md

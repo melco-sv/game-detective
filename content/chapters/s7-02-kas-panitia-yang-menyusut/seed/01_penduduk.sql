@@ -1,0 +1,20 @@
+-- Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+INSERT INTO penduduk (nik, nama, jenis_kelamin, tanggal_lahir, pekerjaan, alamat, kelurahan) VALUES
+  ('9971011409660003', 'Jumadi Wiyono', 'L', '1966-09-14', 'Tukang kayu', 'Jl. Sendang No. 64', 'Rawa Teratai'),
+  ('9971011702890001', 'Yanuar Prakosa', 'L', '1989-02-17', 'Pembuat spanduk', 'Jl. Cempaka No. 68', 'Rawa Teratai'),
+  ('9971017006710002', 'Sulastri Ningtyas', 'P', '1971-06-30', 'Bendahara panitia', 'Jl. Delima No. 58', 'Rawa Teratai'),
+  ('9971020512800004', 'Bakri Alamsyah', 'L', '1980-12-05', 'Pemilik toko cat', 'Jl. Nangka No. 15', 'Tirtamaya'),
+  ('9971021408580007', 'Oki Santoso', 'L', '1958-08-14', 'Pedagang', 'Jl. Cempaka No. 74', 'Tirtamaya'),
+  ('9971021709740008', 'Adi Kusuma', 'L', '1974-09-17', 'Buruh', 'Jl. Melati No. 80', 'Tirtamaya'),
+  ('9971024902680006', 'Indah Sinaga', 'P', '1968-02-09', 'Buruh', 'Jl. Melati No. 52', 'Tirtamaya'),
+  ('9971025009610015', 'Maya Halim', 'P', '1961-09-10', 'Pedagang', 'Jl. Cempaka No. 66', 'Tirtamaya'),
+  ('9971034212830010', 'Fitri Kusuma', 'P', '1983-12-02', 'Penjahit', 'Jl. Nangka No. 68', 'Banyu Asri'),
+  ('9971035112690011', 'Dian Hasibuan', 'P', '1969-12-11', 'Nelayan', 'Jl. Mawar No. 7', 'Banyu Asri'),
+  ('9971035312700005', 'Tika Kusuma', 'P', '1970-12-13', 'Pensiunan', 'Jl. Seroja No. 53', 'Banyu Asri'),
+  ('9971035511750012', 'Lusi Hakim', 'P', '1975-11-15', 'Guru', 'Jl. Delima No. 86', 'Banyu Asri'),
+  ('9971042104950016', 'Zainal Rahman', 'L', '1995-04-21', 'Karyawan swasta', 'Jl. Anggrek No. 80', 'Sendang Mulyo'),
+  ('9971051805680014', 'Rahmat Nasution', 'L', '1968-05-18', 'Penjahit', 'Jl. Nangka No. 54', 'Kali Jernih'),
+  ('9971056211660009', 'Maria Kusuma', 'P', '1966-11-22', 'Perawat', 'Jl. Pahlawan No. 4', 'Kali Jernih'),
+  ('9971062507750017', 'Dedi Hasibuan', 'L', '1975-07-25', 'Mahasiswa', 'Jl. Cempaka No. 77', 'Niagaraya'),
+  ('9971062811680013', 'Bambang Siregar', 'L', '1968-11-28', 'Buruh', 'Jl. Melati No. 85', 'Niagaraya'),
+  ('9971070912970018', 'Sigit Purnomo', 'L', '1997-12-09', 'Karyawan swasta', 'Jl. Mawar No. 14', 'Candrawati');

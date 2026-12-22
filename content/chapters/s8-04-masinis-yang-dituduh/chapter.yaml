@@ -1,0 +1,425 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch04-masinis-yang-dituduh
+slug: masinis-yang-dituduh
+season: 8
+order: 4
+version: 1.0.0
+locale: id-ID
+title: Masinis yang Dituduh
+tagline: Kereta terlambat lima kali, selalu di halte yang sama.
+synopsis: Seorang masinis akan dipecat karena keretanya sering terlambat. Selisih waktu di setiap stasiun
+  menunjukkan bahwa keretanya ditahan, bukan lambat.
+difficulty: menengah
+estimatedMinutes: 22
+concepts:
+  - date-time
+  - where
+  - join
+  - group-by
+  - aggregate
+  - between
+  - distinct
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Sendang Mulyo
+  date: 2027-02-21
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_perjalanan.sql
+    - seed/03_singgah.sql
+    - seed/04_sinyal.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: perjalanan
+      label: Perjalanan
+      icon: kendaraan
+      description: Perjalanan Argo Wiralaga dan masinisnya.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor perjalanan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nik_masinis
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK masinis
+    - name: singgah
+      label: Singgah
+      icon: peta
+      description: Kedatangan dan keberangkatan di tiap stasiun.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: perjalanan_id
+          type: INTEGER
+          key: FK
+          references: perjalanan.id
+          description: Perjalanan
+        - name: stasiun
+          type: TEXT
+          description: Nama stasiun
+        - name: jadwal_tiba
+          type: TEXT
+          description: Jadwal tiba (YYYY-MM-DD HH:MM)
+        - name: tiba
+          type: TEXT
+          description: Tiba sebenarnya
+        - name: berangkat
+          type: TEXT
+          description: Berangkat. NULL di stasiun akhir.
+    - name: sinyal
+      label: Log Sinyal
+      icon: dokumen
+      description: Perubahan lampu sinyal oleh operator.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor log
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: stasiun
+          type: TEXT
+          description: Lokasi sinyal
+        - name: lampu
+          type: TEXT
+          description: "'merah' atau 'hijau'"
+        - name: nik_operator
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK operator
+briefing:
+  file: story/briefing.md
+steps:
+  - id: menit-terlambat
+    title: Berapa menit terlambat
+    story:
+      file: story/langkah-1.md
+    objective: Untuk perjalanan_id 105, tampilkan stasiun dan keterlambatan tibanya dalam MENIT (tiba dikurangi
+      jadwal_tiba).
+    concepts:
+      - date-time
+      - where
+    relatedTables:
+      - singgah
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT stasiun,
+               (unixepoch(tiba) - unixepoch(jadwal_tiba)) / 60 AS menit_terlambat
+        FROM singgah
+        WHERE perjalanan_id = 105;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT stasiun, unixepoch(tiba) - unixepoch(jadwal_tiba) AS menit_terlambat FROM singgah WHERE
+            perjalanan_id = 105
+          message: Itu masih dalam detik. Bagi dengan 60.
+    hints:
+      - level: 1
+        kind: direction
+        body: Ubah kedua waktu menjadi angka, lalu kurangkan.
+      - level: 2
+        kind: tables
+        body: "`unixepoch(tiba) - unixepoch(jadwal_tiba)` menghasilkan detik. Bagi 60."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT stasiun,
+                 (unixepoch(____) - unixepoch(____)) / ____ AS menit_terlambat
+          FROM singgah
+          WHERE perjalanan_id = 105;
+      - level: 4
+        kind: solution
+        body: |-
+          - `unixepoch(teks)` mengubah waktu menjadi jumlah detik.
+          - Selisih detik dibagi 60 menjadi menit.
+        insertSql: |-
+          SELECT stasiun,
+                 (unixepoch(tiba) - unixepoch(jadwal_tiba)) / 60 AS menit_terlambat
+          FROM singgah
+          WHERE perjalanan_id = 105;
+    onComplete: Tepat waktu sampai Halte Karang Sari, lalu terlambat setelahnya. Sesuatu terjadi DI halte itu.
+    suggestNote:
+      title: Keterlambatan perjalanan 105
+      tags:
+        - bukti
+  - id: berhenti-lama
+    title: Berhenti terlalu lama
+    story:
+      file: story/langkah-2.md
+    objective: Dari semua perjalanan, tampilkan perjalanan_id, stasiun, dan lama berhenti (menit, berangkat
+      dikurangi tiba) yang LEBIH DARI 10 menit.
+    concepts:
+      - date-time
+      - where
+    relatedTables:
+      - singgah
+    validator:
+      type: keyColumn
+      column: perjalanan_id
+      compare: set
+      solution: |-
+        SELECT perjalanan_id, stasiun,
+               (unixepoch(berangkat) - unixepoch(tiba)) / 60 AS menit
+        FROM singgah
+        WHERE (unixepoch(berangkat) - unixepoch(tiba)) / 60 > 10;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT perjalanan_id, stasiun, (unixepoch(tiba) - unixepoch(jadwal_tiba)) / 60 AS menit FROM singgah
+            WHERE (unixepoch(tiba) - unixepoch(jadwal_tiba)) / 60 > 10
+          message: "Itu keterlambatan TIBA. Hitung lama BERHENTI: berangkat dikurangi tiba."
+    hints:
+      - level: 1
+        kind: direction
+        body: Rumus yang sama, dua kolom yang berbeda. Rumusnya juga dipakai di WHERE.
+      - level: 2
+        kind: tables
+        body: Kolom `berangkat` dan `tiba`; tulis ulang perhitungannya di `WHERE`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT perjalanan_id, stasiun,
+                 (unixepoch(berangkat) - unixepoch(tiba)) / 60 AS menit
+          FROM singgah
+          WHERE ____ > ____;
+      - level: 4
+        kind: solution
+        body: "- Perhitungan boleh ditulis di `SELECT` maupun `WHERE`."
+        insertSql: |-
+          SELECT perjalanan_id, stasiun,
+                 (unixepoch(berangkat) - unixepoch(tiba)) / 60 AS menit
+          FROM singgah
+          WHERE (unixepoch(berangkat) - unixepoch(tiba)) / 60 > 10;
+    onComplete: Enam kali. Lima di Halte Karang Sari, satu di Kali Jernih.
+    suggestNote:
+      title: Kereta berhenti lebih dari 10 menit
+      tags:
+        - bukti
+  - id: rata-rata
+    title: Bukan masinisnya
+    story:
+      file: story/langkah-3.md
+    objective: Untuk Halte Karang Sari saja, tampilkan nama tiap masinis dan BERAPA KALI keretanya berhenti lebih
+      dari 10 menit di sana.
+    concepts:
+      - join
+      - group-by
+      - aggregate
+      - date-time
+    relatedTables:
+      - singgah
+      - perjalanan
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama, COUNT(*) AS ditahan
+        FROM singgah AS s
+        JOIN perjalanan AS p ON p.id = s.perjalanan_id
+        JOIN penduduk AS w ON w.nik = p.nik_masinis
+        WHERE s.stasiun = 'Halte Karang Sari'
+          AND (unixepoch(s.berangkat) - unixepoch(s.tiba)) / 60 > 10
+        GROUP BY w.nik, w.nama;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS ditahan FROM singgah AS s JOIN perjalanan AS p ON p.id = s.perjalanan_id JOIN
+            penduduk AS w ON w.nik = p.nik_masinis WHERE s.stasiun = 'Halte Karang Sari' GROUP BY w.nik,
+            w.nama
+          message: Semua persinggahan terhitung. Pertahankan syarat lebih dari 10 menit.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan singgah ke perjalanan untuk tahu siapa masinisnya.
+      - level: 2
+        kind: tables
+        body: "`singgah` → `perjalanan` → `penduduk`, lalu `GROUP BY` masinis."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS ditahan
+          FROM singgah AS s
+          JOIN perjalanan AS p ON p.id = ____
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE s.stasiun = 'Halte Karang Sari'
+            AND (unixepoch(s.berangkat) - unixepoch(s.tiba)) / 60 > 10
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: "- Kalau dua masinis berbeda sama-sama tertahan di tempat yang sama, masalahnya bukan pada masinis."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS ditahan
+          FROM singgah AS s
+          JOIN perjalanan AS p ON p.id = s.perjalanan_id
+          JOIN penduduk AS w ON w.nik = p.nik_masinis
+          WHERE s.stasiun = 'Halte Karang Sari'
+            AND (unixepoch(s.berangkat) - unixepoch(s.tiba)) / 60 > 10
+          GROUP BY w.nik, w.nama;
+    onComplete: Masinis lain juga tertahan di sana. Pak Gunawan mengembuskan napas panjang.
+    suggestNote:
+      title: Masinis yang tertahan
+      tags:
+        - bukti
+  - id: lampu-merah
+    title: Siapa menyalakan lampu merah
+    story:
+      file: story/langkah-4.md
+    objective: Siapa operator yang menyalakan lampu 'merah' di Halte Karang Sari di antara waktu tiba dan
+      berangkat kereta yang berhenti lebih dari 10 menit di sana? Tampilkan nama, tanpa pengulangan.
+    concepts:
+      - join
+      - between
+      - date-time
+      - distinct
+    relatedTables:
+      - singgah
+      - sinyal
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT DISTINCT w.nama
+        FROM singgah AS s
+        JOIN sinyal AS l
+          ON l.stasiun = s.stasiun
+         AND l.waktu BETWEEN s.tiba AND s.berangkat
+        JOIN penduduk AS w ON w.nik = l.nik_operator
+        WHERE s.stasiun = 'Halte Karang Sari'
+          AND l.lampu = 'merah'
+          AND (unixepoch(s.berangkat) - unixepoch(s.tiba)) / 60 > 10;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT DISTINCT w.nama FROM sinyal AS l JOIN penduduk AS w ON w.nik = l.nik_operator WHERE l.stasiun =
+            'Halte Karang Sari' AND l.lampu = 'merah'
+          message: Lampu merah siang hari ikut terhitung. Batasi ke waktu kereta sedang berhenti.
+    hints:
+      - level: 1
+        kind: direction
+        body: Dua sheet ini tidak disambung lewat nomor, tapi lewat tempat dan waktu.
+      - level: 2
+        kind: tables
+        body: "`JOIN sinyal ON stasiun sama AND waktu BETWEEN tiba AND berangkat`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT DISTINCT w.nama
+          FROM singgah AS s
+          JOIN sinyal AS l
+            ON l.stasiun = s.stasiun
+           AND l.waktu BETWEEN ____
+          JOIN penduduk AS w ON w.nik = l.nik_operator
+          WHERE s.stasiun = 'Halte Karang Sari'
+            AND l.lampu = '____'
+            AND (unixepoch(s.berangkat) - unixepoch(s.tiba)) / 60 > 10;
+      - level: 4
+        kind: solution
+        body: "- Syarat `ON` boleh berupa rentang, bukan hanya kesamaan."
+        insertSql: |-
+          SELECT DISTINCT w.nama
+          FROM singgah AS s
+          JOIN sinyal AS l
+            ON l.stasiun = s.stasiun
+           AND l.waktu BETWEEN s.tiba AND s.berangkat
+          JOIN penduduk AS w ON w.nik = l.nik_operator
+          WHERE s.stasiun = 'Halte Karang Sari'
+            AND l.lampu = 'merah'
+            AND (unixepoch(s.berangkat) - unixepoch(s.tiba)) / 60 > 10;
+    onComplete: Lima kali kereta ditahan, satu orang di balik tombolnya.
+    suggestNote:
+      title: Operator lampu merah Karang Sari
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Taufan Herlambang
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Gunawan Sasongko
+      note: Pak Gunawan hanya mematuhi lampu merah. Masinis lain pun tertahan di halte yang sama.
+    - name: Lucia Hartanti
+      note: Bu Lucia juga tertahan di Karang Sari. Ia korban, bukan pelaku.
+    - name: Retno Palupi
+      note: Retno menahan kereta sekali di Kali Jernih, karena ada kerbau di rel. Tercatat resmi.
+    - name: Obet Kambuaya
+      note: Obet tidak menyalakan lampu merah saat kereta malam berhenti di Karang Sari.
+  defaultWrongNote: Orang ini tidak menyalakan lampu merah saat kereta tertahan di Halte Karang Sari.
+  arrest:
+    scene: penangkapan-masinis-yang-dituduh
+    subtitle: Lima belas menit dalam gelap, dan masinisnya yang disalahkan.
+    epilogue:
+      file: story/epilog.md

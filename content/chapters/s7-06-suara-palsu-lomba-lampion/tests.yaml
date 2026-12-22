@@ -1,0 +1,60 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  hitung-suara:
+    pass:
+      - |-
+        SELECT COUNT(*)
+        FROM suara
+        WHERE karya_id = 3;
+    fail:
+      - SELECT COUNT(*) FROM suara
+    expectMistake:
+      - sql: SELECT COUNT(*) FROM suara
+        mistake: 0
+  hitung-ponsel:
+    pass:
+      - |-
+        SELECT COUNT(DISTINCT id_perangkat)
+        FROM suara
+        WHERE karya_id = 3;
+    fail:
+      - SELECT COUNT(id_perangkat) FROM suara WHERE karya_id = 3
+    expectMistake:
+      - sql: SELECT COUNT(id_perangkat) FROM suara WHERE karya_id = 3
+        mistake: 0
+  ponsel-tersering:
+    pass:
+      - |-
+        SELECT id_perangkat, COUNT(*) AS jumlah
+        FROM suara
+        GROUP BY id_perangkat
+        ORDER BY jumlah DESC
+        LIMIT 3;
+    fail:
+      - SELECT id_perangkat, COUNT(*) AS jumlah FROM suara GROUP BY id_perangkat ORDER BY jumlah LIMIT 3
+      - SELECT karya_id, COUNT(*) AS jumlah FROM suara GROUP BY karya_id ORDER BY jumlah DESC LIMIT 3
+    expectMistake:
+      - sql: SELECT id_perangkat, COUNT(*) AS jumlah FROM suara GROUP BY id_perangkat ORDER BY jumlah LIMIT 3
+        mistake: 0
+      - sql: SELECT karya_id, COUNT(*) AS jumlah FROM suara GROUP BY karya_id ORDER BY jumlah DESC LIMIT 3
+        mistake: 1
+  pemilik-ponsel:
+    pass:
+      - |-
+        SELECT id_perangkat, pemilik, model
+        FROM perangkat
+        WHERE id_perangkat = 'HP-900';
+    fail:
+      - SELECT id_perangkat, pemilik, model FROM perangkat WHERE id_perangkat = 'HP-901'
+    expectMistake:
+      - sql: SELECT id_perangkat, pemilik, model FROM perangkat WHERE id_perangkat = 'HP-901'
+        mistake: 0
+report:
+  pass:
+    - Galih Permadi
+    - "  GALIH PERMADI "
+  fail:
+    - Dian Manurung
+    - Lasmi Handayani
+    - Wening Astuti
+    - Galih

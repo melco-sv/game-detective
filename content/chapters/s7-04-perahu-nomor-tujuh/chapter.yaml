@@ -1,0 +1,392 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch04-perahu-nomor-tujuh
+slug: perahu-nomor-tujuh
+season: 7
+order: 4
+version: 1.0.0
+locale: id-ID
+title: Perahu Nomor Tujuh
+tagline: Naga Rawa bocor semalam sebelum latihan akhir.
+synopsis: Dua perahu lomba rusak sebelum gladi. Lubangnya bulat sempurna, buatan alat. Buku kunci dermaga dan
+  daftar pinjam alat menyimpan nama yang sama.
+difficulty: pemula
+estimatedMinutes: 12
+concepts:
+  - where
+  - in
+  - between
+  - subquery
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-01-18
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_perahu.sql
+    - seed/03_buku_kunci.sql
+    - seed/04_pinjam_alat.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: perahu
+      label: Perahu Lomba
+      icon: dokumen
+      description: Perahu peserta lomba dan kondisinya pagi ini.
+      columns:
+        - name: nomor
+          type: INTEGER
+          key: PK
+          description: Nomor perahu
+        - name: nama
+          type: TEXT
+          description: Nama perahu
+        - name: tim
+          type: TEXT
+          description: Tim pemilik
+        - name: kondisi
+          type: TEXT
+          description: "'baik', 'bocor', 'patah', atau 'cat pudar'"
+    - name: buku_kunci
+      label: Buku Kunci Dermaga
+      icon: buku
+      description: Pengambilan kunci dermaga di pos ronda.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: waktu
+          type: TEXT
+          description: Kunci diambil (YYYY-MM-DD HH:MM)
+        - name: nama
+          type: TEXT
+          description: Pengambil kunci
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+        - name: keperluan
+          type: TEXT
+          description: Keperluan
+    - name: pinjam_alat
+      label: Pinjaman Alat
+      icon: dokumen
+      description: Alat pertukangan yang dipinjam dari balai kampung.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pinjaman
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: alat
+          type: TEXT
+          description: Nama alat
+        - name: nama
+          type: TEXT
+          description: Peminjam
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+briefing:
+  file: story/briefing.md
+steps:
+  - id: perahu-rusak
+    title: Perahu yang rusak
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan nomor, nama, tim, dan kondisi perahu yang kondisinya 'bocor' atau 'patah'.
+    concepts:
+      - where
+      - in
+    relatedTables:
+      - perahu
+    validator:
+      type: keyColumn
+      column: nomor
+      compare: set
+      solution: |-
+        SELECT nomor, nama, tim, kondisi
+        FROM perahu
+        WHERE kondisi IN ('bocor', 'patah');
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nomor, nama, tim, kondisi FROM perahu WHERE kondisi <> 'baik'
+          message: Perahu dengan cat pudar ikut terhitung. Sebutkan dua kondisi yang dicari.
+    hints:
+      - level: 1
+        kind: direction
+        body: Dua nilai yang diterima untuk satu kolom.
+      - level: 2
+        kind: tables
+        body: Sheet `perahu`, kolom `kondisi`, `IN (...)`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nomor, nama, tim, kondisi
+          FROM perahu
+          WHERE kondisi IN ('____', '____');
+      - level: 4
+        kind: solution
+        body: "- Nilai teks di dalam `IN` masing-masing diberi kutip."
+        insertSql: |-
+          SELECT nomor, nama, tim, kondisi
+          FROM perahu
+          WHERE kondisi IN ('bocor', 'patah');
+    onComplete: Dua perahu. Ikan Gabus patah dayungnya sejak minggu lalu, tapi Naga Rawa baru semalam.
+    suggestNote:
+      title: Perahu yang rusak
+      tags:
+        - bukti
+  - id: semalam-di-dermaga
+    title: Semalam di dermaga
+    story:
+      file: story/langkah-2.md
+    objective: Siapa yang mengambil kunci antara '2027-01-17 18:00' dan '2027-01-18 05:00'? Tampilkan waktu, nama,
+      nik, dan keperluan.
+    concepts:
+      - between
+    relatedTables:
+      - buku_kunci
+    validator:
+      type: keyColumn
+      column: nik
+      compare: set
+      solution: |-
+        SELECT waktu, nama, nik, keperluan
+        FROM buku_kunci
+        WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT waktu, nama, nik, keperluan FROM buku_kunci WHERE waktu >= '2027-01-17 18:00'
+          message: Orang yang datang setelah pukul lima pagi ikut tampil. Beri batas akhirnya.
+        - sql: SELECT waktu, nama, nik, keperluan FROM buku_kunci WHERE waktu LIKE '2027-01-17%'
+          message: Itu seharian penuh tanggal 17, dan melewatkan dini hari tanggal 18.
+    hints:
+      - level: 1
+        kind: direction
+        body: Rentang waktunya melewati tengah malam, jadi tulis tanggal dan jamnya sekaligus.
+      - level: 2
+        kind: tables
+        body: Sheet `buku_kunci`, kolom `waktu`, `BETWEEN ... AND ...`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT waktu, nama, nik, keperluan
+          FROM buku_kunci
+          WHERE waktu BETWEEN '____' AND '____';
+      - level: 4
+        kind: solution
+        body: "- Teks `YYYY-MM-DD HH:MM` urut sesuai waktu, jadi aman dibandingkan."
+        insertSql: |-
+          SELECT waktu, nama, nik, keperluan
+          FROM buku_kunci
+          WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00';
+    onComplete: Empat orang mengambil kunci malam itu.
+    suggestNote:
+      title: Pengambil kunci dermaga
+      tags:
+        - bukti
+  - id: peminjam-alat
+    title: Alat yang bisa melubangi
+    story:
+      file: story/langkah-3.md
+    objective: Siapa yang meminjam 'bor' atau 'gergaji' antara 2027-01-15 dan 2027-01-17? Tampilkan tanggal, alat,
+      nama, dan nik.
+    concepts:
+      - in
+      - between
+    relatedTables:
+      - pinjam_alat
+    validator:
+      type: keyColumn
+      column: nik
+      compare: set
+      solution: |-
+        SELECT tanggal, alat, nama, nik
+        FROM pinjam_alat
+        WHERE alat IN ('bor', 'gergaji')
+          AND tanggal BETWEEN '2027-01-15' AND '2027-01-17';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT tanggal, alat, nama, nik FROM pinjam_alat WHERE alat IN ('bor', 'gergaji')
+          message: Pinjaman lama ikut tampil. Batasi ke tiga hari terakhir.
+        - sql: SELECT tanggal, alat, nama, nik FROM pinjam_alat WHERE tanggal BETWEEN '2027-01-15' AND '2027-01-17'
+          message: Palu dan kuas tidak bisa membuat lubang bulat. Saring alatnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Gabungkan daftar alat dengan rentang tanggal.
+      - level: 2
+        kind: tables
+        body: "Sheet `pinjam_alat`: `alat IN (...)` dan `tanggal BETWEEN ...`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT tanggal, alat, nama, nik
+          FROM pinjam_alat
+          WHERE alat IN (____)
+            AND tanggal BETWEEN '____' AND '____';
+      - level: 4
+        kind: solution
+        body: "- Dua jenis syarat digabung dengan `AND`."
+        insertSql: |-
+          SELECT tanggal, alat, nama, nik
+          FROM pinjam_alat
+          WHERE alat IN ('bor', 'gergaji')
+            AND tanggal BETWEEN '2027-01-15' AND '2027-01-17';
+    onComplete: Tiga peminjam. Apakah salah satunya ada di dermaga malam itu?
+    suggestNote:
+      title: Peminjam bor dan gergaji
+      tags:
+        - bukti
+  - id: dua-daftar
+    title: Ada di dua daftar
+    story:
+      file: story/langkah-4.md
+    objective: Dari pengambil kunci antara '2027-01-17 18:00' dan '2027-01-18 05:00', siapa yang NIK-nya juga ada
+      di daftar peminjam 'bor' atau 'gergaji'? Tampilkan waktu, nama, dan nik. (Kamu boleh menyalin NIK dari
+      langkah sebelumnya, atau menaruh query di dalam IN.)
+    concepts:
+      - in
+      - between
+      - subquery
+    relatedTables:
+      - buku_kunci
+      - pinjam_alat
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT waktu, nama, nik
+        FROM buku_kunci
+        WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00'
+          AND nik IN (
+            SELECT nik
+            FROM pinjam_alat
+            WHERE alat IN ('bor', 'gergaji')
+              AND tanggal BETWEEN '2027-01-15' AND '2027-01-17'
+          );
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT waktu, nama, nik FROM buku_kunci WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00' AND
+            nik IN (SELECT nik FROM pinjam_alat)
+          message: Peminjam palu, kuas, dan tang ikut lolos. Saring alatnya di dalam kurung.
+    hints:
+      - level: 1
+        kind: direction
+        body: Orangnya muncul di hasil langkah 2 dan juga di hasil langkah 3.
+      - level: 2
+        kind: tables
+        body: Mulai dari query langkah 2, lalu tambahkan `AND nik IN (...)` berisi tiga NIK dari langkah 3.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT waktu, nama, nik
+          FROM buku_kunci
+          WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00'
+            AND nik IN (
+              SELECT ____
+              FROM pinjam_alat
+              WHERE alat IN ('bor', 'gergaji')
+                AND tanggal BETWEEN '____' AND '____'
+            );
+      - level: 4
+        kind: solution
+        body: |-
+          - `IN` bisa diisi daftar nilai, atau sebuah query di dalam kurung.
+          - Query di dalam kurung dijalankan lebih dulu dan menghasilkan daftar NIK.
+        insertSql: |-
+          SELECT waktu, nama, nik
+          FROM buku_kunci
+          WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00'
+            AND nik IN (
+              SELECT nik
+              FROM pinjam_alat
+              WHERE alat IN ('bor', 'gergaji')
+                AND tanggal BETWEEN '2027-01-15' AND '2027-01-17'
+            );
+    onComplete: Satu orang memegang bor dan kunci dermaga di malam yang sama.
+    suggestNote:
+      title: Ada di dermaga dan memegang bor
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Bagus Trihandoko
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Manto Sudarsono
+      note: Pak Manto mengikat perahu pada pukul 18.20 seperti biasa. Pinjaman bornya sudah seminggu lalu.
+    - name: Ningsih Wulandari
+      note: Bu Ningsih mengambil pelampung untuk anak didiknya. Ia hanya meminjam palu.
+    - name: Rendi Kurniadi
+      note: Rendi meminjam gergaji untuk tugas kuliah, dan pulang sebelum pukul enam sore.
+    - name: Lusi Mahendra
+      note: Ia memang meminjam bor, tapi tidak pernah mengambil kunci dermaga malam itu.
+  defaultWrongNote: "Orang ini tidak ada di kedua daftar: pengambil kunci dermaga malam itu dan peminjam bor atau gergaji."
+  arrest:
+    scene: penangkapan-perahu-nomor-tujuh
+    subtitle: Memeriksa mesin, katanya. Perahu dayung tidak punya mesin.
+    epilogue:
+      file: story/epilog.md

@@ -1,0 +1,373 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch07-undian-yang-diatur
+slug: undian-yang-diatur
+season: 7
+order: 7
+version: 1.0.0
+locale: id-ID
+title: Undian yang Diatur
+tagline: Kupon pemenangnya dijual setelah undian ditarik.
+synopsis: Tiga hadiah utama undian festival jatuh ke kupon yang tidak pernah dilihat siapa pun. Untuk
+  membuktikannya, dua sheet harus dibaca berdampingan.
+difficulty: pemula
+estimatedMinutes: 15
+concepts:
+  - join
+  - where
+  - distinct
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-01-29
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_kupon.sql
+    - seed/03_pemenang.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: kupon
+      label: Kupon Terjual
+      icon: dokumen
+      description: Setiap kupon undian yang terjual.
+      columns:
+        - name: nomor
+          type: INTEGER
+          key: PK
+          description: Nomor kupon
+        - name: nik_pembeli
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pembeli
+        - name: nik_penjual
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penjual
+        - name: waktu_jual
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+    - name: pemenang
+      label: Daftar Pemenang
+      icon: dokumen
+      description: Hasil penarikan undian 28 Januari pukul 20.00.
+      columns:
+        - name: urutan
+          type: INTEGER
+          key: PK
+          description: Urutan hadiah
+        - name: hadiah
+          type: TEXT
+          description: Nama hadiah
+        - name: nomor_kupon
+          type: INTEGER
+          key: FK
+          references: kupon.nomor
+          description: Kupon yang menang
+briefing:
+  file: story/briefing.md
+steps:
+  - id: sambung-kupon
+    title: Sambungkan dua sheet
+    story:
+      file: story/langkah-1.md
+    objective: Gabungkan pemenang dengan kupon lewat nomor kuponnya. Tampilkan hadiah, nomor_kupon, dan waktu_jual.
+    concepts:
+      - join
+    relatedTables:
+      - pemenang
+      - kupon
+    starterSql: SELECT * FROM pemenang;
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT p.hadiah, p.nomor_kupon, k.waktu_jual
+        FROM pemenang AS p
+        JOIN kupon AS k ON k.nomor = p.nomor_kupon;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT p.hadiah, p.nomor_kupon, k.waktu_jual FROM pemenang AS p JOIN kupon AS k
+          message: Tanpa ON, setiap hadiah dipasangkan dengan SEMUA kupon. Sambungkan lewat nomor kupon.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Kedua sheet punya kolom yang isinya sama: nomor kupon."
+      - level: 2
+        kind: tables
+        body: "`pemenang.nomor_kupon` cocok dengan `kupon.nomor`. Pola: `FROM a JOIN b ON a.x = b.y`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.hadiah, p.nomor_kupon, k.waktu_jual
+          FROM pemenang AS p
+          JOIN kupon AS k ON k.nomor = ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `AS p` memberi nama pendek pada sheet.
+          - `ON` menentukan kolom mana yang harus sama.
+          - `p.hadiah` berarti kolom hadiah dari sheet p.
+        insertSql: |-
+          SELECT p.hadiah, p.nomor_kupon, k.waktu_jual
+          FROM pemenang AS p
+          JOIN kupon AS k ON k.nomor = p.nomor_kupon;
+    onComplete: "Sekarang terlihat: beberapa kupon dijual malam hari tanggal 28. Setelah undian."
+    suggestNote:
+      title: Hadiah dan waktu jual kupon
+      tags:
+        - bukti
+  - id: setelah-tutup
+    title: Dijual setelah tutup
+    story:
+      file: story/langkah-2.md
+    objective: "Dari gabungan tadi, tampilkan hanya kupon pemenang yang waktu_jual-nya SETELAH '2027-01-27 18:00'.
+      Kolom: hadiah, nomor_kupon, waktu_jual."
+    concepts:
+      - join
+      - where
+    relatedTables:
+      - pemenang
+      - kupon
+    validator:
+      type: keyColumn
+      column: nomor_kupon
+      compare: set
+      solution: |-
+        SELECT p.hadiah, p.nomor_kupon, k.waktu_jual
+        FROM pemenang AS p
+        JOIN kupon AS k ON k.nomor = p.nomor_kupon
+        WHERE k.waktu_jual > '2027-01-27 18:00';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nomor AS nomor_kupon, waktu_jual FROM kupon WHERE waktu_jual > '2027-01-27 18:00'
+          message: Ada satu kupon terlambat yang tidak menang apa-apa. Yang dicari hanya kupon pemenang.
+    hints:
+      - level: 1
+        kind: direction
+        body: WHERE tetap bisa dipakai setelah JOIN.
+      - level: 2
+        kind: tables
+        body: Tambahkan `WHERE k.waktu_jual > '...'` di akhir query sebelumnya.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.hadiah, p.nomor_kupon, k.waktu_jual
+          FROM pemenang AS p
+          JOIN kupon AS k ON k.nomor = p.nomor_kupon
+          WHERE k.waktu_jual > '____';
+      - level: 4
+        kind: solution
+        body: "- `JOIN` menyambung dulu, `WHERE` menyaring hasil sambungannya."
+        insertSql: |-
+          SELECT p.hadiah, p.nomor_kupon, k.waktu_jual
+          FROM pemenang AS p
+          JOIN kupon AS k ON k.nomor = p.nomor_kupon
+          WHERE k.waktu_jual > '2027-01-27 18:00';
+    onComplete: Motor, kulkas, sepeda lipat. Ketiganya dari kupon yang lahir setelah undian selesai.
+    suggestNote:
+      title: Kupon pemenang yang terlambat
+      tags:
+        - bukti
+  - id: nama-pembeli
+    title: Nama para pemenang
+    story:
+      file: story/langkah-3.md
+    objective: Siapa nama pembeli ketiga kupon itu? Sambungkan juga ke penduduk lewat nik_pembeli. Tampilkan
+      hadiah dan nama.
+    concepts:
+      - join
+      - where
+    relatedTables:
+      - pemenang
+      - kupon
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT p.hadiah, w.nama
+        FROM pemenang AS p
+        JOIN kupon AS k ON k.nomor = p.nomor_kupon
+        JOIN penduduk AS w ON w.nik = k.nik_pembeli
+        WHERE k.waktu_jual > '2027-01-27 18:00';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT p.hadiah, w.nama FROM pemenang AS p JOIN kupon AS k ON k.nomor = p.nomor_kupon JOIN penduduk AS w
+            ON w.nik = k.nik_penjual WHERE k.waktu_jual > '2027-01-27 18:00'
+          message: Itu nama PENJUALNYA. Simpan dulu, sekarang cari pembelinya.
+        - sql: SELECT p.hadiah, w.nama FROM pemenang AS p JOIN kupon AS k ON k.nomor = p.nomor_kupon JOIN penduduk AS w
+            ON w.nik = k.nik_pembeli
+          message: Semua pemenang ikut tampil. Pertahankan saringan waktunya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kamu boleh memakai JOIN lebih dari sekali.
+      - level: 2
+        kind: tables
+        body: Tambahkan `JOIN penduduk AS w ON w.nik = k.nik_pembeli`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.hadiah, w.nama
+          FROM pemenang AS p
+          JOIN kupon AS k ON k.nomor = p.nomor_kupon
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE k.waktu_jual > '2027-01-27 18:00';
+      - level: 4
+        kind: solution
+        body: "- Setiap `JOIN` menambah satu sheet ke dalam gabungan."
+        insertSql: |-
+          SELECT p.hadiah, w.nama
+          FROM pemenang AS p
+          JOIN kupon AS k ON k.nomor = p.nomor_kupon
+          JOIN penduduk AS w ON w.nik = k.nik_pembeli
+          WHERE k.waktu_jual > '2027-01-27 18:00';
+    onComplete: Tiga nama. Ketiganya mengaku hanya diminta meminjamkan KTP.
+    suggestNote:
+      title: Pembeli kupon palsu
+      tags:
+        - bukti
+  - id: penjual-yang-sama
+    title: Penjual yang sama
+    story:
+      file: story/langkah-4.md
+    objective: Tampilkan nama PENJUAL (tanpa pengulangan) dari ketiga kupon pemenang yang dijual setelah
+      '2027-01-27 18:00'.
+    concepts:
+      - join
+      - distinct
+    relatedTables:
+      - pemenang
+      - kupon
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT DISTINCT w.nama
+        FROM pemenang AS p
+        JOIN kupon AS k ON k.nomor = p.nomor_kupon
+        JOIN penduduk AS w ON w.nik = k.nik_penjual
+        WHERE k.waktu_jual > '2027-01-27 18:00';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT DISTINCT w.nama FROM kupon AS k JOIN penduduk AS w ON w.nik = k.nik_penjual WHERE k.waktu_jual >
+            '2027-01-27 18:00'
+          message: Rukmini menjual satu kupon yang terlambat sepuluh menit, tapi kupon itu tidak menang. Ikutkan sheet
+            pemenang.
+    hints:
+      - level: 1
+        kind: direction
+        body: Query-nya hampir sama. Hanya kolom penyambung ke penduduk yang berubah.
+      - level: 2
+        kind: tables
+        body: Ganti `nik_pembeli` menjadi `nik_penjual`, dan pakai `DISTINCT`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT DISTINCT w.nama
+          FROM pemenang AS p
+          JOIN kupon AS k ON k.nomor = p.nomor_kupon
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE k.waktu_jual > '2027-01-27 18:00';
+      - level: 4
+        kind: solution
+        body: |-
+          - Sheet `penduduk` bisa disambung lewat kolom NIK mana pun.
+          - `DISTINCT` menyatukan tiga baris yang sama.
+        insertSql: |-
+          SELECT DISTINCT w.nama
+          FROM pemenang AS p
+          JOIN kupon AS k ON k.nomor = p.nomor_kupon
+          JOIN penduduk AS w ON w.nik = k.nik_penjual
+          WHERE k.waktu_jual > '2027-01-27 18:00';
+    onComplete: Satu penjual untuk ketiganya.
+    suggestNote:
+      title: Penjual kupon palsu
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Ferdian Maulana
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Rukmini Lestari
+      note: Bu Rukmini memang melayani satu pembeli sepuluh menit setelah tutup, tapi kupon itu tidak menang apa
+        pun.
+    - name: Paulus Wenda
+      note: Paulus menjual semua kuponnya sebelum penjualan ditutup.
+    - name: Fanny Maulida
+      note: Fanny hanya meminjamkan KTP dan tidak tahu kuponnya dibuat menyusul. Cari yang menjualnya.
+    - name: Hasan Basri
+      note: Hasan hanya meminjamkan KTP. Cari orang yang mencetak dan mencatat penjualannya.
+    - name: Nuraini Safitri
+      note: Nuraini hanya meminjamkan KTP. Cari orang yang mencetak dan mencatat penjualannya.
+  defaultWrongNote: Orang ini tidak menjual kupon pemenang setelah penjualan ditutup.
+  arrest:
+    scene: penangkapan-undian-yang-diatur
+    subtitle: Dua sheet yang disambungkan, dan kebohongannya langsung terlihat.
+    epilogue:
+      file: story/epilog.md

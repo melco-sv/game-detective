@@ -1,0 +1,515 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch08-stasiun-terakhir
+slug: stasiun-terakhir
+season: 8
+order: 8
+version: 1.0.0
+locale: id-ID
+title: Stasiun Terakhir
+tagline: Semua orang di rantai ini menerima telepon dari satu orang.
+synopsis: Tujuh mata rantai sudah tertangkap dan tidak saling mengenal. Yang menghubungkan mereka adalah
+  telepon sehari sebelum setiap pengiriman, dari orang yang bisa membuka ruang koleksi.
+difficulty: menengah
+estimatedMinutes: 28
+concepts:
+  - join
+  - group-by
+  - having
+  - aggregate
+  - cte
+  - date-time
+  - distinct
+  - subquery
+  - set-ops
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Candrawati
+  date: 2027-03-18
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_tersangka.sql
+    - seed/03_telepon.sql
+    - seed/04_pengiriman.sql
+    - seed/05_pintu_koleksi.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: tersangka
+      label: Tujuh Mata Rantai
+      icon: orang
+      description: Pelaku tujuh kasus sebelumnya.
+      columns:
+        - name: bab
+          type: INTEGER
+          key: PK
+          description: Nomor kasus
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+        - name: peran
+          type: TEXT
+          description: Peran dalam jaringan
+    - name: telepon
+      label: Log Telepon
+      icon: telepon
+      description: Panggilan telepon Januari–Maret 2027, sudah ditelusuri ke pemilik nomor.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor panggilan
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: nik_penelepon
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penelepon
+        - name: nik_penerima
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penerima
+        - name: durasi_detik
+          type: INTEGER
+          description: Lama panggilan
+    - name: pengiriman
+      label: Malam Pengiriman
+      icon: peta
+      description: Malam-malam ketika peti MBW diangkut kereta.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+    - name: pintu_koleksi
+      label: Pintu Ruang Koleksi
+      icon: kamera
+      description: Kartu yang membuka ruang koleksi Museum Bahari.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor log
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemegang kartu
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+briefing:
+  file: story/briefing.md
+steps:
+  - id: penelepon-bersama
+    title: Yang menelepon banyak mata rantai
+    story:
+      file: story/langkah-1.md
+    objective: Siapa yang pernah menelepon LIMA atau lebih dari ketujuh orang di sheet tersangka? Tampilkan nama
+      dan jumlah orang berbeda yang ditelepon.
+    concepts:
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - telepon
+      - tersangka
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS ditelepon
+        FROM telepon AS t
+        JOIN tersangka AS s ON s.nik = t.nik_penerima
+        JOIN penduduk AS w ON w.nik = t.nik_penelepon
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT t.nik_penerima) >= 5;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS ditelepon FROM telepon AS t JOIN penduduk AS w ON w.nik
+            = t.nik_penelepon GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT t.nik_penerima) >= 5
+          message: Itu semua orang yang banyak menelepon siapa pun. Batasi penerimanya ke sheet tersangka.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan per penelepon, hitung penerima berbeda yang ada di daftar tersangka.
+      - level: 2
+        kind: tables
+        body: "`telepon` → `tersangka` (penerima) dan `penduduk` (penelepon), lalu `HAVING`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT ____) AS ditelepon
+          FROM telepon AS t
+          JOIN tersangka AS s ON s.nik = ____
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT t.nik_penerima) >= ____;
+      - level: 4
+        kind: solution
+        body: "- `JOIN tersangka` membuang panggilan ke orang lain."
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS ditelepon
+          FROM telepon AS t
+          JOIN tersangka AS s ON s.nik = t.nik_penerima
+          JOIN penduduk AS w ON w.nik = t.nik_penelepon
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT t.nik_penerima) >= 5;
+    onComplete: "Tiga orang: kepala stasiun, pemilik warung, dan... kepala kurator?"
+    suggestNote:
+      title: Penelepon mata rantai
+      tags:
+        - bukti
+  - id: sehari-sebelum
+    title: Sehari sebelumnya
+    story:
+      file: story/langkah-2.md
+    objective: Buat CTE bernama malam_sebelum berisi tanggal SEHARI SEBELUM tiap pengiriman. Lalu tampilkan (tanpa
+      pengulangan) tanggal dan nama orang yang menelepon tersangka pada tanggal-tanggal itu setelah pukul
+      18:00.
+    concepts:
+      - cte
+      - date-time
+      - join
+      - distinct
+    relatedTables:
+      - telepon
+      - tersangka
+      - pengiriman
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        WITH malam_sebelum AS (
+          SELECT date(tanggal, '-1 day') AS tgl
+          FROM pengiriman
+        )
+        SELECT DISTINCT m.tgl, w.nama
+        FROM malam_sebelum AS m
+        JOIN telepon AS t ON date(t.waktu) = m.tgl
+        JOIN tersangka AS s ON s.nik = t.nik_penerima
+        JOIN penduduk AS w ON w.nik = t.nik_penelepon
+        WHERE time(t.waktu) > '18:00';
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: WITH malam_sebelum AS (SELECT tanggal AS tgl FROM pengiriman) SELECT DISTINCT m.tgl, w.nama FROM
+            malam_sebelum AS m JOIN telepon AS t ON date(t.waktu) = m.tgl JOIN tersangka AS s ON s.nik =
+            t.nik_penerima JOIN penduduk AS w ON w.nik = t.nik_penelepon WHERE time(t.waktu) > '18:00'
+          message: Itu hari pengirimannya sendiri. Mundurkan sehari dengan date(tanggal, '-1 day').
+    hints:
+      - level: 1
+        kind: direction
+        body: Buat dulu daftar tanggalnya, beri nama, lalu pakai seperti sheet.
+      - level: 2
+        kind: tables
+        body: "`WITH malam_sebelum AS (SELECT date(tanggal, '-1 day') ...)`, lalu sambungkan dengan `telepon`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH malam_sebelum AS (
+            SELECT date(tanggal, '____') AS tgl
+            FROM pengiriman
+          )
+          SELECT DISTINCT m.tgl, w.nama
+          FROM malam_sebelum AS m
+          JOIN telepon AS t ON date(t.waktu) = ____
+          JOIN tersangka AS s ON s.nik = t.nik_penerima
+          JOIN penduduk AS w ON w.nik = t.nik_penelepon
+          WHERE time(t.waktu) > '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - `WITH` memberi nama pada hasil query supaya query utama mudah dibaca.
+          - `date(x, '-1 day')` mundur satu hari.
+        insertSql: |-
+          WITH malam_sebelum AS (
+            SELECT date(tanggal, '-1 day') AS tgl
+            FROM pengiriman
+          )
+          SELECT DISTINCT m.tgl, w.nama
+          FROM malam_sebelum AS m
+          JOIN telepon AS t ON date(t.waktu) = m.tgl
+          JOIN tersangka AS s ON s.nik = t.nik_penerima
+          JOIN penduduk AS w ON w.nik = t.nik_penelepon
+          WHERE time(t.waktu) > '18:00';
+    onComplete: Tujuh malam, tujuh kali nama yang sama.
+    suggestNote:
+      title: Telepon sehari sebelum pengiriman
+      tags:
+        - bukti
+  - id: membuka-ruang
+    title: Yang membuka ruang koleksi
+    story:
+      file: story/langkah-3.md
+    objective: Dari pintu_koleksi, siapa yang membuka ruang koleksi pada SEMUA tanggal sehari sebelum pengiriman
+      (ketujuh-tujuhnya)? Tampilkan nama dan jumlah tanggalnya.
+    concepts:
+      - cte
+      - date-time
+      - join
+      - group-by
+      - having
+      - aggregate
+      - subquery
+    relatedTables:
+      - pintu_koleksi
+      - pengiriman
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH malam_sebelum AS (
+          SELECT date(tanggal, '-1 day') AS tgl
+          FROM pengiriman
+        )
+        SELECT w.nama, COUNT(DISTINCT m.tgl) AS hari
+        FROM malam_sebelum AS m
+        JOIN pintu_koleksi AS p ON date(p.waktu) = m.tgl
+        JOIN penduduk AS w ON w.nik = p.nik
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT m.tgl) = (SELECT COUNT(*) FROM pengiriman);
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: WITH malam_sebelum AS (SELECT date(tanggal, '-1 day') AS tgl FROM pengiriman) SELECT w.nama,
+            COUNT(DISTINCT m.tgl) AS hari FROM malam_sebelum AS m JOIN pintu_koleksi AS p ON date(p.waktu) =
+            m.tgl JOIN penduduk AS w ON w.nik = p.nik GROUP BY w.nik, w.nama
+          message: Satpam dan konservator juga pernah masuk di sebagian hari itu. Ambil yang hadir di SEMUANYA.
+    hints:
+      - level: 1
+        kind: direction
+        body: Hadir di semua tanggal berarti jumlah tanggalnya sama dengan jumlah pengiriman.
+      - level: 2
+        kind: tables
+        body: CTE yang sama, disambung ke `pintu_koleksi`, lalu `HAVING COUNT(DISTINCT ...) = (SELECT COUNT(*) ...)`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH malam_sebelum AS (
+            SELECT date(tanggal, '-1 day') AS tgl
+            FROM pengiriman
+          )
+          SELECT w.nama, COUNT(DISTINCT ____) AS hari
+          FROM malam_sebelum AS m
+          JOIN pintu_koleksi AS p ON date(p.waktu) = ____
+          JOIN penduduk AS w ON w.nik = p.nik
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT m.tgl) = (____);
+      - level: 4
+        kind: solution
+        body: "- Membandingkan dengan `(SELECT COUNT(*) FROM pengiriman)` lebih aman daripada menulis angka 7."
+        insertSql: |-
+          WITH malam_sebelum AS (
+            SELECT date(tanggal, '-1 day') AS tgl
+            FROM pengiriman
+          )
+          SELECT w.nama, COUNT(DISTINCT m.tgl) AS hari
+          FROM malam_sebelum AS m
+          JOIN pintu_koleksi AS p ON date(p.waktu) = m.tgl
+          JOIN penduduk AS w ON w.nik = p.nik
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT m.tgl) = (SELECT COUNT(*) FROM pengiriman);
+    onComplete: Hanya satu kartu yang membuka pintu itu tujuh dari tujuh kali.
+    suggestNote:
+      title: Pembuka ruang koleksi
+      tags:
+        - bukti
+  - id: satu-nama
+    title: Satu nama
+    story:
+      file: story/langkah-4.md
+    objective: Dengan CTE, cari orang yang pada hari sebelum pengiriman menelepon tersangka DAN membuka ruang
+      koleksi SEBELUM menelepon di hari yang sama, pada ketujuh pengiriman. Tampilkan nama dan pekerjaan.
+    concepts:
+      - cte
+      - join
+      - date-time
+      - set-ops
+    relatedTables:
+      - telepon
+      - tersangka
+      - pintu_koleksi
+      - pengiriman
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH malam_sebelum AS (
+          SELECT date(tanggal, '-1 day') AS tgl FROM pengiriman
+        ),
+        menelepon AS (
+          SELECT date(t.waktu) AS tgl, t.waktu, t.nik_penelepon AS nik
+          FROM telepon AS t
+          JOIN tersangka AS s ON s.nik = t.nik_penerima
+        )
+        SELECT w.nama, w.pekerjaan
+        FROM malam_sebelum AS m
+        JOIN menelepon AS a ON a.tgl = m.tgl
+        JOIN pintu_koleksi AS p
+          ON p.nik = a.nik
+         AND date(p.waktu) = m.tgl
+         AND p.waktu < a.waktu
+        JOIN penduduk AS w ON w.nik = a.nik
+        GROUP BY w.nik, w.nama, w.pekerjaan
+        HAVING COUNT(DISTINCT m.tgl) = (SELECT COUNT(*) FROM pengiriman);
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT DISTINCT w.nama, w.pekerjaan FROM telepon AS t JOIN tersangka AS s ON s.nik = t.nik_penerima JOIN
+            penduduk AS w ON w.nik = t.nik_penelepon
+          message: Itu semua orang yang pernah menelepon tersangka. Sambungkan juga dengan log pintu dan tanggal
+            pengiriman.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Dua CTE: tanggalnya, dan panggilannya. Lalu sambungkan dengan log pintu."
+      - level: 2
+        kind: tables
+        body: Beberapa CTE dipisah koma setelah `WITH`. Pintu dan telepon disambung lewat NIK dan tanggal yang sama.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH malam_sebelum AS (
+            SELECT date(tanggal, '-1 day') AS tgl FROM pengiriman
+          ),
+          menelepon AS (
+            SELECT date(t.waktu) AS tgl, t.waktu, t.nik_penelepon AS nik
+            FROM telepon AS t
+            JOIN tersangka AS s ON s.nik = ____
+          )
+          SELECT w.nama, w.pekerjaan
+          FROM malam_sebelum AS m
+          JOIN menelepon AS a ON a.tgl = ____
+          JOIN pintu_koleksi AS p
+            ON p.nik = ____
+           AND date(p.waktu) = m.tgl
+           AND p.waktu < ____
+          JOIN penduduk AS w ON w.nik = a.nik
+          GROUP BY w.nik, w.nama, w.pekerjaan
+          HAVING COUNT(DISTINCT m.tgl) = (SELECT COUNT(*) FROM pengiriman);
+      - level: 4
+        kind: solution
+        body: |-
+          - CTE kedua merapikan log telepon menjadi: siapa, kapan, tanggal berapa.
+          - `p.waktu < a.waktu` memastikan ia melihat barangnya dulu, baru menelepon.
+        insertSql: |-
+          WITH malam_sebelum AS (
+            SELECT date(tanggal, '-1 day') AS tgl FROM pengiriman
+          ),
+          menelepon AS (
+            SELECT date(t.waktu) AS tgl, t.waktu, t.nik_penelepon AS nik
+            FROM telepon AS t
+            JOIN tersangka AS s ON s.nik = t.nik_penerima
+          )
+          SELECT w.nama, w.pekerjaan
+          FROM malam_sebelum AS m
+          JOIN menelepon AS a ON a.tgl = m.tgl
+          JOIN pintu_koleksi AS p
+            ON p.nik = a.nik
+           AND date(p.waktu) = m.tgl
+           AND p.waktu < a.waktu
+          JOIN penduduk AS w ON w.nik = a.nik
+          GROUP BY w.nik, w.nama, w.pekerjaan
+          HAVING COUNT(DISTINCT m.tgl) = (SELECT COUNT(*) FROM pengiriman);
+    onComplete: Satu nama, satu jabatan. Orang yang menyambut kalian dengan senyum rapi.
+    suggestNote:
+      title: Kepala jaringan museum
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama kepala jaringan
+      answers:
+        - Kurnia Adiwinata
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Agustina Rumbiak
+      note: Bu Agustina menelepon pegawainya di jam kerja, dan tidak punya kartu ruang koleksi.
+    - name: Paijo Sumarto
+      note: Pak Paijo menagih utang kopi menjelang makan siang. Hampir semua orang di stasiun ia telepon.
+    - name: Lukas Fernandez
+      note: Lukas memeriksa ruang koleksi sebagai bagian dari ronda, tapi tidak setiap hari itu, dan tidak menelepon
+        siapa pun.
+    - name: Ratih Paramita
+      note: Ratih hanya sekali menelepon Arimbi soal pekerjaan, dan hanya sesekali masuk ruang koleksi.
+    - name: Arimbi Kusumastuti
+      note: Arimbi sudah tertangkap sebagai pembuat tiruan. Cari orang yang memberinya perintah.
+    - name: Samuel Rantung
+      note: Samuel sudah tertangkap sebagai pengangkut. Cari orang yang meneleponnya.
+  defaultWrongNote: "Orang ini tidak memenuhi keduanya: menelepon para tersangka dan membuka ruang koleksi
+    sehari sebelum setiap pengiriman."
+  arrest:
+    scene: penangkapan-stasiun-terakhir
+    subtitle: Ia menjaga koleksi itu dua puluh tahun, dan menjualnya dalam tujuh malam.
+    epilogue:
+      file: story/epilog.md

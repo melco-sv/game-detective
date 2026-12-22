@@ -9,6 +9,7 @@ import {
   solvedChapterIdsFrom,
   type ChapterForStatus,
 } from "@/engine/progress/chapter-status";
+import { boardHref } from "@/engine/content/season";
 import { progressRepository } from "@/infra/storage/progress-repository";
 
 // Penjaga akses halaman bab (briefing, investigasi, penangkapan, ringkasan):
@@ -72,7 +73,7 @@ export function ChapterAccessGuard({ chapterId, chapterTitle, chapters, children
         <h1 className="mt-2 font-display text-3xl font-extrabold uppercase leading-none">{chapterTitle}</h1>
         <p className="mt-4 text-sm">{access.reason}.</p>
         <Link
-          href="/kasus"
+          href={boardHref(chapters.find((c) => c.id === chapterId) ?? {})}
           className="mt-6 inline-block rounded-md bg-bg-base px-5 py-2.5 font-display text-lg font-extrabold uppercase tracking-[0.06em] text-text-primary transition-colors hover:bg-surface-2"
         >
           &#9666; Kembali ke Papan Kasus

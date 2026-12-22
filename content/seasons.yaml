@@ -23,3 +23,19 @@
     - icon: "?"
       title: "Bantuan menunjuk ke foto."
       body: "Buntu? Buka **Bantuan**. Petunjuk pertama gratis dan melingkari bagian foto yang penting. Petunjuk berikutnya baru menyebut tabel, dengan potongan poin."
+
+# ── Jalur level (docs/05-level.md) ──────────────────────────────────────────
+# Nomor 7-9 dipesan untuk jalur level (src/engine/content/season.ts LEVELS);
+# pemain melihat "Level Mudah/Sedang/Sulit", bukan nomor season.
+- season: 7
+  title: "Festival Lampion Rawa Teratai"
+  tagline: "Tiga minggu menjelang festival, satu per satu persiapannya digagalkan. Cari tahu siapa yang tidak ingin lampion itu menyala."
+  mode: "Dasar SELECT"
+- season: 8
+  title: "Jalur Malam Argo Wiralaga"
+  tagline: "Benda museum berpindah kota lewat kereta terakhir. Ikuti tiket, koper, dan gerbongnya sampai ke stasiun terakhir."
+  mode: "Gabung & rangkum data"
+- season: 9
+  title: "Sandi Menara Angin"
+  tagline: "Seseorang mengendalikan listrik kota tanpa pernah terlihat. Yang tersisa hanya pola di dalam catatan mesin."
+  mode: "Analisis tingkat lanjut"

@@ -1,0 +1,352 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch03-resep-dodol-yang-bocor
+slug: resep-dodol-yang-bocor
+season: 7
+order: 3
+version: 1.0.0
+locale: id-ID
+title: Resep Dodol yang Bocor
+tagline: Resep 60 tahun tersebar dalam dua menit.
+synopsis: Resep rahasia dodol Mak Sri, andalan lomba kuliner festival, tersebar di grup kampung. Nomor
+  pengirimnya baru, tapi potongan teksnya bisa dilacak.
+difficulty: pemula
+estimatedMinutes: 12
+concepts:
+  - where
+  - like
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-01-14
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pesan_grup.sql
+    - seed/03_kontak.sql
+    - seed/04_tamu_dapur.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: pesan_grup
+      label: Pesan Grup Warga
+      icon: telepon
+      description: Pesan di grup warga Rawa Teratai.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pesan
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: nomor_hp
+          type: TEXT
+          description: Nomor pengirim
+        - name: isi
+          type: TEXT
+          description: Isi pesan
+    - name: kontak
+      label: Data Konter Pulsa
+      icon: telepon
+      description: Pemilik nomor HP menurut konter pulsa kampung.
+      columns:
+        - name: nomor_hp
+          type: TEXT
+          key: PK
+          description: Nomor HP
+        - name: nama
+          type: TEXT
+          description: Nama pemilik
+        - name: tanggal_aktif
+          type: TEXT
+          description: Tanggal nomor diaktifkan
+    - name: tamu_dapur
+      label: Buku Tamu Dapur
+      icon: buku
+      description: Orang yang masuk dapur Mak Sri.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nama
+          type: TEXT
+          description: Nama tamu
+        - name: keperluan
+          type: TEXT
+          description: Keperluan
+briefing:
+  file: story/briefing.md
+steps:
+  - id: potongan-resep
+    title: Potongan resep
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan id, waktu, nomor_hp, dan isi dari pesan_grup yang isinya MEMUAT kata 'gula aren'.
+    concepts:
+      - where
+      - like
+    relatedTables:
+      - pesan_grup
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT id, waktu, nomor_hp, isi
+        FROM pesan_grup
+        WHERE isi LIKE '%gula aren%';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT id, waktu, nomor_hp, isi FROM pesan_grup WHERE isi LIKE '%gula%'
+          message: "Pesan soal gula pasir ikut tampil. Cari dua kata lengkapnya: gula aren."
+        - sql: SELECT id, waktu, nomor_hp, isi FROM pesan_grup WHERE isi = 'gula aren'
+          message: Tanda = mencari isi yang persis sama. Pakai LIKE dengan % di kedua sisi.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kamu hanya tahu sebagian isi pesannya. Ada kata kunci khusus untuk itu.
+      - level: 2
+        kind: tables
+        body: Sheet `pesan_grup`, kolom `isi`, `LIKE` dengan tanda `%`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id, waktu, nomor_hp, isi
+          FROM pesan_grup
+          WHERE isi LIKE '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - `%` berarti teks apa saja, berapa pun panjangnya.
+          - `'%gula aren%'` cocok bila kata itu ada di mana pun.
+        insertSql: |-
+          SELECT id, waktu, nomor_hp, isi
+          FROM pesan_grup
+          WHERE isi LIKE '%gula aren%';
+    onComplete: Dua pesan membocorkan resep, dari nomor yang sama. Satu lagi hanya memuji rasanya.
+    suggestNote:
+      title: Pesan yang memuat gula aren
+      tags:
+        - bukti
+  - id: nomor-mirip
+    title: Nomor 0857 berakhiran 44
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan nomor_hp, nama, dan tanggal_aktif dari kontak yang nomornya diawali '0857' DAN diakhiri '44'.
+    concepts:
+      - like
+    relatedTables:
+      - kontak
+    validator:
+      type: keyColumn
+      column: nomor_hp
+      compare: set
+      solution: |-
+        SELECT nomor_hp, nama, tanggal_aktif
+        FROM kontak
+        WHERE nomor_hp LIKE '0857%44';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nomor_hp, nama, tanggal_aktif FROM kontak WHERE nomor_hp LIKE '0857%'
+          message: Awalannya benar, tapi akhiran 44 belum disaring.
+        - sql: SELECT nomor_hp, nama, tanggal_aktif FROM kontak WHERE nomor_hp LIKE '%44'
+          message: Akhirannya benar, tapi awalan 0857 belum disaring.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tanda % juga bisa diletakkan di tengah.
+      - level: 2
+        kind: tables
+        body: "Sheet `kontak`, kolom `nomor_hp`: awalan, lalu `%`, lalu akhiran."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nomor_hp, nama, tanggal_aktif
+          FROM kontak
+          WHERE nomor_hp LIKE '____';
+      - level: 4
+        kind: solution
+        body: "- `'0857%44'` berarti diawali 0857, bebas di tengah, diakhiri 44."
+        insertSql: |-
+          SELECT nomor_hp, nama, tanggal_aktif
+          FROM kontak
+          WHERE nomor_hp LIKE '0857%44';
+    onComplete: Tiga pemilik. Salah satu nomornya baru aktif minggu lalu.
+    suggestNote:
+      title: Pemilik nomor 0857…44
+      tags:
+        - bukti
+  - id: tamu-memotret
+    title: Yang memotret di dapur
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan tanggal, nama, dan keperluan dari tamu_dapur yang keperluannya diawali kata 'Memotret'.
+    concepts:
+      - like
+    relatedTables:
+      - tamu_dapur
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT tanggal, nama, keperluan
+        FROM tamu_dapur
+        WHERE keperluan LIKE 'Memotret%';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT tanggal, nama, keperluan FROM tamu_dapur WHERE keperluan LIKE '%dodol%'
+          message: Itu tamu yang urusannya dengan dodol. Cari yang keperluannya memotret.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Awalan kata: tanda % cukup di belakang."
+      - level: 2
+        kind: tables
+        body: Sheet `tamu_dapur`, kolom `keperluan`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT tanggal, nama, keperluan
+          FROM tamu_dapur
+          WHERE keperluan LIKE '____';
+      - level: 4
+        kind: solution
+        body: "- `'Memotret%'` cocok dengan semua teks yang diawali Memotret."
+        insertSql: |-
+          SELECT tanggal, nama, keperluan
+          FROM tamu_dapur
+          WHERE keperluan LIKE 'Memotret%';
+    onComplete: Teguh memotret untuk poster. Seorang lagi memotret buku resep 'untuk arsip'. Arsip siapa?
+    suggestNote:
+      title: Tamu yang memotret di dapur
+      tags:
+        - bukti
+  - id: sri-yang-mana
+    title: Sri yang mana?
+    story:
+      file: story/langkah-4.md
+    objective: Dari penduduk, tampilkan nik, nama, dan pekerjaan orang yang namanya diawali 'Sri' dan pekerjaannya
+      'Pedagang kue'.
+    concepts:
+      - where
+      - like
+    relatedTables:
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT nik, nama, pekerjaan
+        FROM penduduk
+        WHERE nama LIKE 'Sri%'
+          AND pekerjaan = 'Pedagang kue';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nik, nama, pekerjaan FROM penduduk WHERE nama LIKE 'Sri%'
+          message: Ada beberapa Sri. Tambahkan syarat pekerjaannya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Gabungkan pencarian potongan nama dengan satu syarat pasti.
+      - level: 2
+        kind: tables
+        body: "Sheet `penduduk`: kolom `nama` memakai `LIKE`, kolom `pekerjaan` memakai `=`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nik, nama, pekerjaan
+          FROM penduduk
+          WHERE nama LIKE '____'
+            AND pekerjaan = '____';
+      - level: 4
+        kind: solution
+        body: "- `LIKE` dan `=` boleh digabung dengan `AND`."
+        insertSql: |-
+          SELECT nik, nama, pekerjaan
+          FROM penduduk
+          WHERE nama LIKE 'Sri%'
+            AND pekerjaan = 'Pedagang kue';
+    onComplete: "Satu Sri tersisa: nomornya baru, ia memotret buku resep, dan ia saingan di lomba yang sama."
+    suggestNote:
+      title: Sri si pedagang kue
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Sri Wahyuningtyas
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Sri Rejeki
+      note: Mak Sri adalah pemilik resepnya. Ia korban di kasus ini.
+    - name: Sri Hartati
+      note: Sri Hartati hanya mengantar daun pandan. Nomornya berawalan 0812, bukan 0857.
+    - name: Teguh Prayoga
+      note: Teguh memotret dodol untuk poster atas permintaan panitia. Nomornya bukan pengirim pesan itu.
+    - name: Made Utomo
+      note: Nomornya memang mirip, tapi ia hanya mengantar kayu bakar dan tidak memotret apa pun.
+  defaultWrongNote: "Orang ini tidak cocok dengan tiga petunjuk: nomor 0857…44, memotret di dapur, dan pedagang kue."
+  arrest:
+    scene: penangkapan-resep-dodol-yang-bocor
+    subtitle: Dua kata cukup untuk membocorkan resep, dan cukup untuk menemukan pembocornya.
+    epilogue:
+      file: story/epilog.md

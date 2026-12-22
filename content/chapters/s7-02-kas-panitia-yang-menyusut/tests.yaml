@@ -1,0 +1,70 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  lima-terbesar:
+    pass:
+      - |-
+        SELECT id, tanggal, keterangan, jumlah
+        FROM kas
+        WHERE jenis = 'keluar'
+        ORDER BY jumlah DESC
+        LIMIT 5;
+    fail:
+      - SELECT id, tanggal, keterangan, jumlah FROM kas ORDER BY jumlah DESC LIMIT 5
+      - SELECT id, tanggal, keterangan, jumlah FROM kas WHERE jenis = 'keluar' ORDER BY jumlah LIMIT 5
+    expectMistake:
+      - sql: SELECT id, tanggal, keterangan, jumlah FROM kas ORDER BY jumlah DESC LIMIT 5
+        mistake: 0
+      - sql: SELECT id, tanggal, keterangan, jumlah FROM kas WHERE jenis = 'keluar' ORDER BY jumlah LIMIT 5
+        mistake: 1
+  cat-mahal:
+    pass:
+      - |-
+        SELECT id, tanggal, jumlah
+        FROM kas
+        WHERE keterangan = 'Cat lampion'
+          AND jumlah > 1000000;
+    fail:
+      - SELECT id, tanggal, jumlah FROM kas WHERE keterangan = 'Cat lampion'
+      - SELECT id, tanggal, jumlah FROM kas WHERE jumlah > 1000000
+    expectMistake:
+      - sql: SELECT id, tanggal, jumlah FROM kas WHERE keterangan = 'Cat lampion'
+        mistake: 0
+      - sql: SELECT id, tanggal, jumlah FROM kas WHERE jumlah > 1000000
+        mistake: 1
+  tiga-kuitansi:
+    pass:
+      - |-
+        SELECT nomor, tanggal, toko, pembeli
+        FROM kuitansi
+        WHERE kas_id IN (9, 11, 13);
+      - SELECT * FROM kuitansi WHERE kas_id = 9 OR kas_id = 11 OR kas_id = 13
+    fail:
+      - SELECT nomor, tanggal, toko, pembeli FROM kuitansi WHERE toko = 'Toko Warna Jaya'
+    expectMistake:
+      - sql: SELECT nomor, tanggal, toko, pembeli FROM kuitansi WHERE toko = 'Toko Warna Jaya'
+        mistake: 0
+  toko-tutup:
+    pass:
+      - |-
+        SELECT nomor, tanggal, pembeli
+        FROM kuitansi
+        WHERE toko = 'Toko Warna Jaya'
+          AND tanggal BETWEEN '2027-01-04' AND '2027-01-06';
+    fail:
+      - SELECT nomor, tanggal, pembeli FROM kuitansi WHERE tanggal BETWEEN '2027-01-04' AND '2027-01-06'
+      - SELECT nomor, tanggal, pembeli FROM kuitansi WHERE toko = 'Toko Warna Jaya'
+    expectMistake:
+      - sql: SELECT nomor, tanggal, pembeli FROM kuitansi WHERE tanggal BETWEEN '2027-01-04' AND '2027-01-06'
+        mistake: 0
+      - sql: SELECT nomor, tanggal, pembeli FROM kuitansi WHERE toko = 'Toko Warna Jaya'
+        mistake: 1
+report:
+  pass:
+    - Yanuar Prakosa
+    - "  YANUAR PRAKOSA "
+  fail:
+    - Jumadi Wiyono
+    - Sulastri Ningtyas
+    - Bakri Alamsyah
+    - Oki Santoso
+    - Yanuar

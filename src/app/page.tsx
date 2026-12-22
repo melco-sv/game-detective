@@ -3,7 +3,9 @@ import path from "node:path";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { ChapterManifest, ChapterSummary } from "@/engine/content/manifest";
-import { caseFileNumber, compareChapters } from "@/engine/content/season";
+import { caseFileNumber, compareChapters, levelOf } from "@/engine/content/season";
+import { loadSeasons } from "@/features/papan-kasus/katalog";
+import { LevelPicker } from "@/features/papan-kasus/components/LevelPicker";
 import { SiteHeader } from "@/components/site-header";
 import { Reveal } from "@/components/reveal";
 import { NewsTicker } from "@/features/beranda/components/NewsTicker";
@@ -116,6 +118,7 @@ const DUST = [
 export default function BerandaPage() {
   const { chapters, steps } = loadKatalog();
   const first = chapters[0];
+  const story = chapters.filter((c) => !levelOf(c));
   const ticker = [
     ...chapters.slice(0, 6).map((c) => `${c.title}: ${c.tagline}`),
     "DID membuka lowongan Detektif Data. Syarat: bisa SELECT",
@@ -173,7 +176,7 @@ export default function BerandaPage() {
               <StartButton chapters={chapters} />
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { href: "/kasus", icon: "▤", label: "Pilih Kasus" },
+                  { href: "#kasus", icon: "▤", label: "Pilih Level" },
                   { href: "#cara-main", icon: "?", label: "Cara Main" },
                 ].map((b) => (
                   <Link
@@ -242,17 +245,24 @@ export default function BerandaPage() {
       </Reveal>
 
       {chapters.length > 0 ? (
-        <Reveal id="kasus" className="mx-auto w-full max-w-[1440px] px-6 pb-24 md:px-12 md:pb-28">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+        <Reveal id="kasus" className="mx-auto w-full max-w-[1440px] scroll-mt-8 px-6 pb-24 md:px-12 md:pb-28">
+          <Eyebrow>Mudah &middot; Sedang &middot; Sulit</Eyebrow>
+          <SectionTitle>Pilih Level</SectionTitle>
+          <p className="mt-4 max-w-2xl text-text-secondary">
+            Tiap level punya cerita sendiri dan bisa langsung dimainkan. Level Sulit menyusul. Mulai dari yang paling pas dengan kemampuanmu.
+          </p>
+          <LevelPicker chapters={chapters} seasons={loadSeasons()} className="mt-10" />
+
+          <div className="mt-24 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <Eyebrow>Pilih level &middot; Kota Wiralaga</Eyebrow>
-              <SectionTitle>{chapters.length} Berkas Menunggu</SectionTitle>
+              <Eyebrow>Cerita utama &middot; Kota Wiralaga</Eyebrow>
+              <SectionTitle>{story.length} Berkas Menunggu</SectionTitle>
             </div>
             <Link href="/kasus" className="font-semibold text-primary underline-offset-4 hover:underline">
               Lihat semua di Papan Kasus &rarr;
             </Link>
           </div>
-          <CaseStrip chapters={chapters} />
+          <CaseStrip chapters={story} />
         </Reveal>
       ) : null}
 

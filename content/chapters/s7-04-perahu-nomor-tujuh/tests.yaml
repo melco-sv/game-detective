@@ -1,0 +1,70 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  perahu-rusak:
+    pass:
+      - |-
+        SELECT nomor, nama, tim, kondisi
+        FROM perahu
+        WHERE kondisi IN ('bocor', 'patah');
+    fail:
+      - SELECT nomor, nama, tim, kondisi FROM perahu WHERE kondisi <> 'baik'
+    expectMistake:
+      - sql: SELECT nomor, nama, tim, kondisi FROM perahu WHERE kondisi <> 'baik'
+        mistake: 0
+  semalam-di-dermaga:
+    pass:
+      - |-
+        SELECT waktu, nama, nik, keperluan
+        FROM buku_kunci
+        WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00';
+    fail:
+      - SELECT waktu, nama, nik, keperluan FROM buku_kunci WHERE waktu >= '2027-01-17 18:00'
+      - SELECT waktu, nama, nik, keperluan FROM buku_kunci WHERE waktu LIKE '2027-01-17%'
+    expectMistake:
+      - sql: SELECT waktu, nama, nik, keperluan FROM buku_kunci WHERE waktu >= '2027-01-17 18:00'
+        mistake: 0
+      - sql: SELECT waktu, nama, nik, keperluan FROM buku_kunci WHERE waktu LIKE '2027-01-17%'
+        mistake: 1
+  peminjam-alat:
+    pass:
+      - |-
+        SELECT tanggal, alat, nama, nik
+        FROM pinjam_alat
+        WHERE alat IN ('bor', 'gergaji')
+          AND tanggal BETWEEN '2027-01-15' AND '2027-01-17';
+    fail:
+      - SELECT tanggal, alat, nama, nik FROM pinjam_alat WHERE alat IN ('bor', 'gergaji')
+      - SELECT tanggal, alat, nama, nik FROM pinjam_alat WHERE tanggal BETWEEN '2027-01-15' AND '2027-01-17'
+    expectMistake:
+      - sql: SELECT tanggal, alat, nama, nik FROM pinjam_alat WHERE alat IN ('bor', 'gergaji')
+        mistake: 0
+      - sql: SELECT tanggal, alat, nama, nik FROM pinjam_alat WHERE tanggal BETWEEN '2027-01-15' AND '2027-01-17'
+        mistake: 1
+  dua-daftar:
+    pass:
+      - |-
+        SELECT waktu, nama, nik
+        FROM buku_kunci
+        WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00'
+          AND nik IN (
+            SELECT nik
+            FROM pinjam_alat
+            WHERE alat IN ('bor', 'gergaji')
+              AND tanggal BETWEEN '2027-01-15' AND '2027-01-17'
+          );
+      - SELECT * FROM buku_kunci WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00' AND nik = '9971010901940001'
+    fail:
+      - SELECT waktu, nama, nik FROM buku_kunci WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00' AND nik IN (SELECT nik FROM pinjam_alat)
+    expectMistake:
+      - sql: SELECT waktu, nama, nik FROM buku_kunci WHERE waktu BETWEEN '2027-01-17 18:00' AND '2027-01-18 05:00' AND nik IN (SELECT nik FROM pinjam_alat)
+        mistake: 0
+report:
+  pass:
+    - Bagus Trihandoko
+    - "  BAGUS TRIHANDOKO "
+  fail:
+    - Manto Sudarsono
+    - Ningsih Wulandari
+    - Rendi Kurniadi
+    - Lusi Mahendra
+    - Bagus

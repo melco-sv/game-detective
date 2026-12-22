@@ -14,12 +14,40 @@ export function seasonOf(chapter: { season?: number }): number {
   return chapter.season ?? 1;
 }
 
+/**
+ * Jalur level (docs/05-level.md): tiga cerita mandiri yang dipilih pemain
+ * menurut tingkat kesulitan. Disimpan sebagai season 7-9 supaya seluruh mesin
+ * bab (id, progres, kunci antar-bab) dipakai apa adanya; nomor 1-6 untuk
+ * season cerita utama. Nomornya tidak pernah ditampilkan ke pemain.
+ */
+export const LEVELS = [
+  { slug: "mudah", season: 7, label: "Mudah", fileCode: "MD" },
+  { slug: "sedang", season: 8, label: "Sedang", fileCode: "SD" },
+  { slug: "sulit", season: 9, label: "Sulit", fileCode: "SL" },
+] as const;
+
+export type Level = (typeof LEVELS)[number];
+
+/** Level pemilik bab ini, atau `undefined` untuk bab cerita utama. */
+export function levelOf(chapter: { season?: number }): Level | undefined {
+  const season = seasonOf(chapter);
+  return LEVELS.find((l) => l.season === season);
+}
+
+/** Halaman papan tempat kartu bab ini berada: "/kasus" atau "/level/mudah". */
+export function boardHref(chapter: { season?: number }): string {
+  const level = levelOf(chapter);
+  return level ? `/level/${level.slug}` : "/kasus";
+}
+
 /** Urut season dulu, lalu nomor bab. */
 export function compareChapters(a: ChapterPosition, b: ChapterPosition): number {
   return seasonOf(a) - seasonOf(b) || a.order - b.order;
 }
 
 function seasonPrefix(chapter: ChapterPosition, separator: string): string {
+  const level = levelOf(chapter);
+  if (level) return `${separator === "-" ? level.fileCode : level.label}${separator}`;
   const season = seasonOf(chapter);
   return season === 1 ? "" : `S${season}${separator}`;
 }

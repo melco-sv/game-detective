@@ -1,0 +1,369 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch06-suara-palsu-lomba-lampion
+slug: suara-palsu-lomba-lampion
+season: 7
+order: 6
+version: 1.0.0
+locale: id-ID
+title: Suara Palsu Lomba Lampion
+tagline: Delapan puluh lebih suara. Berapa orang?
+synopsis: Lomba lampion favorit dimenangi karya yang hampir tidak dikenal warga. Menghitung suaranya mudah;
+  menghitung orangnya membuka kecurangan.
+difficulty: pemula
+estimatedMinutes: 13
+concepts:
+  - aggregate
+  - where
+  - distinct
+  - group-by
+  - order-by
+  - limit
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-01-26
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_karya.sql
+    - seed/03_perangkat.sql
+    - seed/04_suara.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: karya
+      label: Karya Lomba
+      icon: dokumen
+      description: Lampion peserta lomba.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor karya
+        - name: judul
+          type: TEXT
+          description: Judul lampion
+        - name: pembuat
+          type: TEXT
+          description: Nama pembuat
+    - name: perangkat
+      label: Data Perangkat
+      icon: telepon
+      description: Pemilik ponsel dan tablet yang terdaftar.
+      columns:
+        - name: id_perangkat
+          type: TEXT
+          key: PK
+          description: Nomor perangkat
+        - name: pemilik
+          type: TEXT
+          description: Nama pemilik
+        - name: model
+          type: TEXT
+          description: Model perangkat
+    - name: suara
+      label: Suara Masuk
+      icon: telepon
+      description: Setiap suara yang diterima aplikasi.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor suara
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: karya_id
+          type: INTEGER
+          key: FK
+          references: karya.id
+          description: Karya yang dipilih
+        - name: id_perangkat
+          type: TEXT
+          key: FK
+          references: perangkat.id_perangkat
+          description: Ponsel yang dipakai
+briefing:
+  file: story/briefing.md
+steps:
+  - id: hitung-suara
+    title: Hitung suaranya
+    story:
+      file: story/langkah-1.md
+    objective: Hitung jumlah suara untuk karya_id 3. Hasilnya satu angka.
+    concepts:
+      - aggregate
+      - where
+    relatedTables:
+      - suara
+      - karya
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT COUNT(*)
+        FROM suara
+        WHERE karya_id = 3;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT COUNT(*) FROM suara
+          message: Itu seluruh suara untuk semua karya. Saring karya_id-nya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Biarkan database menghitung barisnya untukmu.
+      - level: 2
+        kind: tables
+        body: Sheet `suara`, `COUNT(*)`, dan `WHERE karya_id = ...`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT ____
+          FROM suara
+          WHERE karya_id = ____;
+      - level: 4
+        kind: solution
+        body: "- `COUNT(*)` menghitung jumlah baris yang lolos saringan."
+        insertSql: |-
+          SELECT COUNT(*)
+          FROM suara
+          WHERE karya_id = 3;
+    onComplete: 89 suara. Kampung ini bahkan tidak punya sebanyak itu pemilih yang tertarik lampion.
+    suggestNote:
+      title: Jumlah suara Bulan Kembar
+      tags:
+        - bukti
+  - id: hitung-ponsel
+    title: Hitung ponselnya
+    story:
+      file: story/langkah-2.md
+    objective: Hitung berapa id_perangkat BERBEDA yang memberi suara untuk karya_id 3. Hasilnya satu angka.
+    concepts:
+      - aggregate
+      - distinct
+    relatedTables:
+      - suara
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT COUNT(DISTINCT id_perangkat)
+        FROM suara
+        WHERE karya_id = 3;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT COUNT(id_perangkat) FROM suara WHERE karya_id = 3
+          message: Ponsel yang sama terhitung berkali-kali. Tambahkan DISTINCT di dalam COUNT.
+    hints:
+      - level: 1
+        kind: direction
+        body: Hitung nilai yang berbeda saja, bukan semua barisnya.
+      - level: 2
+        kind: tables
+        body: "`COUNT(DISTINCT nama_kolom)` pada kolom `id_perangkat`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT COUNT(____)
+          FROM suara
+          WHERE karya_id = 3;
+      - level: 4
+        kind: solution
+        body: "- `DISTINCT` di dalam `COUNT` membuang pengulangan sebelum menghitung."
+        insertSql: |-
+          SELECT COUNT(DISTINCT id_perangkat)
+          FROM suara
+          WHERE karya_id = 3;
+    onComplete: Hanya belasan ponsel. Berarti ada yang memilih berkali-kali.
+    suggestNote:
+      title: Ponsel berbeda untuk Bulan Kembar
+      tags:
+        - bukti
+  - id: ponsel-tersering
+    title: Ponsel paling rajin
+    story:
+      file: story/langkah-3.md
+    objective: "Dari SEMUA suara, tampilkan 3 id_perangkat dengan jumlah suara terbanyak, urut dari yang
+      terbanyak. Kolom: id_perangkat dan jumlah suaranya."
+    concepts:
+      - group-by
+      - aggregate
+      - order-by
+      - limit
+    relatedTables:
+      - suara
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT id_perangkat, COUNT(*) AS jumlah
+        FROM suara
+        GROUP BY id_perangkat
+        ORDER BY jumlah DESC
+        LIMIT 3;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT id_perangkat, COUNT(*) AS jumlah FROM suara GROUP BY id_perangkat ORDER BY jumlah LIMIT 3
+          message: Itu yang paling sedikit. Tambahkan DESC.
+        - sql: SELECT karya_id, COUNT(*) AS jumlah FROM suara GROUP BY karya_id ORDER BY jumlah DESC LIMIT 3
+          message: Itu dihitung per karya. Kelompokkan per id_perangkat.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan baris yang ponselnya sama, lalu hitung isi tiap kelompok.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY id_perangkat`, `COUNT(*)`, lalu urutkan dan batasi."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id_perangkat, COUNT(*) AS jumlah
+          FROM suara
+          GROUP BY ____
+          ORDER BY ____
+          LIMIT ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `GROUP BY` membuat satu baris per ponsel.
+          - `COUNT(*) AS jumlah` memberi nama pada hasil hitungan supaya bisa dipakai di `ORDER BY`.
+        insertSql: |-
+          SELECT id_perangkat, COUNT(*) AS jumlah
+          FROM suara
+          GROUP BY id_perangkat
+          ORDER BY jumlah DESC
+          LIMIT 3;
+    onComplete: Satu ponsel mengirim 74 suara. Yang kedua 18 suara, dari sebuah tablet.
+    suggestNote:
+      title: Tiga ponsel paling rajin
+      tags:
+        - bukti
+  - id: pemilik-ponsel
+    title: Pemilik ponsel
+    story:
+      file: story/langkah-4.md
+    objective: Siapa pemilik perangkat 'HP-900'? Tampilkan id_perangkat, pemilik, dan model dari sheet perangkat.
+    concepts:
+      - where
+    relatedTables:
+      - perangkat
+    validator:
+      type: keyColumn
+      column: pemilik
+      compare: set
+      solution: |-
+        SELECT id_perangkat, pemilik, model
+        FROM perangkat
+        WHERE id_perangkat = 'HP-900';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT id_perangkat, pemilik, model FROM perangkat WHERE id_perangkat = 'HP-901'
+          message: Itu tablet sekolah yang dipakai bergantian. Cari ponsel yang mengirim 74 suara.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai nomor perangkat teratas dari langkah sebelumnya.
+      - level: 2
+        kind: tables
+        body: Sheet `perangkat`, kolom `id_perangkat`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id_perangkat, pemilik, model
+          FROM perangkat
+          WHERE id_perangkat = '____';
+      - level: 4
+        kind: solution
+        body: "- Kembali ke `WHERE` sederhana: satu nomor, satu pemilik."
+        insertSql: |-
+          SELECT id_perangkat, pemilik, model
+          FROM perangkat
+          WHERE id_perangkat = 'HP-900';
+    onComplete: Penjaga warnet, pukul satu dini hari, 74 kali. Cocok.
+    suggestNote:
+      title: Pemilik HP-900
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Galih Permadi
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Dian Manurung
+      note: Ia pembuat Bulan Kembar, tapi ia sama bingungnya dengan semua orang. Ponselnya bukan pengirim suara itu.
+    - name: Lasmi Handayani
+      note: Tablet sekolah milik Bu Lasmi dipakai bergantian oleh 18 murid, satu murid satu suara.
+    - name: Wening Astuti
+      note: Wening justru dirugikan. Lampionnya kalah karena suara palsu itu.
+  defaultWrongNote: Ponsel orang ini tidak mengirim suara dalam jumlah yang mencurigakan.
+  arrest:
+    scene: penangkapan-suara-palsu-lomba-lampion
+    subtitle: Tujuh puluh empat suara, satu jempol.
+    epilogue:
+      file: story/epilog.md

@@ -38,6 +38,7 @@
     "content:seed:s2ch06": "tsx scripts/seed/s2ch06.ts",
     "content:seed:s2ch07": "tsx scripts/seed/s2ch07.ts",
     "content:seed:s2ch08": "tsx scripts/seed/s2ch08.ts",
+    "content:seed:level": "tsx scripts/seed/level/index.ts",
     "content:bukti:s2ch01": "tsx scripts/seed/s2ch01-bukti.ts",
     "content:bukti:s2ch02": "tsx scripts/seed/s2ch02-bukti.ts",
     "content:bukti:s2ch03": "tsx scripts/seed/s2ch03-bukti.ts",
