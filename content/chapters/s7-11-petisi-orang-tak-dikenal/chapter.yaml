@@ -1,0 +1,378 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch11-petisi-orang-tak-dikenal
+slug: petisi-orang-tak-dikenal
+season: 7
+order: 11
+version: 1.0.0
+locale: id-ID
+title: Petisi Orang Tak Dikenal
+tagline: Mayoritas menolak festival. Sebagian tidak pernah ada.
+synopsis: Sehari sebelum sidang, muncul petisi berisi ratusan tanda tangan yang meminta status kawasan budaya
+  dicabut. Cocokkan tanda tangannya dengan daftar penduduk.
+difficulty: pemula
+estimatedMinutes: 15
+concepts:
+  - group-by
+  - aggregate
+  - left-join
+  - "null"
+  - having
+  - join
+  - order-by
+  - limit
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-02-02
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pengumpul.sql
+    - seed/03_petisi.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: pengumpul
+      label: Pengumpul Tanda Tangan
+      icon: orang
+      description: Relawan yang berkeliling membawa lembar petisi.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pengumpul
+        - name: nama
+          type: TEXT
+          description: Nama
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+    - name: petisi
+      label: Lembar Petisi
+      icon: dokumen
+      description: Setiap tanda tangan di petisi.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor tanda tangan
+        - name: nama
+          type: TEXT
+          description: Nama yang tertulis
+        - name: nik
+          type: TEXT
+          description: NIK yang tertulis (belum tentu terdaftar)
+        - name: pilihan
+          type: TEXT
+          description: "'pertahankan' atau 'cabut'"
+        - name: pengumpul_id
+          type: INTEGER
+          key: FK
+          references: pengumpul.id
+          description: Yang mengumpulkan
+briefing:
+  file: story/briefing.md
+steps:
+  - id: hasil-petisi
+    title: Hasil di atas kertas
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan tiap pilihan dan jumlah tanda tangannya.
+    concepts:
+      - group-by
+      - aggregate
+    relatedTables:
+      - petisi
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT pilihan, COUNT(*) AS jumlah
+        FROM petisi
+        GROUP BY pilihan;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT pengumpul_id, COUNT(*) AS jumlah FROM petisi GROUP BY pengumpul_id
+          message: Itu per pengumpul. Kelompokkan menurut pilihannya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu baris untuk tiap pilihan, dengan hitungannya.
+      - level: 2
+        kind: tables
+        body: "Sheet `petisi`: `GROUP BY pilihan` dan `COUNT(*)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT pilihan, COUNT(*) AS jumlah
+          FROM petisi
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: "- `GROUP BY` membuat satu kelompok untuk tiap nilai yang berbeda."
+        insertSql: |-
+          SELECT pilihan, COUNT(*) AS jumlah
+          FROM petisi
+          GROUP BY pilihan;
+    onComplete: Cabut 122, pertahankan 109. Sekarang periksa siapa mereka.
+    suggestNote:
+      title: Hasil petisi di atas kertas
+      tags:
+        - bukti
+  - id: tak-terdaftar
+    title: Tidak terdaftar
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan id, nama, dan pengumpul_id dari tanda tangan yang NIK-nya TIDAK ada di sheet penduduk.
+    concepts:
+      - left-join
+      - "null"
+    relatedTables:
+      - petisi
+      - penduduk
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT p.id, p.nama, p.pengumpul_id
+        FROM petisi AS p
+        LEFT JOIN penduduk AS w ON w.nik = p.nik
+        WHERE w.nik IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT p.id, p.nama, p.pengumpul_id FROM petisi AS p JOIN penduduk AS w ON w.nik = p.nik
+          message: Itu yang TERDAFTAR. JOIN biasa membuang yang tidak punya pasangan. Pakai LEFT JOIN.
+        - sql: SELECT p.id, p.nama, p.pengumpul_id FROM petisi AS p LEFT JOIN penduduk AS w ON w.nik = p.nik
+          message: Semua tanda tangan masih tampil. Ambil yang pasangannya kosong dengan IS NULL.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tampilkan semua tanda tangan, lalu ambil yang tidak menemukan pasangan.
+      - level: 2
+        kind: tables
+        body: "`petisi LEFT JOIN penduduk` lewat `nik`, lalu `WHERE w.nik IS NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.id, p.nama, p.pengumpul_id
+          FROM petisi AS p
+          ____ penduduk AS w ON w.nik = p.nik
+          WHERE w.nik ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `LEFT JOIN` mempertahankan semua baris sheet kiri.
+          - Baris tanpa pasangan mendapat NULL di kolom sheet kanan.
+        insertSql: |-
+          SELECT p.id, p.nama, p.pengumpul_id
+          FROM petisi AS p
+          LEFT JOIN penduduk AS w ON w.nik = p.nik
+          WHERE w.nik IS NULL;
+    onComplete: Dua puluh lima tanda tangan dari orang yang tidak terdaftar.
+    suggestNote:
+      title: Tanda tangan tak terdaftar
+      tags:
+        - bukti
+  - id: berulang
+    title: Rajin sekali
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan nik yang muncul LEBIH DARI SEKALI di petisi, beserta jumlah kemunculannya.
+    concepts:
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - petisi
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT nik, COUNT(*) AS jumlah
+        FROM petisi
+        GROUP BY nik
+        HAVING COUNT(*) > 1;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT nama, COUNT(*) AS jumlah FROM petisi GROUP BY nama HAVING COUNT(*) > 1
+          message: Nama bisa sama untuk orang berbeda. Kelompokkan menurut nik.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan per NIK, lalu ambil kelompok yang isinya lebih dari satu.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY nik` dan `HAVING COUNT(*) > 1`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nik, COUNT(*) AS jumlah
+          FROM petisi
+          GROUP BY ____
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: "- Ini cara umum mencari data ganda."
+        insertSql: |-
+          SELECT nik, COUNT(*) AS jumlah
+          FROM petisi
+          GROUP BY nik
+          HAVING COUNT(*) > 1;
+    onComplete: Satu orang tanda tangan dua kali, mungkin lupa. Lima orang lainnya belasan kali.
+    suggestNote:
+      title: NIK yang berulang di petisi
+      tags:
+        - bukti
+  - id: pengumpul-palsu
+    title: Siapa yang membawa lembarnya
+    story:
+      file: story/langkah-4.md
+    objective: Siapa pengumpul dengan tanda tangan TAK TERDAFTAR terbanyak? Tampilkan nama pengumpul dan
+      jumlahnya, satu baris teratas saja.
+    concepts:
+      - join
+      - left-join
+      - "null"
+      - group-by
+      - order-by
+      - limit
+      - aggregate
+    relatedTables:
+      - petisi
+      - pengumpul
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT g.nama, COUNT(*) AS palsu
+        FROM petisi AS p
+        LEFT JOIN penduduk AS w ON w.nik = p.nik
+        JOIN pengumpul AS g ON g.id = p.pengumpul_id
+        WHERE w.nik IS NULL
+        GROUP BY g.id, g.nama
+        ORDER BY palsu DESC
+        LIMIT 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT g.nama, COUNT(*) AS palsu FROM petisi AS p LEFT JOIN penduduk AS w ON w.nik = p.nik JOIN pengumpul
+            AS g ON g.id = p.pengumpul_id WHERE w.nik IS NULL GROUP BY g.id, g.nama ORDER BY palsu LIMIT 1
+          message: "Itu yang paling SEDIKIT: Pak Marsudi yang salah menulis dua NIK. Tambahkan DESC."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Lanjutkan langkah 2: sambungkan pengumpulnya, lalu hitung per orang."
+      - level: 2
+        kind: tables
+        body: Tambahkan `JOIN pengumpul`, `GROUP BY`, `ORDER BY ... DESC`, dan `LIMIT 1`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT g.nama, COUNT(*) AS palsu
+          FROM petisi AS p
+          LEFT JOIN penduduk AS w ON w.nik = p.nik
+          JOIN pengumpul AS g ON g.id = ____
+          WHERE w.nik IS NULL
+          GROUP BY ____
+          ORDER BY ____
+          LIMIT 1;
+      - level: 4
+        kind: solution
+        body: "- `LEFT JOIN` dan `JOIN` boleh dipakai bersama dalam satu query."
+        insertSql: |-
+          SELECT g.nama, COUNT(*) AS palsu
+          FROM petisi AS p
+          LEFT JOIN penduduk AS w ON w.nik = p.nik
+          JOIN pengumpul AS g ON g.id = p.pengumpul_id
+          WHERE w.nik IS NULL
+          GROUP BY g.id, g.nama
+          ORDER BY palsu DESC
+          LIMIT 1;
+    onComplete: Dua puluh tiga orang khayalan, semuanya lewat tangan yang sama.
+    suggestNote:
+      title: Pengumpul tanda tangan palsu
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Lilis Marlina
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Marsudi Hartanto
+      note: Pak Marsudi salah menulis dua NIK karena matanya sudah kabur. Orangnya benar-benar ada.
+    - name: Rukmini Lestari
+      note: Bu Rukmini hanya punya satu warga yang lupa dan tanda tangan dua kali.
+    - name: Teguh Prayoga
+      note: Semua tanda tangan yang dikumpulkan Teguh terdaftar.
+  defaultWrongNote: Orang ini tidak mengumpulkan tanda tangan palsu.
+  arrest:
+    scene: penangkapan-petisi-orang-tak-dikenal
+    subtitle: Ia menciptakan dua puluh tiga warga dalam satu sore.
+    epilogue:
+      file: story/epilog.md

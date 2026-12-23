@@ -1,0 +1,370 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch09-parkir-malam-festival
+slug: parkir-malam-festival
+season: 7
+order: 9
+version: 1.0.0
+locale: id-ID
+title: Parkir Malam Festival
+tagline: Lapangan penuh sesak. Uangnya bilang sepi.
+synopsis: Handoyo sudah ditangkap, tetapi status kawasan budaya kampung masih harus disidangkan. Laporan
+  parkir mengatakan festivalnya sepi, dan setumpuk potongan karcis mengatakan sebaliknya.
+difficulty: pemula
+estimatedMinutes: 13
+concepts:
+  - aggregate
+  - group-by
+  - order-by
+  - join
+  - having
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-01-31
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_karcis.sql
+    - seed/03_setoran.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: karcis
+      label: Potongan Karcis
+      icon: kendaraan
+      description: Karcis parkir yang diberikan ke tiap kendaraan pada malam festival.
+      columns:
+        - name: nomor
+          type: INTEGER
+          key: PK
+          description: Nomor karcis
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: gerbang
+          type: TEXT
+          description: Gerbang masuk
+        - name: nik_petugas
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK petugas parkir
+        - name: jenis
+          type: TEXT
+          description: "'motor', 'mobil', atau 'bus'"
+        - name: tarif
+          type: INTEGER
+          description: Rupiah
+    - name: setoran
+      label: Setoran Parkir
+      icon: bank
+      description: Uang yang diserahkan tiap petugas ke bendahara.
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: NIK petugas
+        - name: nama
+          type: TEXT
+          description: Nama petugas
+        - name: jumlah
+          type: INTEGER
+          description: Uang yang disetor (rupiah)
+briefing:
+  file: story/briefing.md
+steps:
+  - id: total-karcis
+    title: Seramai apa?
+    story:
+      file: story/langkah-1.md
+    objective: Dari sheet karcis, tampilkan jumlah kendaraan dan TOTAL tarifnya dalam satu baris.
+    concepts:
+      - aggregate
+    relatedTables:
+      - karcis
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT COUNT(*) AS kendaraan, SUM(tarif) AS total
+        FROM karcis;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT COUNT(*) AS kendaraan, COUNT(tarif) AS total FROM karcis
+          message: COUNT hanya menghitung baris. Untuk menjumlahkan uang, pakai SUM.
+        - sql: SELECT COUNT(*) AS kendaraan, AVG(tarif) AS total FROM karcis
+          message: AVG itu rata-rata. Yang diminta jumlah seluruhnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu fungsi menghitung baris, satu lagi menjumlahkan angkanya.
+      - level: 2
+        kind: tables
+        body: "Sheet `karcis`: `COUNT(*)` dan `SUM(tarif)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT COUNT(*) AS kendaraan, ____ AS total
+          FROM karcis;
+      - level: 4
+        kind: solution
+        body: |-
+          - `SUM(kolom)` menjumlahkan semua angka di kolom itu.
+          - Tanpa `GROUP BY`, seluruh sheet dianggap satu kelompok.
+        insertSql: |-
+          SELECT COUNT(*) AS kendaraan, SUM(tarif) AS total
+          FROM karcis;
+    onComplete: 212 kendaraan dalam satu malam. Itu bukan festival yang sepi.
+    suggestNote:
+      title: Jumlah kendaraan dan uang parkir
+      tags:
+        - bukti
+  - id: per-gerbang
+    title: Gerbang tersibuk
+    story:
+      file: story/langkah-2.md
+    objective: Untuk tiap gerbang, tampilkan jumlah kendaraan dan total tarifnya, urut dari total TERBESAR.
+    concepts:
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - karcis
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT gerbang, COUNT(*) AS kendaraan, SUM(tarif) AS total
+        FROM karcis
+        GROUP BY gerbang
+        ORDER BY total DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT gerbang, COUNT(*) AS kendaraan, SUM(tarif) AS total FROM karcis GROUP BY gerbang ORDER BY total
+          message: Urutannya dari yang terkecil. Tambahkan DESC.
+        - sql: SELECT jenis, COUNT(*) AS kendaraan, SUM(tarif) AS total FROM karcis GROUP BY jenis ORDER BY total DESC
+          message: Itu per jenis kendaraan. Kelompokkan per gerbang.
+    hints:
+      - level: 1
+        kind: direction
+        body: Buat satu kelompok per gerbang, lalu hitung dan jumlahkan isinya.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY gerbang`, `COUNT(*)`, `SUM(tarif)`, lalu `ORDER BY`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT gerbang, COUNT(*) AS kendaraan, SUM(tarif) AS total
+          FROM karcis
+          GROUP BY ____
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: "- `COUNT` dan `SUM` boleh dipakai bersama; keduanya dihitung per kelompok."
+        insertSql: |-
+          SELECT gerbang, COUNT(*) AS kendaraan, SUM(tarif) AS total
+          FROM karcis
+          GROUP BY gerbang
+          ORDER BY total DESC;
+    onComplete: Karcis ada. Sekarang lihat berapa yang benar-benar sampai ke bendahara.
+    suggestNote:
+      title: Pendapatan per gerbang
+      tags:
+        - bukti
+  - id: karcis-dan-setoran
+    title: Karcis lawan setoran
+    story:
+      file: story/langkah-3.md
+    objective: Untuk tiap petugas, tampilkan nama, total tarif karcisnya, dan jumlah yang ia setor.
+    concepts:
+      - join
+      - group-by
+      - aggregate
+    relatedTables:
+      - karcis
+      - setoran
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT s.nama, SUM(k.tarif) AS seharusnya, s.jumlah AS disetor
+        FROM setoran AS s
+        JOIN karcis AS k ON k.nik_petugas = s.nik
+        GROUP BY s.nik, s.nama, s.jumlah;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT s.nama, SUM(s.jumlah) AS seharusnya, s.jumlah AS disetor FROM setoran AS s JOIN karcis AS k ON
+            k.nik_petugas = s.nik GROUP BY s.nik, s.nama, s.jumlah
+          message: Setoran ikut terjumlah sekali untuk setiap karcis. Yang dijumlahkan adalah tarif karcisnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan karcis dengan setoran lewat petugasnya, lalu kelompokkan per petugas.
+      - level: 2
+        kind: tables
+        body: "`karcis.nik_petugas` cocok dengan `setoran.nik`; `GROUP BY` petugas dan `SUM(k.tarif)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT s.nama, SUM(k.tarif) AS seharusnya, s.jumlah AS disetor
+          FROM setoran AS s
+          JOIN karcis AS k ON k.nik_petugas = ____
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Setelah `JOIN`, satu petugas punya banyak baris, satu untuk tiap karcis.
+          - `GROUP BY` melipatnya kembali menjadi satu baris per petugas.
+        insertSql: |-
+          SELECT s.nama, SUM(k.tarif) AS seharusnya, s.jumlah AS disetor
+          FROM setoran AS s
+          JOIN karcis AS k ON k.nik_petugas = s.nik
+          GROUP BY s.nik, s.nama, s.jumlah;
+    onComplete: Dua orang pas. Beni kurang sepuluh ribu. Satu lagi kurangnya jauh sekali.
+    suggestNote:
+      title: Karcis dibandingkan setoran
+      tags:
+        - bukti
+  - id: selisih-besar
+    title: Bukan salah kembalian
+    story:
+      file: story/langkah-4.md
+    objective: Siapa petugas yang setorannya kurang LEBIH DARI 50000 dari total karcisnya? Tampilkan nama dan
+      selisihnya.
+    concepts:
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - karcis
+      - setoran
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT s.nama, SUM(k.tarif) - s.jumlah AS selisih
+        FROM setoran AS s
+        JOIN karcis AS k ON k.nik_petugas = s.nik
+        GROUP BY s.nik, s.nama, s.jumlah
+        HAVING SUM(k.tarif) - s.jumlah > 50000;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT s.nama, SUM(k.tarif) - s.jumlah AS selisih FROM setoran AS s JOIN karcis AS k ON k.nik_petugas =
+            s.nik GROUP BY s.nik, s.nama, s.jumlah HAVING SUM(k.tarif) - s.jumlah > 0
+          message: Beni ikut tampil karena salah kembalian. Naikkan batasnya ke 50000.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai query tadi, kurangkan kedua angkanya, lalu saring kelompoknya.
+      - level: 2
+        kind: tables
+        body: "`HAVING` ditulis setelah `GROUP BY` dan boleh memuat `SUM`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT s.nama, SUM(k.tarif) - s.jumlah AS selisih
+          FROM setoran AS s
+          JOIN karcis AS k ON k.nik_petugas = s.nik
+          GROUP BY s.nik, s.nama, s.jumlah
+          HAVING ____ > ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `WHERE` menyaring baris sebelum dihitung.
+          - `HAVING` menyaring kelompok setelah dihitung.
+        insertSql: |-
+          SELECT s.nama, SUM(k.tarif) - s.jumlah AS selisih
+          FROM setoran AS s
+          JOIN karcis AS k ON k.nik_petugas = s.nik
+          GROUP BY s.nik, s.nama, s.jumlah
+          HAVING SUM(k.tarif) - s.jumlah > 50000;
+    onComplete: Lebih dari separuh pendapatan gerbang tersibuk menguap di tangan satu orang.
+    suggestNote:
+      title: Setoran yang kurang banyak
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Joko Pramudito
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Beni Kurniawan
+      note: Beni hanya kurang sepuluh ribu karena salah memberi kembalian. Ia sudah menggantinya pagi ini.
+    - name: Kustinah Wardani
+      note: Setoran Bu Kustinah pas sampai ke rupiah terakhir.
+    - name: Marta Lekatompessy
+      note: Setoran Bu Marta sama persis dengan jumlah karcisnya.
+  defaultWrongNote: Orang ini bukan petugas parkir yang setorannya jauh lebih kecil daripada karcisnya.
+  arrest:
+    scene: penangkapan-parkir-malam-festival
+    subtitle: Ia menyembunyikan setengah festival di dalam tas pinggang.
+    epilogue:
+      file: story/epilog.md

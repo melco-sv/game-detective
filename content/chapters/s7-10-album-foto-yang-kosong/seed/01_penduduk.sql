@@ -1,0 +1,22 @@
+-- Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+INSERT INTO penduduk (nik, nama, jenis_kelamin, tanggal_lahir, pekerjaan, alamat, kelurahan) VALUES
+  ('9971021401980004', 'Fajar Nugroho', 'L', '1998-01-14', 'Mahasiswa', 'Jl. Melati No. 55', 'Tirtamaya'),
+  ('9971025712600014', 'Tika Nasution', 'P', '1960-12-17', 'Nelayan', 'Jl. Kenanga No. 50', 'Tirtamaya'),
+  ('9971034904910009', 'Yuni Purnomo', 'P', '1991-04-09', 'Buruh', 'Jl. Nangka No. 25', 'Banyu Asri'),
+  ('9971040102950005', 'Zainal Saputra', 'L', '1995-02-01', 'Pensiunan', 'Jl. Seroja No. 39', 'Sendang Mulyo'),
+  ('9971041502870011', 'Putu Simanjuntak', 'L', '1987-02-15', 'Ibu rumah tangga', 'Jl. Tirta Kencana No. 8', 'Sendang Mulyo'),
+  ('9971046703630012', 'Mega Hidayat', 'P', '1963-03-27', 'Nelayan', 'Jl. Anggrek No. 52', 'Sendang Mulyo'),
+  ('9971050305820019', 'Dedi Pangestu', 'L', '1982-05-03', 'Mahasiswa', 'Jl. Cempaka No. 51', 'Kali Jernih'),
+  ('9971055112990016', 'Dian Hidayat', 'P', '1999-12-11', 'Buruh', 'Jl. Cempaka No. 24', 'Kali Jernih'),
+  ('9971060808790001', 'Surya Dinata', 'L', '1979-08-08', 'Fotografer', 'Jl. Pahlawan No. 32', 'Niagaraya'),
+  ('9971065606810006', 'Hesti Saputra', 'P', '1981-06-16', 'Wiraswasta', 'Jl. Anggrek No. 51', 'Niagaraya'),
+  ('9971071905580010', 'Stefanus Saputra', 'L', '1958-05-19', 'Nelayan', 'Jl. Nangka No. 67', 'Candrawati'),
+  ('9971076408880015', 'Yohana Pangestu', 'P', '1988-08-24', 'Petani', 'Jl. Pahlawan No. 50', 'Candrawati'),
+  ('9971076702590002', 'Hendrawati Soebroto', 'P', '1959-02-27', 'Dosen sejarah', 'Jl. Melati No. 9', 'Candrawati'),
+  ('9971082507850007', 'Made Purnomo', 'L', '1985-07-25', 'Sopir', 'Jl. Seroja No. 7', 'Gerbang Timur'),
+  ('9971084311790017', 'Rina Hasibuan', 'P', '1979-11-03', 'Karyawan swasta', 'Jl. Kenanga No. 89', 'Gerbang Timur'),
+  ('9971084709860018', 'Vina Sinaga', 'P', '1986-09-07', 'Mahasiswa', 'Jl. Mawar No. 18', 'Gerbang Timur'),
+  ('9971086302840020', 'Vina Nugraha', 'P', '1984-02-23', 'Sopir', 'Jl. Seroja No. 84', 'Gerbang Timur'),
+  ('9971086811860013', 'Mega Kusuma', 'P', '1986-11-28', 'Penjahit', 'Jl. Melati No. 73', 'Gerbang Timur'),
+  ('9971093005950003', 'Yance Rumaropen', 'L', '1995-05-30', 'Karyawan swasta', 'Jl. Pahlawan No. 45', 'Pelabuhan Lama'),
+  ('9971096808620008', 'Gita Santoso', 'P', '1962-08-28', 'Ibu rumah tangga', 'Jl. Cempaka No. 61', 'Pelabuhan Lama');

@@ -1,0 +1,486 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch12-sidang-pukul-sepuluh
+slug: sidang-pukul-sepuluh
+season: 7
+order: 12
+version: 1.0.0
+locale: id-ID
+title: Sidang Pukul Sepuluh
+tagline: Tiga penelepon sopan. Satu orang.
+synopsis: Dua jam sebelum sidang, akta hibah yang menyatakan rawa itu milik warga tidak ada di lemarinya.
+  Pemegang saham, log telepon, dan buku pinjam arsip menunjuk ke orang yang sama.
+difficulty: pemula
+estimatedMinutes: 18
+concepts:
+  - join
+  - where
+  - order-by
+  - group-by
+  - having
+  - aggregate
+  - "null"
+  - like
+  - subquery
+  - in
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-02-03
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_tiga_kasus.sql
+    - seed/03_saham.sql
+    - seed/04_telepon.sql
+    - seed/05_pinjam_arsip.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: tiga_kasus
+      label: Tiga Kasus Terakhir
+      icon: dokumen
+      description: Pelaku tiga kasus sesudah festival.
+      columns:
+        - name: bab
+          type: INTEGER
+          key: PK
+          description: Nomor kasus
+        - name: nama
+          type: TEXT
+          description: Nama pelaku
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+    - name: saham
+      label: Pemegang Saham
+      icon: bank
+      description: Pemegang saham perusahaan di Wiralaga.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor
+        - name: perusahaan
+          type: TEXT
+          description: Nama perusahaan
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemegang saham
+        - name: persen
+          type: INTEGER
+          description: Bagian saham (%)
+    - name: telepon
+      label: Log Telepon
+      icon: telepon
+      description: Panggilan telepon 28 Januari – 2 Februari 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor panggilan
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: nik_penelepon
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penelepon
+        - name: nik_penerima
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penerima
+    - name: pinjam_arsip
+      label: Buku Pinjam Arsip
+      icon: buku
+      description: Dokumen yang dipinjam dari arsip kelurahan.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pinjaman
+        - name: dokumen
+          type: TEXT
+          description: Judul dokumen
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK peminjam
+        - name: tanggal_pinjam
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: tanggal_kembali
+          type: TEXT
+          description: YYYY-MM-DD. NULL bila belum kembali.
+briefing:
+  file: story/briefing.md
+steps:
+  - id: pemegang-saham
+    title: Bukan milik sendiri
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan nama dan persen saham semua pemegang saham 'PT Graha Teratai Indah', urut dari yang TERBESAR.
+    concepts:
+      - join
+      - where
+      - order-by
+    relatedTables:
+      - saham
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama, s.persen
+        FROM saham AS s
+        JOIN penduduk AS w ON w.nik = s.nik
+        WHERE s.perusahaan = 'PT Graha Teratai Indah'
+        ORDER BY s.persen DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, s.persen FROM saham AS s JOIN penduduk AS w ON w.nik = s.nik ORDER BY s.persen DESC
+          message: Perusahaan lain ikut tampil. Saring nama perusahaannya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan nama, saring perusahaannya, urutkan.
+      - level: 2
+        kind: tables
+        body: "`saham JOIN penduduk` lewat `nik`, `WHERE`, `ORDER BY persen DESC`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, s.persen
+          FROM saham AS s
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE s.perusahaan = '____'
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: "- Urutannya selalu: `FROM`, `JOIN`, `WHERE`, `ORDER BY`."
+        insertSql: |-
+          SELECT w.nama, s.persen
+          FROM saham AS s
+          JOIN penduduk AS w ON w.nik = s.nik
+          WHERE s.perusahaan = 'PT Graha Teratai Indah'
+          ORDER BY s.persen DESC;
+    onComplete: Hanya empat puluh persen. Tiga orang lain memegang sisanya.
+    suggestNote:
+      title: Pemegang saham PT Graha Teratai Indah
+      tags:
+        - bukti
+  - id: penelepon-sopan
+    title: Penelepon yang sopan
+    story:
+      file: story/langkah-2.md
+    objective: Siapa yang menelepon KETIGA orang di sheet tiga_kasus? Tampilkan nama penelepon dan jumlah orang
+      berbeda yang ditelepon, hanya bila jumlahnya 3.
+    concepts:
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - telepon
+      - tiga_kasus
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS orang
+        FROM telepon AS t
+        JOIN tiga_kasus AS k ON k.nik = t.nik_penerima
+        JOIN penduduk AS w ON w.nik = t.nik_penelepon
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT t.nik_penerima) = 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS orang FROM telepon AS t JOIN penduduk AS w ON w.nik =
+            t.nik_penelepon GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT t.nik_penerima) = 3
+          message: Itu orang yang menelepon tiga orang SIAPA SAJA. Batasi penerimanya ke tiga_kasus.
+        - sql: SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS orang FROM telepon AS t JOIN tiga_kasus AS k ON k.nik =
+            t.nik_penerima JOIN penduduk AS w ON w.nik = t.nik_penelepon GROUP BY w.nik, w.nama
+          message: Yang menelepon satu atau dua orang ikut tampil. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Seperti Bab 8: hitung penerima yang berbeda untuk tiap penelepon."
+      - level: 2
+        kind: tables
+        body: "`telepon` disambung ke `tiga_kasus` (penerima) dan `penduduk` (penelepon), lalu `HAVING ... = 3`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS orang
+          FROM telepon AS t
+          JOIN tiga_kasus AS k ON k.nik = ____
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama
+          HAVING ____ = 3;
+      - level: 4
+        kind: solution
+        body: "- `COUNT(DISTINCT ...)` menghitung orang, bukan panggilan."
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS orang
+          FROM telepon AS t
+          JOIN tiga_kasus AS k ON k.nik = t.nik_penerima
+          JOIN penduduk AS w ON w.nik = t.nik_penelepon
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT t.nik_penerima) = 3;
+    onComplete: Dua nama. Salah satunya Ketua RT, yang memang menelepon semua orang untuk kerja bakti.
+    suggestNote:
+      title: Penelepon ketiga pelaku
+      tags:
+        - bukti
+  - id: belum-kembali
+    title: Belum dikembalikan
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan nama peminjam dan dokumen yang judulnya memuat kata 'Rawa' dan BELUM dikembalikan.
+    concepts:
+      - "null"
+      - like
+      - join
+    relatedTables:
+      - pinjam_arsip
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, p.dokumen
+        FROM pinjam_arsip AS p
+        JOIN penduduk AS w ON w.nik = p.nik
+        WHERE p.dokumen LIKE '%Rawa%'
+          AND p.tanggal_kembali IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, p.dokumen FROM pinjam_arsip AS p JOIN penduduk AS w ON w.nik = p.nik WHERE p.dokumen LIKE
+            '%Rawa%'
+          message: Yang sudah mengembalikan ikut tampil. Cari tanggal kembali yang kosong.
+        - sql: SELECT w.nama, p.dokumen FROM pinjam_arsip AS p JOIN penduduk AS w ON w.nik = p.nik WHERE
+            p.tanggal_kembali IS NULL
+          message: Dokumen lain ikut tampil. Saring judulnya dengan LIKE.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Dua hal yang sudah kamu kuasai: potongan kata, dan kolom kosong."
+      - level: 2
+        kind: tables
+        body: "`LIKE '%Rawa%'` dan `tanggal_kembali IS NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, p.dokumen
+          FROM pinjam_arsip AS p
+          JOIN penduduk AS w ON w.nik = p.nik
+          WHERE p.dokumen LIKE '____'
+            AND p.tanggal_kembali ____;
+      - level: 4
+        kind: solution
+        body: "- `IS NULL` untuk yang belum terjadi, `LIKE` untuk yang hanya diketahui sebagian."
+        insertSql: |-
+          SELECT w.nama, p.dokumen
+          FROM pinjam_arsip AS p
+          JOIN penduduk AS w ON w.nik = p.nik
+          WHERE p.dokumen LIKE '%Rawa%'
+            AND p.tanggal_kembali IS NULL;
+    onComplete: Bu Lasmi meminjam buku sejarah untuk murid-muridnya. Yang satu lagi meminjam akta aslinya.
+    suggestNote:
+      title: Dokumen rawa yang belum kembali
+      tags:
+        - bukti
+  - id: tiga-daftar
+    title: Ada di tiga daftar
+    story:
+      file: story/langkah-4.md
+    objective: "Tampilkan nama dan pekerjaan orang yang NIK-nya ada di tiga daftar: pemegang saham 'PT Graha
+      Teratai Indah', peminjam arsip yang belum mengembalikan, dan penelepon ketiga orang di tiga_kasus."
+    concepts:
+      - subquery
+      - in
+      - "null"
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - penduduk
+      - saham
+      - pinjam_arsip
+      - telepon
+      - tiga_kasus
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT nama, pekerjaan
+        FROM penduduk
+        WHERE nik IN (
+            SELECT nik FROM saham
+            WHERE perusahaan = 'PT Graha Teratai Indah'
+          )
+          AND nik IN (
+            SELECT nik FROM pinjam_arsip
+            WHERE tanggal_kembali IS NULL
+          )
+          AND nik IN (
+            SELECT t.nik_penelepon
+            FROM telepon AS t
+            JOIN tiga_kasus AS k ON k.nik = t.nik_penerima
+            GROUP BY t.nik_penelepon
+            HAVING COUNT(DISTINCT t.nik_penerima) = 3
+          );
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nama, pekerjaan FROM penduduk WHERE nik IN (SELECT nik FROM saham WHERE perusahaan = 'PT Graha
+            Teratai Indah')
+          message: Itu semua pemegang saham. Tambahkan dua daftar lainnya.
+        - sql: SELECT nama, pekerjaan FROM penduduk WHERE nik IN (SELECT nik FROM pinjam_arsip WHERE tanggal_kembali IS
+            NULL)
+          message: Itu semua peminjam yang belum mengembalikan. Tambahkan dua daftar lainnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tiga daftar NIK, masing-masing dari satu langkah sebelumnya.
+      - level: 2
+        kind: tables
+        body: Tiga syarat `nik IN (SELECT ...)` yang digabung dengan `AND`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nama, pekerjaan
+          FROM penduduk
+          WHERE nik IN (
+              SELECT nik FROM saham
+              WHERE perusahaan = 'PT Graha Teratai Indah'
+            )
+            AND nik IN (
+              SELECT nik FROM pinjam_arsip
+              WHERE tanggal_kembali ____
+            )
+            AND nik IN (
+              SELECT t.____
+              FROM telepon AS t
+              JOIN tiga_kasus AS k ON k.nik = t.nik_penerima
+              GROUP BY t.nik_penelepon
+              HAVING COUNT(DISTINCT t.nik_penerima) = ____
+            );
+      - level: 4
+        kind: solution
+        body: |-
+          - Setiap `IN (SELECT ...)` adalah satu daftar.
+          - `AND` berarti orangnya harus ada di semua daftar.
+        insertSql: |-
+          SELECT nama, pekerjaan
+          FROM penduduk
+          WHERE nik IN (
+              SELECT nik FROM saham
+              WHERE perusahaan = 'PT Graha Teratai Indah'
+            )
+            AND nik IN (
+              SELECT nik FROM pinjam_arsip
+              WHERE tanggal_kembali IS NULL
+            )
+            AND nik IN (
+              SELECT t.nik_penelepon
+              FROM telepon AS t
+              JOIN tiga_kasus AS k ON k.nik = t.nik_penerima
+              GROUP BY t.nik_penelepon
+              HAVING COUNT(DISTINCT t.nik_penerima) = 3
+            );
+    onComplete: Satu nama. Pekerjaannya menjelaskan semua kalimat sopan itu.
+    suggestNote:
+      title: Ada di tiga daftar
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama orang di balik Handoyo
+      answers:
+        - Melani Widjaja
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Handoyo Sasmita
+      note: Handoyo memang pemegang saham terbesar, tapi ia tidak menelepon ketiga orang itu, dan pinjaman aktanya
+        sudah dikembalikan.
+    - name: Harun Latief
+      note: Harun memang pemegang saham, tapi ia hanya menelepon satu orang dan petanya sudah dikembalikan.
+    - name: Suparman Wiryo
+      note: Pak Suparman menelepon semua orang untuk mengingatkan kerja bakti. Ia tidak punya saham di perusahaan
+        itu.
+    - name: Lasmi Handayani
+      note: Bu Lasmi meminjam buku sejarah untuk murid-muridnya, bukan akta tanah.
+    - name: Vera Oktaviani
+      note: Vera pemegang saham kecil. Ia hanya menelepon satu orang, dan sudah mengembalikan pinjamannya.
+  defaultWrongNote: Orang ini tidak ada di ketiga daftar sekaligus.
+  arrest:
+    scene: penangkapan-sidang-pukul-sepuluh
+    subtitle: Ia menyimpan akta itu tiga bulan. Rawanya sudah menunggu sejak 1952.
+    epilogue:
+      file: story/epilog.md

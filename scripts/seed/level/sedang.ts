@@ -2,8 +2,10 @@
  * Level Sedang: "Jalur Malam Argo Wiralaga" (docs/05-level.md).
  * Benda koleksi Museum Bahari diselundupkan lewat kereta malam. Tiap bab
  * menangkap satu mata rantai; Bab 8 menemukan orang dalam di museum.
+ * Bab 9-12 (sedang-lanjutan.ts) mengejar pembelinya.
  */
 import { dt, hari, numbered, pad, table, world, type ChapterDef, type LevelDef, type Orang, type Sql } from "./lib";
+import { sedangLanjutan } from "./sedang-lanjutan";
 
 const NIK = "FK penduduk.nik" as const;
 
@@ -1014,7 +1016,7 @@ function bab7(): ChapterDef {
     defaultWrong: "Truk orang ini tidak membawa kelima kontainer tanpa manifes.",
     subtitle: "Lima kontainer tanpa asal-usul, satu plat nomor.",
     epilogue: `
-      Kapal *KM Bidara* dan *KM Laut Tenang* ditahan dua puluh menit sebelum berlayar. Di dalam tiga kontainer gelap itu, di balik tumpukan rotan, tim menemukan sebelas peti berlabel MBW.
+      Kapal *KM Bidara* dan *KM Laut Tenang* ditahan dua puluh menit sebelum berlayar. Di dalam tiga kontainer gelap itu, di balik tumpukan rotan, tim menemukan sembilan peti berlabel MBW.
 
       Samuel Rantung menatap dermaga. "Saya tidak pernah bertemu pemesannya. Tapi ia tahu jadwal kereta, jadwal kapal, *dan* jadwal museum. Sehari sebelum setiap pengiriman, ia selalu menelepon untuk memastikan barangnya sudah siap."
 
@@ -1188,11 +1190,11 @@ function bab8(): ChapterDef {
 
       "Dengan harga dua miliar," kata Bu Meutia.
 
-      Sebelas peti dari kapal, kompas dari loker porter, dan meriam dari gudang Samuel kembali ke museum minggu itu. Pak Gunawan mengemudikan keretanya sendiri. *Argo Wiralaga* tiba di Gerbang Timur tepat waktu, sampai ke menitnya.
+      Sebelas benda kembali ke museum minggu itu: isi peti dari kapal, kompas dari loker porter, dan meriam dari gudang Samuel. Pak Gunawan mengemudikan keretanya sendiri. *Argo Wiralaga* tiba di Gerbang Timur tepat waktu, sampai ke menitnya.
 
       Hari pembukaan kembali, antrean mengular sampai ke jalan. Semua orang ingin melihat meriam yang pernah naik kereta malam. Bayu menghitung pengunjungnya: dua ribu tiga ratus dalam satu hari.
 
-      Bu Meutia menyerahkan tiket kereta kepadamu, sekali jalan. "Unit Forensik Digital di Menara Angin meminta orang terbaik saya. Saya bilang saya tidak punya orang terbaik." Ia tersenyum tipis. "Saya bilang saya punya *kamu*."
+      Bu Meutia tidak ikut tersenyum. Ia sedang membaca daftar inventaris untuk ketiga kalinya. "Lima belas benda keluar dari museum, kebanyakan dari gudang yang tidak pernah dilihat pengunjung," katanya. "Sebelas yang kembali. Kurnia hanya menjual." Ia melipat daftar itu dan menyimpannya di saku. "Kita belum bertemu dengan yang *membeli*."
     `,
   };
 }
@@ -1204,5 +1206,5 @@ export const sedang = (): LevelDef => ({
   chiefRole: "Kepala Unit, Unit Rel DID",
   helper: "Bayu",
   helperRole: "Analis Unit Rel; menulis petunjuk di panel Bantuan",
-  chapters: [bab1(), bab2(), bab3(), bab4(), bab5(), bab6(), bab7(), bab8()],
+  chapters: [bab1(), bab2(), bab3(), bab4(), bab5(), bab6(), bab7(), bab8(), ...sedangLanjutan()],
 });

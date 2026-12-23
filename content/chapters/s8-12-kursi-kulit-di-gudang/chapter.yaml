@@ -1,0 +1,555 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch12-kursi-kulit-di-gudang
+slug: kursi-kulit-di-gudang
+season: 8
+order: 12
+version: 1.0.0
+locale: id-ID
+title: Kursi Kulit di Gudang
+tagline: Ia datang ke museum setiap Kamis, dan memilih.
+synopsis: Kolektor membayar juru lelang, menengok gudangnya sehari setelah tiap lelang, dan duduk di depan
+  meriam setiap Kamis. Tiga kebiasaan, satu orang.
+difficulty: menengah
+estimatedMinutes: 30
+concepts:
+  - join
+  - group-by
+  - having
+  - aggregate
+  - cte
+  - date-time
+  - subquery
+  - set-ops
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Candrawati
+  date: 2027-04-06
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_tersangka.sql
+    - seed/03_pembayaran.sql
+    - seed/04_lelang.sql
+    - seed/05_pintu_gudang.sql
+    - seed/06_tamu_museum.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: tersangka
+      label: Tiga Tersangka Terakhir
+      icon: orang
+      description: Pelaku tiga kasus sebelumnya.
+      columns:
+        - name: bab
+          type: INTEGER
+          key: PK
+          description: Nomor kasus
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+        - name: peran
+          type: TEXT
+          description: Peran
+    - name: pembayaran
+      label: Pembayaran
+      icon: bank
+      description: Transfer Januari–Maret 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor transfer
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nik_pengirim
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pengirim
+        - name: nik_penerima
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penerima
+        - name: jumlah
+          type: INTEGER
+          description: Rupiah
+    - name: lelang
+      label: Malam Lelang
+      icon: peta
+      description: Malam lelang yang dipimpin Bertha.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+    - name: pintu_gudang
+      label: Pintu Unit U-06
+      icon: kamera
+      description: Orang yang membuka unit U-06.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor log
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+    - name: tamu_museum
+      label: Buku Tamu Museum
+      icon: buku
+      description: Pengunjung Museum Bahari dan ruang yang dituju.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pengunjung
+        - name: ruang
+          type: TEXT
+          description: Ruang yang dituju
+briefing:
+  file: story/briefing.md
+steps:
+  - id: membayar-ketiganya
+    title: Yang membayar ketiganya
+    story:
+      file: story/langkah-1.md
+    objective: Siapa yang pernah mengirim uang ke KETIGA orang di sheet tersangka? Tampilkan nama dan total uang
+      yang dikirim ke mereka.
+    concepts:
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - pembayaran
+      - tersangka
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, SUM(p.jumlah) AS total
+        FROM pembayaran AS p
+        JOIN tersangka AS s ON s.nik = p.nik_penerima
+        JOIN penduduk AS w ON w.nik = p.nik_pengirim
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT p.nik_penerima) = 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, SUM(p.jumlah) AS total FROM pembayaran AS p JOIN tersangka AS s ON s.nik = p.nik_penerima
+            JOIN penduduk AS w ON w.nik = p.nik_pengirim GROUP BY w.nik, w.nama HAVING COUNT(*) >= 1
+          message: "Yang membayar satu orang saja ikut tampil. Hitung penerima berbedanya: harus 3."
+    hints:
+      - level: 1
+        kind: direction
+        body: Batasi penerima ke tersangka, kelompokkan per pengirim, hitung penerima berbedanya.
+      - level: 2
+        kind: tables
+        body: "`JOIN tersangka` lewat penerima, `JOIN penduduk` lewat pengirim, `HAVING COUNT(DISTINCT ...) = 3`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, SUM(p.jumlah) AS total
+          FROM pembayaran AS p
+          JOIN tersangka AS s ON s.nik = ____
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama
+          HAVING ____ = 3;
+      - level: 4
+        kind: solution
+        body: "- `SUM` dan `COUNT(DISTINCT ...)` boleh menghitung hal berbeda di kelompok yang sama."
+        insertSql: |-
+          SELECT w.nama, SUM(p.jumlah) AS total
+          FROM pembayaran AS p
+          JOIN tersangka AS s ON s.nik = p.nik_penerima
+          JOIN penduduk AS w ON w.nik = p.nik_pengirim
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT p.nik_penerima) = 3;
+    onComplete: "Dua nama: seorang pengusaha katering dengan jumlah receh, dan seseorang yang mengirim ratusan juta."
+    suggestNote:
+      title: Pembayar ketiga tersangka
+      tags:
+        - bukti
+  - id: sehari-setelah
+    title: Sehari setelah lelang
+    story:
+      file: story/langkah-2.md
+    objective: Buat CTE hari_periksa berisi tanggal SEHARI SETELAH tiap lelang. Siapa yang membuka U-06 pada SEMUA
+      tanggal itu? Tampilkan nama dan jumlah tanggalnya.
+    concepts:
+      - cte
+      - date-time
+      - join
+      - group-by
+      - having
+      - aggregate
+      - subquery
+    relatedTables:
+      - lelang
+      - pintu_gudang
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH hari_periksa AS (
+          SELECT date(tanggal, '+1 day') AS tgl
+          FROM lelang
+        )
+        SELECT w.nama, COUNT(DISTINCT h.tgl) AS hari
+        FROM hari_periksa AS h
+        JOIN pintu_gudang AS g ON date(g.waktu) = h.tgl
+        JOIN penduduk AS w ON w.nik = g.nik
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT h.tgl) = (SELECT COUNT(*) FROM lelang);
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: WITH hari_periksa AS (SELECT date(tanggal, '+1 day') AS tgl FROM lelang) SELECT w.nama, COUNT(DISTINCT
+            h.tgl) AS hari FROM hari_periksa AS h JOIN pintu_gudang AS g ON date(g.waktu) = h.tgl JOIN
+            penduduk AS w ON w.nik = g.nik GROUP BY w.nik, w.nama
+          message: Teknisi pendingin hanya datang di sebagian hari itu. Ambil yang hadir di SEMUANYA.
+    hints:
+      - level: 1
+        kind: direction
+        body: Buat dulu daftar tanggalnya, lalu cari yang hadir di semuanya.
+      - level: 2
+        kind: tables
+        body: "`date(tanggal, '+1 day')` di CTE, sambungkan ke `pintu_gudang`, bandingkan jumlahnya dengan jumlah
+          lelang."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH hari_periksa AS (
+            SELECT date(tanggal, '____') AS tgl
+            FROM lelang
+          )
+          SELECT w.nama, COUNT(DISTINCT h.tgl) AS hari
+          FROM hari_periksa AS h
+          JOIN pintu_gudang AS g ON date(g.waktu) = ____
+          JOIN penduduk AS w ON w.nik = g.nik
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT h.tgl) = (____);
+      - level: 4
+        kind: solution
+        body: "- Hadir di semua tanggal berarti hitungan tanggalnya sama dengan jumlah lelang."
+        insertSql: |-
+          WITH hari_periksa AS (
+            SELECT date(tanggal, '+1 day') AS tgl
+            FROM lelang
+          )
+          SELECT w.nama, COUNT(DISTINCT h.tgl) AS hari
+          FROM hari_periksa AS h
+          JOIN pintu_gudang AS g ON date(g.waktu) = h.tgl
+          JOIN penduduk AS w ON w.nik = g.nik
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT h.tgl) = (SELECT COUNT(*) FROM lelang);
+    onComplete: Valentinus si penjaga, tentu saja. Dan satu orang lagi, selalu lewat pukul sembilan malam.
+    suggestNote:
+      title: Pengunjung gudang setelah lelang
+      tags:
+        - bukti
+  - id: setiap-kamis
+    title: Setiap Kamis
+    story:
+      file: story/langkah-3.md
+    objective: Siapa yang mengunjungi museum pada hari Kamis di 8 TANGGAL BERBEDA atau lebih? Tampilkan nama dan
+      jumlah Kamisnya.
+    concepts:
+      - date-time
+      - group-by
+      - having
+      - aggregate
+      - join
+    relatedTables:
+      - tamu_museum
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(DISTINCT t.tanggal) AS kamis
+        FROM tamu_museum AS t
+        JOIN penduduk AS w ON w.nik = t.nik
+        WHERE strftime('%w', t.tanggal) = '4'
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT t.tanggal) >= 8;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(DISTINCT t.tanggal) AS kamis FROM tamu_museum AS t JOIN penduduk AS w ON w.nik =
+            t.nik GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT t.tanggal) >= 8
+          message: Seorang pelukis juga sering datang, tapi di hari lain. Saring hari Kamis.
+    hints:
+      - level: 1
+        kind: direction
+        body: Ubah tanggal menjadi nomor hari, saring Kamis, lalu hitung tanggalnya.
+      - level: 2
+        kind: tables
+        body: "`WHERE strftime('%w', tanggal) = '4'`, `GROUP BY`, `HAVING`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT t.tanggal) AS kamis
+          FROM tamu_museum AS t
+          JOIN penduduk AS w ON w.nik = t.nik
+          WHERE strftime('____', t.tanggal) = '____'
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT t.tanggal) >= ____;
+      - level: 4
+        kind: solution
+        body: "- `strftime('%w', ...)` menghasilkan teks '0' (Minggu) sampai '6' (Sabtu), jadi bandingkan dengan
+          `'4'`."
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT t.tanggal) AS kamis
+          FROM tamu_museum AS t
+          JOIN penduduk AS w ON w.nik = t.nik
+          WHERE strftime('%w', t.tanggal) = '4'
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT t.tanggal) >= 8;
+    onComplete: Seorang guru yang mengantar murid ke Ruang Peta, dan seorang dermawan yang selalu ke Ruang Meriam.
+    suggestNote:
+      title: Pengunjung museum tiap Kamis
+      tags:
+        - bukti
+  - id: sang-kolektor
+    title: Sang Kolektor
+    story:
+      file: story/langkah-4.md
+    objective: Dengan tiga CTE (pembayar, pemeriksa, tamu_kamis) dan INTERSECT, tampilkan nama dan pekerjaan orang
+      yang memenuhi ketiga langkah sebelumnya.
+    concepts:
+      - cte
+      - set-ops
+      - date-time
+      - join
+      - group-by
+      - having
+      - aggregate
+      - subquery
+    relatedTables:
+      - pembayaran
+      - tersangka
+      - lelang
+      - pintu_gudang
+      - tamu_museum
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH pembayar AS (
+          SELECT p.nik_pengirim AS nik
+          FROM pembayaran AS p
+          JOIN tersangka AS s ON s.nik = p.nik_penerima
+          GROUP BY p.nik_pengirim
+          HAVING COUNT(DISTINCT p.nik_penerima) = 3
+        ),
+        pemeriksa AS (
+          SELECT g.nik
+          FROM pintu_gudang AS g
+          JOIN lelang AS l ON date(g.waktu) = date(l.tanggal, '+1 day')
+          GROUP BY g.nik
+          HAVING COUNT(DISTINCT l.id) = (SELECT COUNT(*) FROM lelang)
+        ),
+        tamu_kamis AS (
+          SELECT nik
+          FROM tamu_museum
+          WHERE strftime('%w', tanggal) = '4'
+          GROUP BY nik
+          HAVING COUNT(DISTINCT tanggal) >= 8
+        )
+        SELECT nama, pekerjaan
+        FROM penduduk
+        WHERE nik IN (
+          SELECT nik FROM pembayar
+          INTERSECT
+          SELECT nik FROM pemeriksa
+          INTERSECT
+          SELECT nik FROM tamu_kamis
+        );
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nama, pekerjaan FROM penduduk WHERE nik IN (SELECT nik FROM tamu_museum INTERSECT SELECT
+            nik_pengirim FROM pembayaran)
+          message: Itu semua orang yang pernah ke museum dan pernah mengirim uang. Pakai syarat lengkap dari tiga
+            langkah sebelumnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kamu sudah punya ketiga query-nya. Jadikan masing-masing sebuah CTE yang hanya berisi NIK.
+      - level: 2
+        kind: tables
+        body: Tiga CTE dipisah koma, lalu `WHERE nik IN (... INTERSECT ... INTERSECT ...)`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH pembayar AS (
+            SELECT p.nik_pengirim AS nik
+            FROM pembayaran AS p
+            JOIN tersangka AS s ON s.nik = p.nik_penerima
+            GROUP BY p.nik_pengirim
+            HAVING COUNT(DISTINCT p.nik_penerima) = ____
+          ),
+          pemeriksa AS (
+            SELECT g.nik
+            FROM pintu_gudang AS g
+            JOIN lelang AS l ON date(g.waktu) = date(l.tanggal, '____')
+            GROUP BY g.nik
+            HAVING COUNT(DISTINCT l.id) = (SELECT COUNT(*) FROM lelang)
+          ),
+          tamu_kamis AS (
+            SELECT nik
+            FROM tamu_museum
+            WHERE strftime('%w', tanggal) = '____'
+            GROUP BY nik
+            HAVING COUNT(DISTINCT tanggal) >= 8
+          )
+          SELECT nama, pekerjaan
+          FROM penduduk
+          WHERE nik IN (
+            SELECT nik FROM pembayar
+            ____
+            SELECT nik FROM pemeriksa
+            ____
+            SELECT nik FROM tamu_kamis
+          );
+      - level: 4
+        kind: solution
+        body: |-
+          - Tiap CTE menghasilkan satu daftar NIK.
+          - `INTERSECT` menyisakan yang ada di semua daftar.
+        insertSql: |-
+          WITH pembayar AS (
+            SELECT p.nik_pengirim AS nik
+            FROM pembayaran AS p
+            JOIN tersangka AS s ON s.nik = p.nik_penerima
+            GROUP BY p.nik_pengirim
+            HAVING COUNT(DISTINCT p.nik_penerima) = 3
+          ),
+          pemeriksa AS (
+            SELECT g.nik
+            FROM pintu_gudang AS g
+            JOIN lelang AS l ON date(g.waktu) = date(l.tanggal, '+1 day')
+            GROUP BY g.nik
+            HAVING COUNT(DISTINCT l.id) = (SELECT COUNT(*) FROM lelang)
+          ),
+          tamu_kamis AS (
+            SELECT nik
+            FROM tamu_museum
+            WHERE strftime('%w', tanggal) = '4'
+            GROUP BY nik
+            HAVING COUNT(DISTINCT tanggal) >= 8
+          )
+          SELECT nama, pekerjaan
+          FROM penduduk
+          WHERE nik IN (
+            SELECT nik FROM pembayar
+            INTERSECT
+            SELECT nik FROM pemeriksa
+            INTERSECT
+            SELECT nik FROM tamu_kamis
+          );
+    onComplete: Satu nama. Nama yang sama terukir di plakat dekat pintu masuk museum.
+    suggestNote:
+      title: Identitas Kolektor
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Kolektor
+      answers:
+        - Adrian Sastrowijoyo
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Hartono Salim
+      note: "Pak Hartono membayar ketiganya dengan jumlah kecil: pengembalian uang muka katering."
+    - name: Yustina Kelen
+      note: Bu Yustina mengantar murid-muridnya setiap Kamis. Ia tidak pernah ke gudang.
+    - name: Bagas Wicaksono
+      note: Bagas teknisi pendingin. Ia datang ke gudang sesuai jadwal servis, bukan jadwal lelang.
+    - name: Laras Kinasih
+      note: Laras sering melukis di Ruang Meriam, tapi hampir tidak pernah di hari Kamis.
+    - name: Valentinus Kurniadi
+      note: Valentinus hanya merawat koleksinya. Cari orang yang duduk di kursi kulit itu.
+  defaultWrongNote: "Orang ini tidak memenuhi ketiganya: membayar ketiga tersangka, ke gudang setelah tiap
+    lelang, dan ke museum setiap Kamis."
+  arrest:
+    scene: penangkapan-kursi-kulit-di-gudang
+    subtitle: Ia menyumbang atap museum, lalu mengambil isinya.
+    epilogue:
+      file: story/epilog.md

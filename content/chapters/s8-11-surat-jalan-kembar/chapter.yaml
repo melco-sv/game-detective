@@ -1,0 +1,418 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch11-surat-jalan-kembar
+slug: surat-jalan-kembar
+season: 8
+order: 11
+version: 1.0.0
+locale: id-ID
+title: Surat Jalan Kembar
+tagline: Satu nomor surat, dua muatan yang berbeda.
+synopsis: "Surat ekspor yang sah dipakai dua kali: sekali untuk kopi, sekali untuk sesuatu yang lebih berat.
+  Nomornya sengaja ditulis sedikit berbeda supaya komputer tidak curiga."
+difficulty: menengah
+estimatedMinutes: 25
+concepts:
+  - string-fn
+  - group-by
+  - having
+  - aggregate
+  - self-join
+  - join
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Pelabuhan Lama
+  date: 2027-04-02
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_surat_jalan.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: surat_jalan
+      label: Surat Jalan Ekspor
+      icon: dokumen
+      description: Surat jalan yang disahkan petugas, Maret 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: no_surat
+          type: TEXT
+          description: Nomor surat, sesuai ketikan petugas
+        - name: barang
+          type: TEXT
+          description: Isi menurut surat
+        - name: berat_kg
+          type: INTEGER
+          description: Berat di timbangan pelabuhan
+        - name: nik_petugas
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK petugas yang mengesahkan
+briefing:
+  file: story/briefing.md
+steps:
+  - id: nomor-rapi
+    title: Rapikan nomornya
+    story:
+      file: story/langkah-1.md
+    objective: Rapikan no_surat dengan TRIM dan UPPER, lalu tampilkan nomor yang muncul LEBIH DARI SEKALI beserta
+      jumlahnya.
+    concepts:
+      - string-fn
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - surat_jalan
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT UPPER(TRIM(no_surat)) AS nomor, COUNT(*) AS jumlah
+        FROM surat_jalan
+        GROUP BY nomor
+        HAVING COUNT(*) > 1;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT UPPER(no_surat) AS nomor, COUNT(*) AS jumlah FROM surat_jalan GROUP BY nomor HAVING COUNT(*) > 1
+          message: Huruf besarnya sudah sama, tapi spasinya belum dibuang. Tambahkan TRIM.
+        - sql: SELECT TRIM(no_surat) AS nomor, COUNT(*) AS jumlah FROM surat_jalan GROUP BY nomor HAVING COUNT(*) > 1
+          message: Spasinya sudah hilang, tapi huruf besar-kecilnya belum sama. Tambahkan UPPER.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan menurut nomor yang sudah dirapikan, bukan yang asli.
+      - level: 2
+        kind: tables
+        body: "`UPPER(TRIM(no_surat))`, `GROUP BY` hasilnya, `HAVING COUNT(*) > 1`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT ____ AS nomor, COUNT(*) AS jumlah
+          FROM surat_jalan
+          GROUP BY ____
+          HAVING COUNT(*) > ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `TRIM` membuang spasi di awal dan akhir.
+          - `UPPER` mengubah semua huruf menjadi besar.
+          - Fungsi boleh ditumpuk: yang di dalam dikerjakan lebih dulu.
+        insertSql: |-
+          SELECT UPPER(TRIM(no_surat)) AS nomor, COUNT(*) AS jumlah
+          FROM surat_jalan
+          GROUP BY nomor
+          HAVING COUNT(*) > 1;
+    onComplete: Enam nomor kembar. Kepala kantor itu meminta segelas air.
+    suggestNote:
+      title: Nomor surat kembar
+      tags:
+        - bukti
+  - id: berat-berbeda
+    title: Berat yang berbeda
+    story:
+      file: story/langkah-2.md
+    objective: "Sambungkan surat_jalan dengan dirinya sendiri: nomor (yang sudah dirapikan) sama, id pertama lebih
+      kecil dari id kedua, dan berat_kg BERBEDA. Tampilkan id pertama, id kedua, dan selisih beratnya (kedua
+      dikurangi pertama)."
+    concepts:
+      - self-join
+      - string-fn
+      - join
+    relatedTables:
+      - surat_jalan
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT a.id, b.id, b.berat_kg - a.berat_kg AS selisih
+        FROM surat_jalan AS a
+        JOIN surat_jalan AS b
+          ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+         AND a.id < b.id
+        WHERE b.berat_kg <> a.berat_kg;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT a.id, b.id, b.berat_kg - a.berat_kg AS selisih FROM surat_jalan AS a JOIN surat_jalan AS b ON
+            UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id
+          message: Salinan yang sama persis ikut tampil. Ambil hanya yang beratnya berbeda.
+        - sql: SELECT a.id, b.id, b.berat_kg - a.berat_kg AS selisih FROM surat_jalan AS a JOIN surat_jalan AS b ON
+            b.no_surat = a.no_surat AND a.id < b.id WHERE b.berat_kg <> a.berat_kg
+          message: Nomor aslinya ditulis berbeda, jadi tidak ada yang cocok. Rapikan kedua sisinya.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Satu sheet dipakai dua kali: surat pertama dan surat kedua."
+      - level: 2
+        kind: tables
+        body: Self-join dengan `UPPER(TRIM(...))` di kedua sisi, `a.id < b.id`, lalu bandingkan beratnya.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT a.id, b.id, b.berat_kg - a.berat_kg AS selisih
+          FROM surat_jalan AS a
+          JOIN surat_jalan AS b
+            ON UPPER(TRIM(b.no_surat)) = ____
+           AND a.id ____ b.id
+          WHERE b.berat_kg ____ a.berat_kg;
+      - level: 4
+        kind: solution
+        body: |-
+          - Fungsi boleh dipakai di dalam `ON`.
+          - `a.id < b.id` membuat tiap pasangan muncul sekali.
+        insertSql: |-
+          SELECT a.id, b.id, b.berat_kg - a.berat_kg AS selisih
+          FROM surat_jalan AS a
+          JOIN surat_jalan AS b
+            ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+           AND a.id < b.id
+          WHERE b.berat_kg <> a.berat_kg;
+    onComplete: Lima pasang. Muatan keduanya selalu lebih berat.
+    suggestNote:
+      title: Surat kembar beda berat
+      tags:
+        - bukti
+  - id: dua-petugas
+    title: Petugas pertama, petugas kedua
+    story:
+      file: story/langkah-3.md
+    objective: Untuk kelima pasangan itu, tampilkan nomor surat yang sudah dirapikan, nama petugas surat PERTAMA,
+      dan nama petugas surat KEDUA.
+    concepts:
+      - self-join
+      - string-fn
+      - join
+    relatedTables:
+      - surat_jalan
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT UPPER(TRIM(a.no_surat)) AS nomor, pertama.nama AS petugas_pertama, kedua.nama AS petugas_kedua
+        FROM surat_jalan AS a
+        JOIN surat_jalan AS b
+          ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+         AND a.id < b.id
+        JOIN penduduk AS pertama ON pertama.nik = a.nik_petugas
+        JOIN penduduk AS kedua ON kedua.nik = b.nik_petugas
+        WHERE b.berat_kg <> a.berat_kg;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT UPPER(TRIM(a.no_surat)) AS nomor, w.nama AS petugas_pertama, w.nama AS petugas_kedua FROM
+            surat_jalan AS a JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND
+            a.id < b.id JOIN penduduk AS w ON w.nik = a.nik_petugas WHERE b.berat_kg <> a.berat_kg
+          message: Kedua kolom berisi petugas yang sama. Sambungkan penduduk dua kali dengan alias berbeda.
+    hints:
+      - level: 1
+        kind: direction
+        body: Dua surat, dua NIK petugas, jadi penduduk disambung dua kali.
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk AS pertama` lewat `a.nik_petugas`, dan `AS kedua` lewat `b.nik_petugas`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: >-
+          SELECT UPPER(TRIM(a.no_surat)) AS nomor, pertama.nama AS petugas_pertama, kedua.nama AS
+          petugas_kedua
+
+          FROM surat_jalan AS a
+
+          JOIN surat_jalan AS b
+            ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+           AND a.id < b.id
+          JOIN penduduk AS pertama ON pertama.nik = ____
+
+          JOIN penduduk AS kedua ON kedua.nik = ____
+
+          WHERE b.berat_kg <> a.berat_kg;
+      - level: 4
+        kind: solution
+        body: "- Satu query boleh memakai dua sheet, masing-masing dua kali."
+        insertSql: >-
+          SELECT UPPER(TRIM(a.no_surat)) AS nomor, pertama.nama AS petugas_pertama, kedua.nama AS
+          petugas_kedua
+
+          FROM surat_jalan AS a
+
+          JOIN surat_jalan AS b
+            ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+           AND a.id < b.id
+          JOIN penduduk AS pertama ON pertama.nik = a.nik_petugas
+
+          JOIN penduduk AS kedua ON kedua.nik = b.nik_petugas
+
+          WHERE b.berat_kg <> a.berat_kg;
+    onComplete: Petugas pertamanya bermacam-macam. Petugas keduanya hampir selalu sama.
+    suggestNote:
+      title: Petugas surat kembar
+      tags:
+        - bukti
+  - id: yang-mengulang
+    title: Bukan salah ketik
+    story:
+      file: story/langkah-4.md
+    objective: Siapa petugas yang mengesahkan surat KEDUA yang beratnya berbeda LEBIH DARI SEKALI? Tampilkan nama,
+      jumlah surat, dan total selisih beratnya.
+    concepts:
+      - self-join
+      - string-fn
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - surat_jalan
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS surat, SUM(b.berat_kg - a.berat_kg) AS total_selisih
+        FROM surat_jalan AS a
+        JOIN surat_jalan AS b
+          ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+         AND a.id < b.id
+        JOIN penduduk AS w ON w.nik = b.nik_petugas
+        WHERE b.berat_kg <> a.berat_kg
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS surat, SUM(b.berat_kg - a.berat_kg) AS total_selisih FROM surat_jalan AS a
+            JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id JOIN
+            penduduk AS w ON w.nik = a.nik_petugas WHERE b.berat_kg <> a.berat_kg GROUP BY w.nik, w.nama
+            HAVING COUNT(*) > 1
+          message: Itu petugas surat PERTAMA, yang suratnya dipinjam. Pakai petugas dari surat kedua.
+        - sql: SELECT w.nama, COUNT(*) AS surat, SUM(b.berat_kg - a.berat_kg) AS total_selisih FROM surat_jalan AS a
+            JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id JOIN
+            penduduk AS w ON w.nik = b.nik_petugas WHERE b.berat_kg <> a.berat_kg GROUP BY w.nik, w.nama
+          message: Bu Wahidah yang salah ketik sekali ikut tampil. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan pasangan tadi menurut petugas surat keduanya.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY` petugas kedua, `COUNT(*)`, `SUM(selisih)`, lalu `HAVING`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS surat, SUM(b.berat_kg - a.berat_kg) AS total_selisih
+          FROM surat_jalan AS a
+          JOIN surat_jalan AS b
+            ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+           AND a.id < b.id
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE b.berat_kg <> a.berat_kg
+          GROUP BY ____
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: "- Self-join menghasilkan satu baris per pasangan, jadi `COUNT(*)` menghitung pasangan."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS surat, SUM(b.berat_kg - a.berat_kg) AS total_selisih
+          FROM surat_jalan AS a
+          JOIN surat_jalan AS b
+            ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+           AND a.id < b.id
+          JOIN penduduk AS w ON w.nik = b.nik_petugas
+          WHERE b.berat_kg <> a.berat_kg
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) > 1;
+    onComplete: Empat surat pinjaman, satu ton lebih muatan yang tidak pernah diperiksa.
+    suggestNote:
+      title: Petugas surat pinjaman
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Edwin Manuputty
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Wahidah Nasution
+      note: Bu Wahidah hanya sekali salah mengetik nomor, dan sudah melaporkannya sendiri.
+    - name: Ignas Tukan
+      note: Ignas mencetak ulang satu surat yang sama persis. Beratnya tidak berubah.
+    - name: Sri Mulyanti
+      note: Surat Bu Sri justru yang dipinjam nomornya.
+  defaultWrongNote: Orang ini tidak berulang kali mengesahkan surat kembar dengan berat berbeda.
+  arrest:
+    scene: penangkapan-surat-jalan-kembar
+    subtitle: Satu spasi di depan nomor, dan satu ton lewat begitu saja.
+    epilogue:
+      file: story/epilog.md

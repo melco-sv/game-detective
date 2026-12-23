@@ -1,0 +1,474 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch09-lelang-tanpa-lawan
+slug: lelang-tanpa-lawan
+season: 8
+order: 9
+version: 1.0.0
+locale: id-ID
+title: Lelang Tanpa Lawan
+tagline: Tiga penawar yang selalu menaikkan harga, dan tidak pernah menang.
+synopsis: Benda museum yang belum ditemukan ternyata pernah dilelang terbuka. Harganya melonjak karena tiga
+  peserta yang rajin menawar tanpa niat membeli.
+difficulty: menengah
+estimatedMinutes: 25
+concepts:
+  - subquery
+  - correlated-subquery
+  - aggregate
+  - join
+  - group-by
+  - having
+  - in
+  - cte
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Niagaraya
+  date: 2027-03-25
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_lot.sql
+    - seed/03_peserta.sql
+    - seed/04_penawaran.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: lot
+      label: Lot Lelang
+      icon: dokumen
+      description: Barang yang dilelang pada 20 Maret 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor lot
+        - name: barang
+          type: TEXT
+          description: Nama barang
+        - name: harga_awal
+          type: INTEGER
+          description: Harga pembuka (rupiah)
+    - name: peserta
+      label: Peserta Lelang
+      icon: orang
+      description: Peserta dan staf yang mendaftarkannya.
+      columns:
+        - name: nomor
+          type: INTEGER
+          key: PK
+          description: Nomor peserta
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK peserta
+        - name: nik_staf
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK staf yang mendaftarkan
+    - name: penawaran
+      label: Penawaran
+      icon: bank
+      description: Setiap angka yang disebut di ruang lelang.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor penawaran
+        - name: lot_id
+          type: INTEGER
+          key: FK
+          references: lot.id
+          description: Lot
+        - name: nomor_peserta
+          type: INTEGER
+          key: FK
+          references: peserta.nomor
+          description: Peserta yang menawar
+        - name: jumlah
+          type: INTEGER
+          description: Rupiah
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+briefing:
+  file: story/briefing.md
+steps:
+  - id: pemenang-lot
+    title: Siapa pemenangnya
+    story:
+      file: story/langkah-1.md
+    objective: Untuk tiap lot, tampilkan lot_id, nomor_peserta, dan jumlah dari penawaran TERTINGGI-nya.
+    concepts:
+      - subquery
+      - correlated-subquery
+      - aggregate
+    relatedTables:
+      - penawaran
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT p.lot_id, p.nomor_peserta, p.jumlah
+        FROM penawaran AS p
+        WHERE p.jumlah = (
+          SELECT MAX(x.jumlah)
+          FROM penawaran AS x
+          WHERE x.lot_id = p.lot_id
+        );
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT p.lot_id, p.nomor_peserta, p.jumlah FROM penawaran AS p WHERE p.jumlah = (SELECT MAX(x.jumlah)
+            FROM penawaran AS x)
+          message: Itu satu penawaran tertinggi dari seluruh lelang. Batasi subquery-nya ke lot yang sama.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Untuk setiap penawaran, tanyakan: adakah yang lebih tinggi di lot ini?"
+      - level: 2
+        kind: tables
+        body: "Subquery `MAX(jumlah)` yang `WHERE`-nya menunjuk ke lot baris luar: `x.lot_id = p.lot_id`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.lot_id, p.nomor_peserta, p.jumlah
+          FROM penawaran AS p
+          WHERE p.jumlah = (
+            SELECT ____
+            FROM penawaran AS x
+            WHERE x.lot_id = ____
+          );
+      - level: 4
+        kind: solution
+        body: |-
+          - Subquery ini dihitung ulang untuk tiap baris luar, karena memakai `p.lot_id`.
+          - Cara ini disebut subquery berkorelasi.
+        insertSql: |-
+          SELECT p.lot_id, p.nomor_peserta, p.jumlah
+          FROM penawaran AS p
+          WHERE p.jumlah = (
+            SELECT MAX(x.jumlah)
+            FROM penawaran AS x
+            WHERE x.lot_id = p.lot_id
+          );
+    onComplete: Sepuluh lot, sepuluh pemenang. Nomor 221 sampai 223 tidak ada di antaranya.
+    suggestNote:
+      title: Pemenang tiap lot
+      tags:
+        - bukti
+  - id: harga-melonjak
+    title: Harga yang melonjak
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan id lot, barang, dan penawaran tertinggi untuk lot yang penawaran tertingginya LEBIH DARI
+      3 kali harga_awal.
+    concepts:
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - lot
+      - penawaran
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT l.id, l.barang, MAX(p.jumlah) AS akhir
+        FROM lot AS l
+        JOIN penawaran AS p ON p.lot_id = l.id
+        GROUP BY l.id, l.barang, l.harga_awal
+        HAVING MAX(p.jumlah) > 3 * l.harga_awal;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT l.id, l.barang, MAX(p.jumlah) AS akhir FROM lot AS l JOIN penawaran AS p ON p.lot_id = l.id GROUP
+            BY l.id, l.barang, l.harga_awal
+          message: Semua lot masih tampil. Bandingkan harga akhir dengan harga awalnya di HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu kelompok per lot, lalu bandingkan angka tertingginya dengan harga pembuka.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY` lot dan `HAVING MAX(p.jumlah) > 3 * l.harga_awal`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT l.id, l.barang, MAX(p.jumlah) AS akhir
+          FROM lot AS l
+          JOIN penawaran AS p ON p.lot_id = ____
+          GROUP BY l.id, l.barang, l.harga_awal
+          HAVING ____ > 3 * ____;
+      - level: 4
+        kind: solution
+        body: "- `HAVING` boleh membandingkan hasil hitungan dengan kolom yang ikut dikelompokkan."
+        insertSql: |-
+          SELECT l.id, l.barang, MAX(p.jumlah) AS akhir
+          FROM lot AS l
+          JOIN penawaran AS p ON p.lot_id = l.id
+          GROUP BY l.id, l.barang, l.harga_awal
+          HAVING MAX(p.jumlah) > 3 * l.harga_awal;
+    onComplete: Empat lot. Persis empat benda museum yang hilang.
+    suggestNote:
+      title: Lot yang harganya melonjak
+      tags:
+        - bukti
+  - id: tak-pernah-menang
+    title: Rajin menawar, tak pernah menang
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan nomor_peserta yang menawar 6 KALI ATAU LEBIH tetapi TIDAK PERNAH menjadi penawar
+      tertinggi di lot mana pun, beserta jumlah penawarannya.
+    concepts:
+      - subquery
+      - correlated-subquery
+      - group-by
+      - having
+      - in
+      - aggregate
+    relatedTables:
+      - penawaran
+    validator:
+      type: keyColumn
+      column: nomor_peserta
+      compare: set
+      solution: |-
+        SELECT nomor_peserta, COUNT(*) AS penawaran
+        FROM penawaran
+        WHERE nomor_peserta NOT IN (
+          SELECT p.nomor_peserta
+          FROM penawaran AS p
+          WHERE p.jumlah = (
+            SELECT MAX(x.jumlah) FROM penawaran AS x WHERE x.lot_id = p.lot_id
+          )
+        )
+        GROUP BY nomor_peserta
+        HAVING COUNT(*) >= 6;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nomor_peserta, COUNT(*) AS penawaran FROM penawaran GROUP BY nomor_peserta HAVING COUNT(*) >= 6
+          message: Pemenang sungguhan ikut tampil. Buang mereka dengan NOT IN.
+    hints:
+      - level: 1
+        kind: direction
+        body: Hasil langkah 1 adalah daftar pemenang. Kamu butuh kebalikannya.
+      - level: 2
+        kind: tables
+        body: "`WHERE nomor_peserta NOT IN ( langkah 1, satu kolom )`, lalu `GROUP BY` dan `HAVING`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nomor_peserta, COUNT(*) AS penawaran
+          FROM penawaran
+          WHERE nomor_peserta ____ (
+            SELECT p.nomor_peserta
+            FROM penawaran AS p
+            WHERE p.jumlah = (
+              SELECT MAX(x.jumlah) FROM penawaran AS x WHERE x.lot_id = p.lot_id
+            )
+          )
+          GROUP BY ____
+          HAVING COUNT(*) >= ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `NOT IN` membuang semua yang ada di daftar.
+          - Daftarnya dibuat oleh query langkah 1, cukup satu kolom.
+        insertSql: |-
+          SELECT nomor_peserta, COUNT(*) AS penawaran
+          FROM penawaran
+          WHERE nomor_peserta NOT IN (
+            SELECT p.nomor_peserta
+            FROM penawaran AS p
+            WHERE p.jumlah = (
+              SELECT MAX(x.jumlah) FROM penawaran AS x WHERE x.lot_id = p.lot_id
+            )
+          )
+          GROUP BY nomor_peserta
+          HAVING COUNT(*) >= 6;
+    onComplete: Empat peserta. Salah satunya Pak Suwarno, pensiunan yang selalu kehabisan uang.
+    suggestNote:
+      title: Peserta yang tak pernah menang
+      tags:
+        - bukti
+  - id: yang-mendaftarkan
+    title: Yang mendaftarkan mereka
+    story:
+      file: story/langkah-4.md
+    objective: Siapa staf yang mendaftarkan LEBIH DARI SATU peserta dari langkah 3? Tampilkan nama staf dan jumlah
+      pesertanya. (Beri nama hasil langkah 3 dengan WITH supaya mudah dibaca.)
+    concepts:
+      - cte
+      - join
+      - group-by
+      - having
+      - aggregate
+      - subquery
+      - correlated-subquery
+    relatedTables:
+      - penawaran
+      - peserta
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH pajangan AS (
+          SELECT nomor_peserta
+          FROM penawaran
+          WHERE nomor_peserta NOT IN (
+            SELECT p.nomor_peserta
+            FROM penawaran AS p
+            WHERE p.jumlah = (
+              SELECT MAX(x.jumlah) FROM penawaran AS x WHERE x.lot_id = p.lot_id
+            )
+          )
+          GROUP BY nomor_peserta
+          HAVING COUNT(*) >= 6
+        )
+        SELECT w.nama, COUNT(*) AS peserta
+        FROM pajangan AS j
+        JOIN peserta AS s ON s.nomor = j.nomor_peserta
+        JOIN penduduk AS w ON w.nik = s.nik_staf
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS peserta FROM peserta AS s JOIN penduduk AS w ON w.nik = s.nik_staf GROUP BY
+            w.nik, w.nama HAVING COUNT(*) > 1
+          message: Semua staf mendaftarkan banyak peserta. Batasi ke peserta dari langkah 3.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan keempat peserta tadi ke staf yang mendaftarkannya, lalu hitung.
+      - level: 2
+        kind: tables
+        body: "`WITH pajangan AS (langkah 3)`, lalu `JOIN peserta` dan `JOIN penduduk` lewat `nik_staf`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH pajangan AS (
+            SELECT nomor_peserta
+            FROM penawaran
+            WHERE nomor_peserta NOT IN (
+              SELECT p.nomor_peserta
+              FROM penawaran AS p
+              WHERE p.jumlah = (
+                SELECT MAX(x.jumlah) FROM penawaran AS x WHERE x.lot_id = p.lot_id
+              )
+            )
+            GROUP BY nomor_peserta
+            HAVING COUNT(*) >= 6
+          )
+          SELECT w.nama, COUNT(*) AS peserta
+          FROM pajangan AS j
+          JOIN peserta AS s ON s.nomor = ____
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: "- `WITH nama AS (...)` memberi nama pada sebuah query, lalu dipakai seperti sheet."
+        insertSql: |-
+          WITH pajangan AS (
+            SELECT nomor_peserta
+            FROM penawaran
+            WHERE nomor_peserta NOT IN (
+              SELECT p.nomor_peserta
+              FROM penawaran AS p
+              WHERE p.jumlah = (
+                SELECT MAX(x.jumlah) FROM penawaran AS x WHERE x.lot_id = p.lot_id
+              )
+            )
+            GROUP BY nomor_peserta
+            HAVING COUNT(*) >= 6
+          )
+          SELECT w.nama, COUNT(*) AS peserta
+          FROM pajangan AS j
+          JOIN peserta AS s ON s.nomor = j.nomor_peserta
+          JOIN penduduk AS w ON w.nik = s.nik_staf
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) > 1;
+    onComplete: Pak Suwarno didaftarkan staf lain. Ketiga penawar pajangan didaftarkan orang yang memegang palunya.
+    suggestNote:
+      title: Staf yang mendaftarkan penawar pajangan
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Bertha Nainggolan
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Suwarno Hadisiswoyo
+      note: Pak Suwarno sungguh ingin membeli, tapi uang pensiunnya selalu kalah. Ia didaftarkan staf yang berbeda.
+    - name: Rangga Aditya
+      note: Rangga mendaftarkan Pak Suwarno, peserta sungguhan yang kurang beruntung.
+    - name: Christine Halim
+      note: Peserta yang didaftarkan Christine wajar semua; ada yang menang, ada yang berhenti menawar.
+  defaultWrongNote: Orang ini tidak mendaftarkan para penawar yang tak pernah menang itu.
+  arrest:
+    scene: penangkapan-lelang-tanpa-lawan
+    subtitle: Ia memegang palu, dan juga tangan yang menawar.
+    epilogue:
+      file: story/epilog.md

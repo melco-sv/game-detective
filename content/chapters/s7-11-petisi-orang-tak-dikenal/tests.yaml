@@ -1,0 +1,66 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  hasil-petisi:
+    pass:
+      - |-
+        SELECT pilihan, COUNT(*) AS jumlah
+        FROM petisi
+        GROUP BY pilihan;
+    fail:
+      - SELECT pengumpul_id, COUNT(*) AS jumlah FROM petisi GROUP BY pengumpul_id
+    expectMistake:
+      - sql: SELECT pengumpul_id, COUNT(*) AS jumlah FROM petisi GROUP BY pengumpul_id
+        mistake: 0
+  tak-terdaftar:
+    pass:
+      - |-
+        SELECT p.id, p.nama, p.pengumpul_id
+        FROM petisi AS p
+        LEFT JOIN penduduk AS w ON w.nik = p.nik
+        WHERE w.nik IS NULL;
+      - SELECT id, nama, pengumpul_id FROM petisi WHERE nik NOT IN (SELECT nik FROM penduduk)
+    fail:
+      - SELECT p.id, p.nama, p.pengumpul_id FROM petisi AS p JOIN penduduk AS w ON w.nik = p.nik
+      - SELECT p.id, p.nama, p.pengumpul_id FROM petisi AS p LEFT JOIN penduduk AS w ON w.nik = p.nik
+    expectMistake:
+      - sql: SELECT p.id, p.nama, p.pengumpul_id FROM petisi AS p JOIN penduduk AS w ON w.nik = p.nik
+        mistake: 0
+      - sql: SELECT p.id, p.nama, p.pengumpul_id FROM petisi AS p LEFT JOIN penduduk AS w ON w.nik = p.nik
+        mistake: 1
+  berulang:
+    pass:
+      - |-
+        SELECT nik, COUNT(*) AS jumlah
+        FROM petisi
+        GROUP BY nik
+        HAVING COUNT(*) > 1;
+    fail:
+      - SELECT nama, COUNT(*) AS jumlah FROM petisi GROUP BY nama HAVING COUNT(*) > 1
+    expectMistake:
+      - sql: SELECT nama, COUNT(*) AS jumlah FROM petisi GROUP BY nama HAVING COUNT(*) > 1
+        mistake: 0
+  pengumpul-palsu:
+    pass:
+      - |-
+        SELECT g.nama, COUNT(*) AS palsu
+        FROM petisi AS p
+        LEFT JOIN penduduk AS w ON w.nik = p.nik
+        JOIN pengumpul AS g ON g.id = p.pengumpul_id
+        WHERE w.nik IS NULL
+        GROUP BY g.id, g.nama
+        ORDER BY palsu DESC
+        LIMIT 1;
+    fail:
+      - SELECT g.nama, COUNT(*) AS palsu FROM petisi AS p LEFT JOIN penduduk AS w ON w.nik = p.nik JOIN pengumpul AS g ON g.id = p.pengumpul_id WHERE w.nik IS NULL GROUP BY g.id, g.nama ORDER BY palsu LIMIT 1
+    expectMistake:
+      - sql: SELECT g.nama, COUNT(*) AS palsu FROM petisi AS p LEFT JOIN penduduk AS w ON w.nik = p.nik JOIN pengumpul AS g ON g.id = p.pengumpul_id WHERE w.nik IS NULL GROUP BY g.id, g.nama ORDER BY palsu LIMIT 1
+        mistake: 0
+report:
+  pass:
+    - Lilis Marlina
+    - "  LILIS MARLINA "
+  fail:
+    - Marsudi Hartanto
+    - Rukmini Lestari
+    - Teguh Prayoga
+    - Lilis

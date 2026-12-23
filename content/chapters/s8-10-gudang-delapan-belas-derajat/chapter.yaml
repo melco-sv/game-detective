@@ -1,0 +1,430 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch10-gudang-delapan-belas-derajat
+slug: gudang-delapan-belas-derajat
+season: 8
+order: 10
+version: 1.0.0
+locale: id-ID
+title: Gudang Delapan Belas Derajat
+tagline: Perabot bekas tidak butuh pendingin.
+synopsis: Dua belas unit gudang sewa, satu di antaranya menyimpan koleksi curian. Sensor suhu dan jam pintunya
+  lebih jujur daripada kontrak sewanya.
+difficulty: menengah
+estimatedMinutes: 24
+concepts:
+  - group-by
+  - having
+  - aggregate
+  - between
+  - date-time
+  - case
+  - subquery
+  - in
+  - join
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Pelabuhan Lama
+  date: 2027-03-29
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_unit.sql
+    - seed/03_sensor.sql
+    - seed/04_akses.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: unit
+      label: Unit Gudang
+      icon: peta
+      description: Unit gudang dan penyewanya.
+      columns:
+        - name: kode
+          type: TEXT
+          key: PK
+          description: Kode unit
+        - name: nik_penyewa
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penyewa
+        - name: isi
+          type: TEXT
+          description: Isi menurut kontrak sewa
+    - name: sensor
+      label: Sensor Suhu
+      icon: dokumen
+      description: Suhu tiap unit, enam kali sehari.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: unit
+          type: TEXT
+          key: FK
+          references: unit.kode
+          description: Kode unit
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: suhu
+          type: REAL
+          description: Derajat Celsius
+    - name: akses
+      label: Log Pintu Unit
+      icon: kamera
+      description: Pembukaan pintu unit.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor log
+        - name: unit
+          type: TEXT
+          key: FK
+          references: unit.kode
+          description: Kode unit
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK yang membuka
+briefing:
+  file: story/briefing.md
+steps:
+  - id: rata-rata-suhu
+    title: Rata-rata delapan belas
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan unit dan rata-rata suhunya, hanya untuk unit yang rata-ratanya ANTARA 17 dan 19 derajat.
+    concepts:
+      - group-by
+      - having
+      - aggregate
+      - between
+    relatedTables:
+      - sensor
+    validator:
+      type: keyColumn
+      column: unit
+      compare: set
+      solution: |-
+        SELECT unit, AVG(suhu) AS rata
+        FROM sensor
+        GROUP BY unit
+        HAVING AVG(suhu) BETWEEN 17 AND 19;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT unit, AVG(suhu) AS rata FROM sensor GROUP BY unit
+          message: Semua unit masih tampil. Saring rata-ratanya dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Hitung rata-rata per unit, lalu saring rata-ratanya.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY unit` dan `HAVING AVG(suhu) BETWEEN 17 AND 19`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT unit, AVG(suhu) AS rata
+          FROM sensor
+          GROUP BY ____
+          HAVING ____ BETWEEN 17 AND 19;
+      - level: 4
+        kind: solution
+        body: |-
+          - `AVG` menghitung rata-rata.
+          - `BETWEEN` bisa dipakai untuk hasil hitungan di `HAVING`.
+        insertSql: |-
+          SELECT unit, AVG(suhu) AS rata
+          FROM sensor
+          GROUP BY unit
+          HAVING AVG(suhu) BETWEEN 17 AND 19;
+    onComplete: "Empat unit. Tapi rata-rata bisa menipu: panas di siang hari, dingin di malam hari, rata-ratanya
+      tetap delapan belas."
+    suggestNote:
+      title: Unit bersuhu rata-rata 18
+      tags:
+        - bukti
+  - id: suhu-stabil
+    title: Tidak lebih, tidak kurang
+    story:
+      file: story/langkah-2.md
+    objective: "Dari unit yang rata-ratanya antara 17 dan 19, tampilkan yang selisih suhu tertinggi dan
+      terendahnya TIDAK LEBIH DARI 1 derajat. Kolom: unit dan selisihnya."
+    concepts:
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - sensor
+    validator:
+      type: keyColumn
+      column: unit
+      compare: set
+      solution: |-
+        SELECT unit, MAX(suhu) - MIN(suhu) AS selisih
+        FROM sensor
+        GROUP BY unit
+        HAVING AVG(suhu) BETWEEN 17 AND 19
+           AND MAX(suhu) - MIN(suhu) <= 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT unit, MAX(suhu) - MIN(suhu) AS selisih FROM sensor GROUP BY unit HAVING AVG(suhu) BETWEEN 17 AND
+            19
+          message: "Unit bibit tanaman masih ikut: siang panas, malam dingin. Batasi selisihnya."
+    hints:
+      - level: 1
+        kind: direction
+        body: Dua syarat untuk kelompok yang sama.
+      - level: 2
+        kind: tables
+        body: Tambahkan `AND MAX(suhu) - MIN(suhu) <= 1` di `HAVING`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT unit, ____ AS selisih
+          FROM sensor
+          GROUP BY unit
+          HAVING AVG(suhu) BETWEEN 17 AND 19
+             AND ____ <= 1;
+      - level: 4
+        kind: solution
+        body: "- `HAVING` boleh berisi beberapa syarat yang digabung `AND`."
+        insertSql: |-
+          SELECT unit, MAX(suhu) - MIN(suhu) AS selisih
+          FROM sensor
+          GROUP BY unit
+          HAVING AVG(suhu) BETWEEN 17 AND 19
+             AND MAX(suhu) - MIN(suhu) <= 1;
+    onComplete: Tiga unit dijaga seteliti itu.
+    suggestNote:
+      title: Unit bersuhu stabil
+      tags:
+        - bukti
+  - id: dini-hari
+    title: Pengunjung dini hari
+    story:
+      file: story/langkah-3.md
+    objective: Untuk tiap unit, hitung berapa kali pintunya dibuka antara pukul 00 dan 04 (jam 0 sampai 4).
+      Tampilkan unit dan jumlahnya, hanya yang 3 KALI ATAU LEBIH.
+    concepts:
+      - date-time
+      - case
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - akses
+    validator:
+      type: keyColumn
+      column: unit
+      compare: set
+      solution: |-
+        SELECT unit,
+               SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) <= 4 THEN 1 ELSE 0 END) AS dini_hari
+        FROM akses
+        GROUP BY unit
+        HAVING dini_hari >= 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT unit, COUNT(*) AS dini_hari FROM akses GROUP BY unit HAVING COUNT(*) >= 3
+          message: Kunjungan siang hari ikut terhitung. Ambil jamnya dengan strftime('%H', waktu).
+    hints:
+      - level: 1
+        kind: direction
+        body: Ambil jamnya dari kolom waktu, lalu hitung hanya yang dini hari.
+      - level: 2
+        kind: tables
+        body: "`strftime('%H', waktu)` menghasilkan jam. Hitung dengan `SUM(CASE WHEN ... THEN 1 ELSE 0 END)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT unit,
+                 SUM(CASE WHEN CAST(strftime('____', waktu) AS INTEGER) ____ THEN 1 ELSE 0 END) AS dini_hari
+          FROM akses
+          GROUP BY unit
+          HAVING dini_hari >= ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `strftime('%H', waktu)` mengambil jam sebagai teks dua angka; `CAST` mengubahnya menjadi angka.
+          - Cara lain: saring dulu dengan `WHERE time(waktu) < '05:00'`.
+        insertSql: |-
+          SELECT unit,
+                 SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) <= 4 THEN 1 ELSE 0 END) AS dini_hari
+          FROM akses
+          GROUP BY unit
+          HAVING dini_hari >= 3;
+    onComplete: Dua unit. Salah satunya gudang ikan, yang memang bongkar muat sebelum subuh.
+    suggestNote:
+      title: Unit yang dibuka dini hari
+      tags:
+        - bukti
+  - id: satu-pintu
+    title: Satu pintu
+    story:
+      file: story/langkah-4.md
+    objective: Tampilkan kode unit, nama penyewa, dan isi menurut kontrak untuk unit yang suhunya stabil (langkah
+      2) DAN dibuka dini hari 3 kali atau lebih (langkah 3).
+    concepts:
+      - subquery
+      - in
+      - join
+      - date-time
+    relatedTables:
+      - unit
+      - sensor
+      - akses
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT u.kode, w.nama, u.isi
+        FROM unit AS u
+        JOIN penduduk AS w ON w.nik = u.nik_penyewa
+        WHERE u.kode IN (
+            SELECT unit FROM sensor
+            GROUP BY unit
+            HAVING AVG(suhu) BETWEEN 17 AND 19
+               AND MAX(suhu) - MIN(suhu) <= 1
+          )
+          AND u.kode IN (
+            SELECT unit FROM akses
+            WHERE time(waktu) < '05:00'
+            GROUP BY unit
+            HAVING COUNT(*) >= 3
+          );
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT u.kode, w.nama, u.isi FROM unit AS u JOIN penduduk AS w ON w.nik = u.nik_penyewa WHERE u.kode IN
+            (SELECT unit FROM sensor GROUP BY unit HAVING AVG(suhu) BETWEEN 17 AND 19 AND MAX(suhu) -
+            MIN(suhu) <= 1)
+          message: Tiga unit, termasuk gudang obat dan minuman yang memang butuh pendingin. Tambahkan syarat dini hari.
+    hints:
+      - level: 1
+        kind: direction
+        body: Dua daftar unit dari dua langkah sebelumnya, dan kamu butuh yang ada di keduanya.
+      - level: 2
+        kind: tables
+        body: Dua syarat `u.kode IN (SELECT unit ...)`, digabung `AND`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT u.kode, w.nama, u.isi
+          FROM unit AS u
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE u.kode IN (
+              SELECT unit FROM sensor
+              GROUP BY unit
+              HAVING AVG(suhu) BETWEEN 17 AND 19
+                 AND MAX(suhu) - MIN(suhu) <= ____
+            )
+            AND u.kode IN (
+              SELECT unit FROM akses
+              WHERE time(waktu) < '____'
+              GROUP BY unit
+              HAVING COUNT(*) >= 3
+            );
+      - level: 4
+        kind: solution
+        body: "- Setiap subquery menghasilkan satu daftar kode unit."
+        insertSql: |-
+          SELECT u.kode, w.nama, u.isi
+          FROM unit AS u
+          JOIN penduduk AS w ON w.nik = u.nik_penyewa
+          WHERE u.kode IN (
+              SELECT unit FROM sensor
+              GROUP BY unit
+              HAVING AVG(suhu) BETWEEN 17 AND 19
+                 AND MAX(suhu) - MIN(suhu) <= 1
+            )
+            AND u.kode IN (
+              SELECT unit FROM akses
+              WHERE time(waktu) < '05:00'
+              GROUP BY unit
+              HAVING COUNT(*) >= 3
+            );
+    onComplete: "Isi menurut kontrak: perabot bekas. Bayu menuliskan nomornya di surat izin."
+    suggestNote:
+      title: Unit penyimpanan koleksi
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Valentinus Kurniadi
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Diah Permatasari
+      note: Bu Diah menyimpan obat yang memang harus dingin, dan hanya datang di jam kerja.
+    - name: Robert Tanoto
+      note: Pak Robert menyimpan minuman botol. Ia hanya sekali datang lewat tengah malam.
+    - name: Mahmud Effendi
+      note: Pak Mahmud datang sebelum subuh untuk bongkar muat ikan. Suhu gudangnya jauh di bawah nol.
+  defaultWrongNote: "Unit orang ini tidak memenuhi keduanya: suhu stabil 18 derajat dan sering dibuka dini hari."
+  arrest:
+    scene: penangkapan-gudang-delapan-belas-derajat
+    subtitle: Ia menjaga barang curian lebih baik daripada museumnya.
+    epilogue:
+      file: story/epilog.md

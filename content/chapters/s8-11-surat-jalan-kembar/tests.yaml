@@ -1,0 +1,79 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  nomor-rapi:
+    pass:
+      - |-
+        SELECT UPPER(TRIM(no_surat)) AS nomor, COUNT(*) AS jumlah
+        FROM surat_jalan
+        GROUP BY nomor
+        HAVING COUNT(*) > 1;
+    fail:
+      - SELECT UPPER(no_surat) AS nomor, COUNT(*) AS jumlah FROM surat_jalan GROUP BY nomor HAVING COUNT(*) > 1
+      - SELECT TRIM(no_surat) AS nomor, COUNT(*) AS jumlah FROM surat_jalan GROUP BY nomor HAVING COUNT(*) > 1
+    expectMistake:
+      - sql: SELECT UPPER(no_surat) AS nomor, COUNT(*) AS jumlah FROM surat_jalan GROUP BY nomor HAVING COUNT(*) > 1
+        mistake: 0
+      - sql: SELECT TRIM(no_surat) AS nomor, COUNT(*) AS jumlah FROM surat_jalan GROUP BY nomor HAVING COUNT(*) > 1
+        mistake: 1
+  berat-berbeda:
+    pass:
+      - |-
+        SELECT a.id, b.id, b.berat_kg - a.berat_kg AS selisih
+        FROM surat_jalan AS a
+        JOIN surat_jalan AS b
+          ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+         AND a.id < b.id
+        WHERE b.berat_kg <> a.berat_kg;
+    fail:
+      - SELECT a.id, b.id, b.berat_kg - a.berat_kg AS selisih FROM surat_jalan AS a JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id
+      - SELECT a.id, b.id, b.berat_kg - a.berat_kg AS selisih FROM surat_jalan AS a JOIN surat_jalan AS b ON b.no_surat = a.no_surat AND a.id < b.id WHERE b.berat_kg <> a.berat_kg
+    expectMistake:
+      - sql: SELECT a.id, b.id, b.berat_kg - a.berat_kg AS selisih FROM surat_jalan AS a JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id
+        mistake: 0
+      - sql: SELECT a.id, b.id, b.berat_kg - a.berat_kg AS selisih FROM surat_jalan AS a JOIN surat_jalan AS b ON b.no_surat = a.no_surat AND a.id < b.id WHERE b.berat_kg <> a.berat_kg
+        mistake: 1
+  dua-petugas:
+    pass:
+      - |-
+        SELECT UPPER(TRIM(a.no_surat)) AS nomor, pertama.nama AS petugas_pertama, kedua.nama AS petugas_kedua
+        FROM surat_jalan AS a
+        JOIN surat_jalan AS b
+          ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+         AND a.id < b.id
+        JOIN penduduk AS pertama ON pertama.nik = a.nik_petugas
+        JOIN penduduk AS kedua ON kedua.nik = b.nik_petugas
+        WHERE b.berat_kg <> a.berat_kg;
+    fail:
+      - SELECT UPPER(TRIM(a.no_surat)) AS nomor, w.nama AS petugas_pertama, w.nama AS petugas_kedua FROM surat_jalan AS a JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id JOIN penduduk AS w ON w.nik = a.nik_petugas WHERE b.berat_kg <> a.berat_kg
+    expectMistake:
+      - sql: SELECT UPPER(TRIM(a.no_surat)) AS nomor, w.nama AS petugas_pertama, w.nama AS petugas_kedua FROM surat_jalan AS a JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id JOIN penduduk AS w ON w.nik = a.nik_petugas WHERE b.berat_kg <> a.berat_kg
+        mistake: 0
+  yang-mengulang:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS surat, SUM(b.berat_kg - a.berat_kg) AS total_selisih
+        FROM surat_jalan AS a
+        JOIN surat_jalan AS b
+          ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat))
+         AND a.id < b.id
+        JOIN penduduk AS w ON w.nik = b.nik_petugas
+        WHERE b.berat_kg <> a.berat_kg
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    fail:
+      - SELECT w.nama, COUNT(*) AS surat, SUM(b.berat_kg - a.berat_kg) AS total_selisih FROM surat_jalan AS a JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id JOIN penduduk AS w ON w.nik = a.nik_petugas WHERE b.berat_kg <> a.berat_kg GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+      - SELECT w.nama, COUNT(*) AS surat, SUM(b.berat_kg - a.berat_kg) AS total_selisih FROM surat_jalan AS a JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id JOIN penduduk AS w ON w.nik = b.nik_petugas WHERE b.berat_kg <> a.berat_kg GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS surat, SUM(b.berat_kg - a.berat_kg) AS total_selisih FROM surat_jalan AS a JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id JOIN penduduk AS w ON w.nik = a.nik_petugas WHERE b.berat_kg <> a.berat_kg GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+        mistake: 0
+      - sql: SELECT w.nama, COUNT(*) AS surat, SUM(b.berat_kg - a.berat_kg) AS total_selisih FROM surat_jalan AS a JOIN surat_jalan AS b ON UPPER(TRIM(b.no_surat)) = UPPER(TRIM(a.no_surat)) AND a.id < b.id JOIN penduduk AS w ON w.nik = b.nik_petugas WHERE b.berat_kg <> a.berat_kg GROUP BY w.nik, w.nama
+        mistake: 1
+report:
+  pass:
+    - Edwin Manuputty
+    - "  EDWIN MANUPUTTY "
+  fail:
+    - Wahidah Nasution
+    - Ignas Tukan
+    - Sri Mulyanti
+    - Edwin

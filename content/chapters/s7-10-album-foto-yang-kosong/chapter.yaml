@@ -1,0 +1,404 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch10-album-foto-yang-kosong
+slug: album-foto-yang-kosong
+season: 7
+order: 10
+version: 1.0.0
+locale: id-ID
+title: Album Foto yang Kosong
+tagline: Tiga kali ke ruang arsip dalam satu malam.
+synopsis: Foto-foto festival tahun 1952 lenyap dari ruang arsip penginapan kampung. Kode kartu kamar menyimpan
+  nomor kamar di tengahnya, kalau kita tahu cara memotongnya.
+difficulty: pemula
+estimatedMinutes: 14
+concepts:
+  - where
+  - string-fn
+  - between
+  - join
+  - distinct
+  - group-by
+  - having
+  - aggregate
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-02-01
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_tamu.sql
+    - seed/03_log_pintu.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: tamu
+      label: Buku Tamu Penginapan
+      icon: buku
+      description: Tamu Penginapan Teratai.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: kamar
+          type: TEXT
+          description: Nomor kamar, dua angka ('01' sampai '09')
+        - name: nama
+          type: TEXT
+          description: Nama tamu
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK tamu
+        - name: masuk
+          type: TEXT
+          description: Tanggal masuk (YYYY-MM-DD)
+        - name: keluar
+          type: TEXT
+          description: Tanggal keluar (YYYY-MM-DD)
+    - name: log_pintu
+      label: Log Pintu
+      icon: kamera
+      description: Pintu penginapan yang dibuka dengan kartu kamar.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor log
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: pintu
+          type: TEXT
+          description: Pintu yang dibuka
+        - name: kode_kartu
+          type: TEXT
+          description: K-<nomor kamar>-<kartu>, mis. K-07-A
+briefing:
+  file: story/briefing.md
+steps:
+  - id: tamu-semalam
+    title: Menginap semalam
+    story:
+      file: story/langkah-1.md
+    objective: Siapa yang menginap pada malam 2027-01-31? Mereka masuk pada atau sebelum tanggal itu, dan keluar
+      SETELAH tanggal itu. Tampilkan kamar, nama, dan nik.
+    concepts:
+      - where
+    relatedTables:
+      - tamu
+    validator:
+      type: keyColumn
+      column: nik
+      compare: set
+      solution: |-
+        SELECT kamar, nama, nik
+        FROM tamu
+        WHERE masuk <= '2027-01-31'
+          AND keluar > '2027-01-31';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT kamar, nama, nik FROM tamu WHERE masuk = '2027-01-31'
+          message: Tamu yang sudah datang beberapa hari sebelumnya terlewat. Pakai <=.
+        - sql: SELECT kamar, nama, nik FROM tamu WHERE masuk <= '2027-01-31' AND keluar >= '2027-01-31'
+          message: Tamu yang pulang siang itu ikut tampil. Mereka tidak tidur di sana malamnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Pikirkan dua syarat: sudah datang, dan belum pulang."
+      - level: 2
+        kind: tables
+        body: "Sheet `tamu`: bandingkan `masuk` dan `keluar` dengan tanggal malam itu."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT kamar, nama, nik
+          FROM tamu
+          WHERE masuk ____ '2027-01-31'
+            AND keluar ____ '2027-01-31';
+      - level: 4
+        kind: solution
+        body: |-
+          - `<=` berarti lebih kecil atau sama dengan.
+          - Tanggal `YYYY-MM-DD` bisa dibandingkan langsung.
+        insertSql: |-
+          SELECT kamar, nama, nik
+          FROM tamu
+          WHERE masuk <= '2027-01-31'
+            AND keluar > '2027-01-31';
+    onComplete: Enam kamar terisi malam itu.
+    suggestNote:
+      title: Tamu malam 31 Januari
+      tags:
+        - bukti
+  - id: potong-kode
+    title: Memotong kode kartu
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan waktu dan nomor kamar (dua angka di tengah kode_kartu) untuk pintu 'Ruang Arsip' antara
+      '2027-01-31 21:00' dan '2027-02-01 05:00'.
+    concepts:
+      - string-fn
+      - between
+      - where
+    relatedTables:
+      - log_pintu
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT waktu, substr(kode_kartu, 3, 2) AS kamar
+        FROM log_pintu
+        WHERE pintu = 'Ruang Arsip'
+          AND waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00';
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT waktu, kode_kartu AS kamar FROM log_pintu WHERE pintu = 'Ruang Arsip' AND waktu BETWEEN
+            '2027-01-31 21:00' AND '2027-02-01 05:00'
+          message: Kodenya masih utuh. Potong bagian tengahnya dengan substr.
+        - sql: SELECT waktu, substr(kode_kartu, 1, 2) AS kamar FROM log_pintu WHERE pintu = 'Ruang Arsip' AND waktu
+            BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+          message: Itu dua huruf pertama, 'K-'. Nomor kamar mulai dari huruf ketiga.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Hitung huruf pada K-07-A: nomor kamarnya mulai dari huruf keberapa?"
+      - level: 2
+        kind: tables
+        body: "`substr(kode_kartu, 3, 2)` pada sheet `log_pintu`, lalu saring pintu dan waktunya."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT waktu, substr(kode_kartu, ____, ____) AS kamar
+          FROM log_pintu
+          WHERE pintu = 'Ruang Arsip'
+            AND waktu BETWEEN '____' AND '____';
+      - level: 4
+        kind: solution
+        body: "- `substr(teks, 3, 2)` mulai dari huruf ketiga, sepanjang dua huruf."
+        insertSql: |-
+          SELECT waktu, substr(kode_kartu, 3, 2) AS kamar
+          FROM log_pintu
+          WHERE pintu = 'Ruang Arsip'
+            AND waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00';
+    onComplete: Lima kali dibuka, dari tiga kamar. Nomor 09 muncul berulang.
+    suggestNote:
+      title: Kamar yang membuka ruang arsip
+      tags:
+        - bukti
+  - id: tiga-tamu
+    title: Tiga tamu
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan nama (tanpa pengulangan) tamu yang membuka 'Ruang Arsip' malam itu. Sambungkan potongan
+      kode dengan kamar, dan pertahankan syarat menginap dari langkah 1.
+    concepts:
+      - join
+      - string-fn
+      - between
+      - distinct
+    relatedTables:
+      - log_pintu
+      - tamu
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT DISTINCT t.nama
+        FROM log_pintu AS l
+        JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2)
+        WHERE l.pintu = 'Ruang Arsip'
+          AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+          AND t.masuk <= '2027-01-31'
+          AND t.keluar > '2027-01-31';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT DISTINCT t.nama FROM log_pintu AS l JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2) WHERE
+            l.pintu = 'Ruang Arsip' AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+          message: Tamu lama di kamar yang sama ikut tertuduh. Tambahkan syarat menginap malam itu.
+    hints:
+      - level: 1
+        kind: direction
+        body: JOIN tidak harus memakai kolom utuh. Potongan teks pun bisa dicocokkan.
+      - level: 2
+        kind: tables
+        body: "`JOIN tamu ON t.kamar = substr(l.kode_kartu, 3, 2)`, lalu syarat dari langkah 1 dan 2."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT DISTINCT t.nama
+          FROM log_pintu AS l
+          JOIN tamu AS t ON t.kamar = ____
+          WHERE l.pintu = 'Ruang Arsip'
+            AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+            AND t.masuk <= '____'
+            AND t.keluar > '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - Fungsi seperti `substr` boleh dipakai di dalam `ON`.
+          - Syarat tanggal membuang tamu lama yang pernah memakai kamar itu.
+        insertSql: |-
+          SELECT DISTINCT t.nama
+          FROM log_pintu AS l
+          JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2)
+          WHERE l.pintu = 'Ruang Arsip'
+            AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+            AND t.masuk <= '2027-01-31'
+            AND t.keluar > '2027-01-31';
+    onComplete: Seorang dosen sejarah, seorang karyawan, dan seorang fotografer.
+    suggestNote:
+      title: Tamu yang masuk ruang arsip
+      tags:
+        - bukti
+  - id: berkali-kali
+    title: Bolak-balik
+    story:
+      file: story/langkah-4.md
+    objective: Dari ketiga tamu itu, siapa yang membuka 'Ruang Arsip' LEBIH DARI SEKALI malam itu? Tampilkan nama
+      dan berapa kali.
+    concepts:
+      - join
+      - string-fn
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - log_pintu
+      - tamu
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT t.nama, COUNT(*) AS kali
+        FROM log_pintu AS l
+        JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2)
+        WHERE l.pintu = 'Ruang Arsip'
+          AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+          AND t.masuk <= '2027-01-31'
+          AND t.keluar > '2027-01-31'
+        GROUP BY t.nama
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT t.nama, COUNT(*) AS kali FROM log_pintu AS l JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3,
+            2) WHERE l.pintu = 'Ruang Arsip' AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00' AND
+            t.masuk <= '2027-01-31' AND t.keluar > '2027-01-31' GROUP BY t.nama
+          message: Yang masuk sekali ikut tampil. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan per nama, hitung, lalu saring hitungannya.
+      - level: 2
+        kind: tables
+        body: Ganti `DISTINCT` dengan `GROUP BY t.nama`, lalu `HAVING COUNT(*) > 1`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT t.nama, COUNT(*) AS kali
+          FROM log_pintu AS l
+          JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2)
+          WHERE l.pintu = 'Ruang Arsip'
+            AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+            AND t.masuk <= '2027-01-31'
+            AND t.keluar > '2027-01-31'
+          GROUP BY ____
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: "- `HAVING` menyaring kelompok, seperti di kasus parkir."
+        insertSql: |-
+          SELECT t.nama, COUNT(*) AS kali
+          FROM log_pintu AS l
+          JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2)
+          WHERE l.pintu = 'Ruang Arsip'
+            AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+            AND t.masuk <= '2027-01-31'
+            AND t.keluar > '2027-01-31'
+          GROUP BY t.nama
+          HAVING COUNT(*) > 1;
+    onComplete: Tiga kali sebelum subuh, dan ia membawa kamera.
+    suggestNote:
+      title: Tamu yang bolak-balik ke arsip
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Surya Dinata
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Hendrawati Soebroto
+      note: Bu Hendrawati melihat album itu pukul sembilan ditemani pemilik penginapan. Setelah itu ia tidak
+        kembali.
+    - name: Yance Rumaropen
+      note: Yance hanya sekali membuka pintu itu karena mencari toilet.
+    - name: Fajar Nugroho
+      note: Fajar memang pernah menempati kamar 09, tapi ia sudah pulang siang harinya.
+  defaultWrongNote: Orang ini tidak berulang kali membuka ruang arsip pada malam 31 Januari.
+  arrest:
+    scene: penangkapan-album-foto-yang-kosong
+    subtitle: Seorang fotografer yang datang untuk menghapus foto.
+    epilogue:
+      file: story/epilog.md

@@ -197,7 +197,6 @@ function seedSql(t: TableDef): string {
 }
 
 export function writeLevel(level: LevelDef, verbose: boolean): void {
-  if (level.chapters.length !== 8) throw new Error(`Level season ${level.season} harus 8 bab, ada ${level.chapters.length}.`);
   level.chapters.forEach((c, i) => writeChapter(level, c, i + 1, verbose));
 }
 

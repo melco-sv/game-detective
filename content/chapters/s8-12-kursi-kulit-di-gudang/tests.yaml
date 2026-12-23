@@ -1,0 +1,97 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  membayar-ketiganya:
+    pass:
+      - |-
+        SELECT w.nama, SUM(p.jumlah) AS total
+        FROM pembayaran AS p
+        JOIN tersangka AS s ON s.nik = p.nik_penerima
+        JOIN penduduk AS w ON w.nik = p.nik_pengirim
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT p.nik_penerima) = 3;
+    fail:
+      - SELECT w.nama, SUM(p.jumlah) AS total FROM pembayaran AS p JOIN tersangka AS s ON s.nik = p.nik_penerima JOIN penduduk AS w ON w.nik = p.nik_pengirim GROUP BY w.nik, w.nama HAVING COUNT(*) >= 1
+    expectMistake:
+      - sql: SELECT w.nama, SUM(p.jumlah) AS total FROM pembayaran AS p JOIN tersangka AS s ON s.nik = p.nik_penerima JOIN penduduk AS w ON w.nik = p.nik_pengirim GROUP BY w.nik, w.nama HAVING COUNT(*) >= 1
+        mistake: 0
+  sehari-setelah:
+    pass:
+      - |-
+        WITH hari_periksa AS (
+          SELECT date(tanggal, '+1 day') AS tgl
+          FROM lelang
+        )
+        SELECT w.nama, COUNT(DISTINCT h.tgl) AS hari
+        FROM hari_periksa AS h
+        JOIN pintu_gudang AS g ON date(g.waktu) = h.tgl
+        JOIN penduduk AS w ON w.nik = g.nik
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT h.tgl) = (SELECT COUNT(*) FROM lelang);
+    fail:
+      - WITH hari_periksa AS (SELECT date(tanggal, '+1 day') AS tgl FROM lelang) SELECT w.nama, COUNT(DISTINCT h.tgl) AS hari FROM hari_periksa AS h JOIN pintu_gudang AS g ON date(g.waktu) = h.tgl JOIN penduduk AS w ON w.nik = g.nik GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: WITH hari_periksa AS (SELECT date(tanggal, '+1 day') AS tgl FROM lelang) SELECT w.nama, COUNT(DISTINCT h.tgl) AS hari FROM hari_periksa AS h JOIN pintu_gudang AS g ON date(g.waktu) = h.tgl JOIN penduduk AS w ON w.nik = g.nik GROUP BY w.nik, w.nama
+        mistake: 0
+  setiap-kamis:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(DISTINCT t.tanggal) AS kamis
+        FROM tamu_museum AS t
+        JOIN penduduk AS w ON w.nik = t.nik
+        WHERE strftime('%w', t.tanggal) = '4'
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT t.tanggal) >= 8;
+    fail:
+      - SELECT w.nama, COUNT(DISTINCT t.tanggal) AS kamis FROM tamu_museum AS t JOIN penduduk AS w ON w.nik = t.nik GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT t.tanggal) >= 8
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(DISTINCT t.tanggal) AS kamis FROM tamu_museum AS t JOIN penduduk AS w ON w.nik = t.nik GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT t.tanggal) >= 8
+        mistake: 0
+  sang-kolektor:
+    pass:
+      - |-
+        WITH pembayar AS (
+          SELECT p.nik_pengirim AS nik
+          FROM pembayaran AS p
+          JOIN tersangka AS s ON s.nik = p.nik_penerima
+          GROUP BY p.nik_pengirim
+          HAVING COUNT(DISTINCT p.nik_penerima) = 3
+        ),
+        pemeriksa AS (
+          SELECT g.nik
+          FROM pintu_gudang AS g
+          JOIN lelang AS l ON date(g.waktu) = date(l.tanggal, '+1 day')
+          GROUP BY g.nik
+          HAVING COUNT(DISTINCT l.id) = (SELECT COUNT(*) FROM lelang)
+        ),
+        tamu_kamis AS (
+          SELECT nik
+          FROM tamu_museum
+          WHERE strftime('%w', tanggal) = '4'
+          GROUP BY nik
+          HAVING COUNT(DISTINCT tanggal) >= 8
+        )
+        SELECT nama, pekerjaan
+        FROM penduduk
+        WHERE nik IN (
+          SELECT nik FROM pembayar
+          INTERSECT
+          SELECT nik FROM pemeriksa
+          INTERSECT
+          SELECT nik FROM tamu_kamis
+        );
+    fail:
+      - SELECT nama, pekerjaan FROM penduduk WHERE nik IN (SELECT nik FROM tamu_museum INTERSECT SELECT nik_pengirim FROM pembayaran)
+    expectMistake:
+      - sql: SELECT nama, pekerjaan FROM penduduk WHERE nik IN (SELECT nik FROM tamu_museum INTERSECT SELECT nik_pengirim FROM pembayaran)
+        mistake: 0
+report:
+  pass:
+    - Adrian Sastrowijoyo
+    - "  ADRIAN SASTROWIJOYO "
+  fail:
+    - Hartono Salim
+    - Yustina Kelen
+    - Bagas Wicaksono
+    - Laras Kinasih
+    - Valentinus Kurniadi
+    - Adrian

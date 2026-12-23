@@ -11,6 +11,7 @@ const LEVELS: Record<string, () => LevelDef> = { mudah, sedang };
 const args = process.argv.slice(2);
 const chosen = args.filter((a) => a in LEVELS);
 for (const name of chosen.length > 0 ? chosen : Object.keys(LEVELS)) {
-  writeLevel((LEVELS[name] as () => LevelDef)(), args.includes("--lihat"));
-  console.log(`level ${name}: 8 bab ditulis.`);
+  const level = (LEVELS[name] as () => LevelDef)();
+  writeLevel(level, args.includes("--lihat"));
+  console.log(`level ${name}: ${level.chapters.length} bab ditulis.`);
 }

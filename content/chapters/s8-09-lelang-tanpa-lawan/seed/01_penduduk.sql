@@ -1,0 +1,23 @@
+-- Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+INSERT INTO penduduk (nik, nama, jenis_kelamin, tanggal_lahir, pekerjaan, alamat, kelurahan) VALUES
+  ('9971010807760018', 'Kevin Permana', 'L', '1976-07-08', 'Perawat', 'Jl. Seroja No. 47', 'Rawa Teratai'),
+  ('9971011705000006', 'Oki Purnomo', 'L', '2000-05-17', 'Sopir', 'Jl. Tirta Kencana No. 59', 'Rawa Teratai'),
+  ('9971016412960007', 'Maya Hasibuan', 'P', '1996-12-24', 'Petani', 'Jl. Delima No. 71', 'Rawa Teratai'),
+  ('9971020311940002', 'Rangga Aditya', 'L', '1994-11-03', 'Staf balai lelang', 'Jl. Cempaka No. 26', 'Tirtamaya'),
+  ('9971022112760020', 'Kevin Hasibuan', 'L', '1976-12-21', 'Nelayan', 'Jl. Tirta Kencana No. 14', 'Tirtamaya'),
+  ('9971025605910009', 'Umi Santoso', 'P', '1991-05-16', 'Pensiunan', 'Jl. Nangka No. 6', 'Tirtamaya'),
+  ('9971026502630013', 'Hesti Situmorang', 'P', '1963-02-25', 'Pedagang', 'Jl. Tirta Kencana No. 45', 'Tirtamaya'),
+  ('9971030810850010', 'Hadi Situmorang', 'L', '1985-10-08', 'Sopir', 'Jl. Anggrek No. 71', 'Banyu Asri'),
+  ('9971031010540004', 'Suwarno Hadisiswoyo', 'L', '1954-10-10', 'Pensiunan', 'Jl. Pahlawan No. 13', 'Banyu Asri'),
+  ('9971035806850012', 'Rina Manurung', 'P', '1985-06-18', 'Penjahit', 'Jl. Sendang No. 40', 'Banyu Asri'),
+  ('9971041606060014', 'Lukman Rahman', 'L', '2006-06-16', 'Nelayan', 'Jl. Nangka No. 45', 'Sendang Mulyo'),
+  ('9971052512790015', 'Arif Kusuma', 'L', '1979-12-25', 'Buruh', 'Jl. Mawar No. 22', 'Kali Jernih'),
+  ('9971061207940005', 'Iwan Hakim', 'L', '1994-07-12', 'Karyawan swasta', 'Jl. Cempaka No. 85', 'Niagaraya'),
+  ('9971061604610019', 'Imam Nasution', 'L', '1961-04-16', 'Petani', 'Jl. Cempaka No. 59', 'Niagaraya'),
+  ('9971065707810001', 'Bertha Nainggolan', 'P', '1981-07-17', 'Juru lelang', 'Jl. Cempaka No. 37', 'Niagaraya'),
+  ('9971066202890003', 'Christine Halim', 'P', '1989-02-22', 'Staf balai lelang', 'Jl. Mawar No. 24', 'Niagaraya'),
+  ('9971071907800021', 'Lukman Manurung', 'L', '1980-07-19', 'Sopir', 'Jl. Tirta Kencana No. 32', 'Candrawati'),
+  ('9971076108800017', 'Yuni Wijaya', 'P', '1980-08-21', 'Pedagang', 'Jl. Mawar No. 2', 'Candrawati'),
+  ('9971081206910016', 'Andi Utomo', 'L', '1991-06-12', 'Penjahit', 'Jl. Seroja No. 21', 'Gerbang Timur'),
+  ('9971090805060008', 'Stefanus Pangestu', 'L', '2006-05-08', 'Sopir', 'Jl. Sendang No. 54', 'Pelabuhan Lama'),
+  ('9971095810700011', 'Hesti Purnomo', 'P', '1970-10-18', 'Pedagang', 'Jl. Pahlawan No. 33', 'Pelabuhan Lama');

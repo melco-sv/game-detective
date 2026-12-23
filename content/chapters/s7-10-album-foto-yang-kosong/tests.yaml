@@ -1,0 +1,73 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  tamu-semalam:
+    pass:
+      - |-
+        SELECT kamar, nama, nik
+        FROM tamu
+        WHERE masuk <= '2027-01-31'
+          AND keluar > '2027-01-31';
+    fail:
+      - SELECT kamar, nama, nik FROM tamu WHERE masuk = '2027-01-31'
+      - SELECT kamar, nama, nik FROM tamu WHERE masuk <= '2027-01-31' AND keluar >= '2027-01-31'
+    expectMistake:
+      - sql: SELECT kamar, nama, nik FROM tamu WHERE masuk = '2027-01-31'
+        mistake: 0
+      - sql: SELECT kamar, nama, nik FROM tamu WHERE masuk <= '2027-01-31' AND keluar >= '2027-01-31'
+        mistake: 1
+  potong-kode:
+    pass:
+      - |-
+        SELECT waktu, substr(kode_kartu, 3, 2) AS kamar
+        FROM log_pintu
+        WHERE pintu = 'Ruang Arsip'
+          AND waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00';
+    fail:
+      - SELECT waktu, kode_kartu AS kamar FROM log_pintu WHERE pintu = 'Ruang Arsip' AND waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+      - SELECT waktu, substr(kode_kartu, 1, 2) AS kamar FROM log_pintu WHERE pintu = 'Ruang Arsip' AND waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+    expectMistake:
+      - sql: SELECT waktu, kode_kartu AS kamar FROM log_pintu WHERE pintu = 'Ruang Arsip' AND waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+        mistake: 0
+      - sql: SELECT waktu, substr(kode_kartu, 1, 2) AS kamar FROM log_pintu WHERE pintu = 'Ruang Arsip' AND waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+        mistake: 1
+  tiga-tamu:
+    pass:
+      - |-
+        SELECT DISTINCT t.nama
+        FROM log_pintu AS l
+        JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2)
+        WHERE l.pintu = 'Ruang Arsip'
+          AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+          AND t.masuk <= '2027-01-31'
+          AND t.keluar > '2027-01-31';
+    fail:
+      - SELECT DISTINCT t.nama FROM log_pintu AS l JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2) WHERE l.pintu = 'Ruang Arsip' AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+    expectMistake:
+      - sql: SELECT DISTINCT t.nama FROM log_pintu AS l JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2) WHERE l.pintu = 'Ruang Arsip' AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+        mistake: 0
+  berkali-kali:
+    pass:
+      - |-
+        SELECT t.nama, COUNT(*) AS kali
+        FROM log_pintu AS l
+        JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2)
+        WHERE l.pintu = 'Ruang Arsip'
+          AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00'
+          AND t.masuk <= '2027-01-31'
+          AND t.keluar > '2027-01-31'
+        GROUP BY t.nama
+        HAVING COUNT(*) > 1;
+    fail:
+      - SELECT t.nama, COUNT(*) AS kali FROM log_pintu AS l JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2) WHERE l.pintu = 'Ruang Arsip' AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00' AND t.masuk <= '2027-01-31' AND t.keluar > '2027-01-31' GROUP BY t.nama
+    expectMistake:
+      - sql: SELECT t.nama, COUNT(*) AS kali FROM log_pintu AS l JOIN tamu AS t ON t.kamar = substr(l.kode_kartu, 3, 2) WHERE l.pintu = 'Ruang Arsip' AND l.waktu BETWEEN '2027-01-31 21:00' AND '2027-02-01 05:00' AND t.masuk <= '2027-01-31' AND t.keluar > '2027-01-31' GROUP BY t.nama
+        mistake: 0
+report:
+  pass:
+    - Surya Dinata
+    - "  SURYA DINATA "
+  fail:
+    - Hendrawati Soebroto
+    - Yance Rumaropen
+    - Fajar Nugroho
+    - Surya

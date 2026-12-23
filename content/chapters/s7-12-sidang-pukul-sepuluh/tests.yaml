@@ -1,0 +1,87 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  pemegang-saham:
+    pass:
+      - |-
+        SELECT w.nama, s.persen
+        FROM saham AS s
+        JOIN penduduk AS w ON w.nik = s.nik
+        WHERE s.perusahaan = 'PT Graha Teratai Indah'
+        ORDER BY s.persen DESC;
+    fail:
+      - SELECT w.nama, s.persen FROM saham AS s JOIN penduduk AS w ON w.nik = s.nik ORDER BY s.persen DESC
+    expectMistake:
+      - sql: SELECT w.nama, s.persen FROM saham AS s JOIN penduduk AS w ON w.nik = s.nik ORDER BY s.persen DESC
+        mistake: 0
+  penelepon-sopan:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS orang
+        FROM telepon AS t
+        JOIN tiga_kasus AS k ON k.nik = t.nik_penerima
+        JOIN penduduk AS w ON w.nik = t.nik_penelepon
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT t.nik_penerima) = 3;
+    fail:
+      - SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS orang FROM telepon AS t JOIN penduduk AS w ON w.nik = t.nik_penelepon GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT t.nik_penerima) = 3
+      - SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS orang FROM telepon AS t JOIN tiga_kasus AS k ON k.nik = t.nik_penerima JOIN penduduk AS w ON w.nik = t.nik_penelepon GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS orang FROM telepon AS t JOIN penduduk AS w ON w.nik = t.nik_penelepon GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT t.nik_penerima) = 3
+        mistake: 0
+      - sql: SELECT w.nama, COUNT(DISTINCT t.nik_penerima) AS orang FROM telepon AS t JOIN tiga_kasus AS k ON k.nik = t.nik_penerima JOIN penduduk AS w ON w.nik = t.nik_penelepon GROUP BY w.nik, w.nama
+        mistake: 1
+  belum-kembali:
+    pass:
+      - |-
+        SELECT w.nama, p.dokumen
+        FROM pinjam_arsip AS p
+        JOIN penduduk AS w ON w.nik = p.nik
+        WHERE p.dokumen LIKE '%Rawa%'
+          AND p.tanggal_kembali IS NULL;
+    fail:
+      - SELECT w.nama, p.dokumen FROM pinjam_arsip AS p JOIN penduduk AS w ON w.nik = p.nik WHERE p.dokumen LIKE '%Rawa%'
+      - SELECT w.nama, p.dokumen FROM pinjam_arsip AS p JOIN penduduk AS w ON w.nik = p.nik WHERE p.tanggal_kembali IS NULL
+    expectMistake:
+      - sql: SELECT w.nama, p.dokumen FROM pinjam_arsip AS p JOIN penduduk AS w ON w.nik = p.nik WHERE p.dokumen LIKE '%Rawa%'
+        mistake: 0
+      - sql: SELECT w.nama, p.dokumen FROM pinjam_arsip AS p JOIN penduduk AS w ON w.nik = p.nik WHERE p.tanggal_kembali IS NULL
+        mistake: 1
+  tiga-daftar:
+    pass:
+      - |-
+        SELECT nama, pekerjaan
+        FROM penduduk
+        WHERE nik IN (
+            SELECT nik FROM saham
+            WHERE perusahaan = 'PT Graha Teratai Indah'
+          )
+          AND nik IN (
+            SELECT nik FROM pinjam_arsip
+            WHERE tanggal_kembali IS NULL
+          )
+          AND nik IN (
+            SELECT t.nik_penelepon
+            FROM telepon AS t
+            JOIN tiga_kasus AS k ON k.nik = t.nik_penerima
+            GROUP BY t.nik_penelepon
+            HAVING COUNT(DISTINCT t.nik_penerima) = 3
+          );
+    fail:
+      - SELECT nama, pekerjaan FROM penduduk WHERE nik IN (SELECT nik FROM saham WHERE perusahaan = 'PT Graha Teratai Indah')
+      - SELECT nama, pekerjaan FROM penduduk WHERE nik IN (SELECT nik FROM pinjam_arsip WHERE tanggal_kembali IS NULL)
+    expectMistake:
+      - sql: SELECT nama, pekerjaan FROM penduduk WHERE nik IN (SELECT nik FROM saham WHERE perusahaan = 'PT Graha Teratai Indah')
+        mistake: 0
+      - sql: SELECT nama, pekerjaan FROM penduduk WHERE nik IN (SELECT nik FROM pinjam_arsip WHERE tanggal_kembali IS NULL)
+        mistake: 1
+report:
+  pass:
+    - Melani Widjaja
+    - "  MELANI WIDJAJA "
+  fail:
+    - Handoyo Sasmita
+    - Harun Latief
+    - Suparman Wiryo
+    - Lasmi Handayani
+    - Vera Oktaviani
+    - Melani

@@ -2,8 +2,10 @@
  * Level Mudah: "Festival Lampion Rawa Teratai" (docs/05-level.md).
  * Tiga minggu menjelang festival, delapan gangguan kecil. Tiap pelaku dibayar
  * lewat amplop bergambar bunga teratai; Bab 8 menemukan pemberinya.
+ * Bab 9-12 (mudah-lanjutan.ts) menemukan orang di baliknya.
  */
 import { dt, hari, hm, numbered, table, world, type ChapterDef, type LevelDef, type Sql } from "./lib";
+import { mudahLanjutan } from "./mudah-lanjutan";
 
 const PENDUDUK_NIK = "FK penduduk.nik" as const;
 
@@ -1283,11 +1285,9 @@ function bab8(): ChapterDef {
 
       Pukul 18.24, tujuh orang yang siang tadi duduk di bangku pos berdiri berjajar di tepi rawa. Karsono memegang tangga. Endah menyalakan panel. Bagus mendayung Naga Rawa ke tengah. Sri dan Mak Sri membagikan dodol. Satu per satu, seribu lampion menyala dan rawa itu tampak seperti langit kedua.
 
-      Bu Ratih berdiri di sampingmu. "Kamu datang ke sini tiga minggu lalu tanpa bisa menulis satu query pun."
+      Bu Ratih berdiri di sampingmu dan membiarkan sunyi itu berlangsung lama. Lalu ponselnya berdering.
 
-      "Sekarang?" tanya Tegar.
-
-      "Sekarang ia bukan anak magang lagi." Bu Ratih menyerahkan sebuah lencana kecil. "Kalau suatu hari kamu mencari kasus yang lebih sulit, naiklah kereta malam. Unit Rel selalu kekurangan orang."
+      Ia mendengarkan, mengangguk, dan menutupnya. "Status kawasan budaya kita tetap harus disidangkan hari Rabu," katanya. "Kita perlu bukti bahwa festival ini nyata." Ia menoleh ke mobil patroli yang membawa Handoyo pergi. "Dan tadi, sebelum pintunya ditutup, ia tersenyum. Orang yang kalah tidak tersenyum begitu."
     `,
   };
 }
@@ -1299,5 +1299,5 @@ export const mudah = (): LevelDef => ({
   chiefRole: "Kepala Pos, DID Rawa Teratai",
   helper: "Tegar",
   helperRole: "Analis pos; menulis petunjuk di panel Bantuan",
-  chapters: [bab1(), bab2(), bab3(), bab4(), bab5(), bab6(), bab7(), bab8()],
+  chapters: [bab1(), bab2(), bab3(), bab4(), bab5(), bab6(), bab7(), bab8(), ...mudahLanjutan()],
 });

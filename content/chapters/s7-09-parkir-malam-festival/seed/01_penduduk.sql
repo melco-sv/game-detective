@@ -1,0 +1,20 @@
+-- Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+INSERT INTO penduduk (nik, nama, jenis_kelamin, tanggal_lahir, pekerjaan, alamat, kelurahan) VALUES
+  ('9971010503870001', 'Joko Pramudito', 'L', '1987-03-05', 'Petugas parkir', 'Jl. Cempaka No. 33', 'Rawa Teratai'),
+  ('9971014210750004', 'Marta Lekatompessy', 'P', '1975-10-02', 'Petugas parkir', 'Jl. Melati No. 46', 'Rawa Teratai'),
+  ('9971015112680002', 'Kustinah Wardani', 'P', '1968-12-11', 'Petugas parkir', 'Jl. Seroja No. 48', 'Rawa Teratai'),
+  ('9971021706030003', 'Beni Kurniawan', 'L', '2003-06-17', 'Petugas parkir', 'Jl. Anggrek No. 49', 'Tirtamaya'),
+  ('9971024407770012', 'Gita Permana', 'P', '1977-07-04', 'Guru', 'Jl. Mawar No. 66', 'Tirtamaya'),
+  ('9971025707790008', 'Dian Saputra', 'P', '1979-07-17', 'Petani', 'Jl. Pahlawan No. 78', 'Tirtamaya'),
+  ('9971035908750009', 'Nanik Pratama', 'P', '1975-08-19', 'Karyawan swasta', 'Jl. Seroja No. 33', 'Banyu Asri'),
+  ('9971041205890015', 'Kevin Manurung', 'L', '1989-05-12', 'Wiraswasta', 'Jl. Sendang No. 50', 'Sendang Mulyo'),
+  ('9971046604800005', 'Novi Rahman', 'P', '1980-04-26', 'Ibu rumah tangga', 'Jl. Pahlawan No. 1', 'Sendang Mulyo'),
+  ('9971050805020014', 'Oki Pratama', 'L', '2002-05-08', 'Guru', 'Jl. Nangka No. 74', 'Kali Jernih'),
+  ('9971056810910010', 'Fitri Halim', 'P', '1991-10-28', 'Penjahit', 'Jl. Sendang No. 29', 'Kali Jernih'),
+  ('9971060209010013', 'Dedi Manurung', 'L', '2001-09-02', 'Nelayan', 'Jl. Sendang No. 62', 'Niagaraya'),
+  ('9971060910930007', 'Dedi Simanjuntak', 'L', '1993-10-09', 'Pedagang', 'Jl. Nangka No. 68', 'Niagaraya'),
+  ('9971062708700017', 'Sigit Halim', 'L', '1970-08-27', 'Ibu rumah tangga', 'Jl. Delima No. 58', 'Niagaraya'),
+  ('9971062711610016', 'Lukman Saputra', 'L', '1961-11-27', 'Guru', 'Jl. Cempaka No. 39', 'Niagaraya'),
+  ('9971075008610018', 'Yuni Pratama', 'P', '1961-08-10', 'Perawat', 'Jl. Cempaka No. 73', 'Candrawati'),
+  ('9971076412730006', 'Maya Manurung', 'P', '1973-12-24', 'Pedagang', 'Jl. Cempaka No. 71', 'Candrawati'),
+  ('9971095206000011', 'Hesti Pratama', 'P', '2000-06-12', 'Guru', 'Jl. Seroja No. 60', 'Pelabuhan Lama');

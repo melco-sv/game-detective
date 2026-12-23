@@ -1,0 +1,73 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  rata-rata-suhu:
+    pass:
+      - |-
+        SELECT unit, AVG(suhu) AS rata
+        FROM sensor
+        GROUP BY unit
+        HAVING AVG(suhu) BETWEEN 17 AND 19;
+    fail:
+      - SELECT unit, AVG(suhu) AS rata FROM sensor GROUP BY unit
+    expectMistake:
+      - sql: SELECT unit, AVG(suhu) AS rata FROM sensor GROUP BY unit
+        mistake: 0
+  suhu-stabil:
+    pass:
+      - |-
+        SELECT unit, MAX(suhu) - MIN(suhu) AS selisih
+        FROM sensor
+        GROUP BY unit
+        HAVING AVG(suhu) BETWEEN 17 AND 19
+           AND MAX(suhu) - MIN(suhu) <= 1;
+    fail:
+      - SELECT unit, MAX(suhu) - MIN(suhu) AS selisih FROM sensor GROUP BY unit HAVING AVG(suhu) BETWEEN 17 AND 19
+    expectMistake:
+      - sql: SELECT unit, MAX(suhu) - MIN(suhu) AS selisih FROM sensor GROUP BY unit HAVING AVG(suhu) BETWEEN 17 AND 19
+        mistake: 0
+  dini-hari:
+    pass:
+      - |-
+        SELECT unit,
+               SUM(CASE WHEN CAST(strftime('%H', waktu) AS INTEGER) <= 4 THEN 1 ELSE 0 END) AS dini_hari
+        FROM akses
+        GROUP BY unit
+        HAVING dini_hari >= 3;
+      - SELECT unit, COUNT(*) FROM akses WHERE time(waktu) < '05:00' GROUP BY unit HAVING COUNT(*) >= 3
+    fail:
+      - SELECT unit, COUNT(*) AS dini_hari FROM akses GROUP BY unit HAVING COUNT(*) >= 3
+    expectMistake:
+      - sql: SELECT unit, COUNT(*) AS dini_hari FROM akses GROUP BY unit HAVING COUNT(*) >= 3
+        mistake: 0
+  satu-pintu:
+    pass:
+      - |-
+        SELECT u.kode, w.nama, u.isi
+        FROM unit AS u
+        JOIN penduduk AS w ON w.nik = u.nik_penyewa
+        WHERE u.kode IN (
+            SELECT unit FROM sensor
+            GROUP BY unit
+            HAVING AVG(suhu) BETWEEN 17 AND 19
+               AND MAX(suhu) - MIN(suhu) <= 1
+          )
+          AND u.kode IN (
+            SELECT unit FROM akses
+            WHERE time(waktu) < '05:00'
+            GROUP BY unit
+            HAVING COUNT(*) >= 3
+          );
+    fail:
+      - SELECT u.kode, w.nama, u.isi FROM unit AS u JOIN penduduk AS w ON w.nik = u.nik_penyewa WHERE u.kode IN (SELECT unit FROM sensor GROUP BY unit HAVING AVG(suhu) BETWEEN 17 AND 19 AND MAX(suhu) - MIN(suhu) <= 1)
+    expectMistake:
+      - sql: SELECT u.kode, w.nama, u.isi FROM unit AS u JOIN penduduk AS w ON w.nik = u.nik_penyewa WHERE u.kode IN (SELECT unit FROM sensor GROUP BY unit HAVING AVG(suhu) BETWEEN 17 AND 19 AND MAX(suhu) - MIN(suhu) <= 1)
+        mistake: 0
+report:
+  pass:
+    - Valentinus Kurniadi
+    - "  VALENTINUS KURNIADI "
+  fail:
+    - Diah Permatasari
+    - Robert Tanoto
+    - Mahmud Effendi
+    - Valentinus

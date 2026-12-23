@@ -1,0 +1,85 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  pemenang-lot:
+    pass:
+      - |-
+        SELECT p.lot_id, p.nomor_peserta, p.jumlah
+        FROM penawaran AS p
+        WHERE p.jumlah = (
+          SELECT MAX(x.jumlah)
+          FROM penawaran AS x
+          WHERE x.lot_id = p.lot_id
+        );
+    fail:
+      - SELECT p.lot_id, p.nomor_peserta, p.jumlah FROM penawaran AS p WHERE p.jumlah = (SELECT MAX(x.jumlah) FROM penawaran AS x)
+    expectMistake:
+      - sql: SELECT p.lot_id, p.nomor_peserta, p.jumlah FROM penawaran AS p WHERE p.jumlah = (SELECT MAX(x.jumlah) FROM penawaran AS x)
+        mistake: 0
+  harga-melonjak:
+    pass:
+      - |-
+        SELECT l.id, l.barang, MAX(p.jumlah) AS akhir
+        FROM lot AS l
+        JOIN penawaran AS p ON p.lot_id = l.id
+        GROUP BY l.id, l.barang, l.harga_awal
+        HAVING MAX(p.jumlah) > 3 * l.harga_awal;
+    fail:
+      - SELECT l.id, l.barang, MAX(p.jumlah) AS akhir FROM lot AS l JOIN penawaran AS p ON p.lot_id = l.id GROUP BY l.id, l.barang, l.harga_awal
+    expectMistake:
+      - sql: SELECT l.id, l.barang, MAX(p.jumlah) AS akhir FROM lot AS l JOIN penawaran AS p ON p.lot_id = l.id GROUP BY l.id, l.barang, l.harga_awal
+        mistake: 0
+  tak-pernah-menang:
+    pass:
+      - |-
+        SELECT nomor_peserta, COUNT(*) AS penawaran
+        FROM penawaran
+        WHERE nomor_peserta NOT IN (
+          SELECT p.nomor_peserta
+          FROM penawaran AS p
+          WHERE p.jumlah = (
+            SELECT MAX(x.jumlah) FROM penawaran AS x WHERE x.lot_id = p.lot_id
+          )
+        )
+        GROUP BY nomor_peserta
+        HAVING COUNT(*) >= 6;
+    fail:
+      - SELECT nomor_peserta, COUNT(*) AS penawaran FROM penawaran GROUP BY nomor_peserta HAVING COUNT(*) >= 6
+    expectMistake:
+      - sql: SELECT nomor_peserta, COUNT(*) AS penawaran FROM penawaran GROUP BY nomor_peserta HAVING COUNT(*) >= 6
+        mistake: 0
+  yang-mendaftarkan:
+    pass:
+      - |-
+        WITH pajangan AS (
+          SELECT nomor_peserta
+          FROM penawaran
+          WHERE nomor_peserta NOT IN (
+            SELECT p.nomor_peserta
+            FROM penawaran AS p
+            WHERE p.jumlah = (
+              SELECT MAX(x.jumlah) FROM penawaran AS x WHERE x.lot_id = p.lot_id
+            )
+          )
+          GROUP BY nomor_peserta
+          HAVING COUNT(*) >= 6
+        )
+        SELECT w.nama, COUNT(*) AS peserta
+        FROM pajangan AS j
+        JOIN peserta AS s ON s.nomor = j.nomor_peserta
+        JOIN penduduk AS w ON w.nik = s.nik_staf
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    fail:
+      - SELECT w.nama, COUNT(*) AS peserta FROM peserta AS s JOIN penduduk AS w ON w.nik = s.nik_staf GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS peserta FROM peserta AS s JOIN penduduk AS w ON w.nik = s.nik_staf GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+        mistake: 0
+report:
+  pass:
+    - Bertha Nainggolan
+    - "  BERTHA NAINGGOLAN "
+  fail:
+    - Suwarno Hadisiswoyo
+    - Rangga Aditya
+    - Christine Halim
+    - Bertha

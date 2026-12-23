@@ -4,8 +4,6 @@ Handoyo Sasmita masih memegang daftar tamu ketika Bu Ratih naik ke panggung. Dua
 
 Pukul 18.24, tujuh orang yang siang tadi duduk di bangku pos berdiri berjajar di tepi rawa. Karsono memegang tangga. Endah menyalakan panel. Bagus mendayung Naga Rawa ke tengah. Sri dan Mak Sri membagikan dodol. Satu per satu, seribu lampion menyala dan rawa itu tampak seperti langit kedua.
 
-Bu Ratih berdiri di sampingmu. "Kamu datang ke sini tiga minggu lalu tanpa bisa menulis satu query pun."
+Bu Ratih berdiri di sampingmu dan membiarkan sunyi itu berlangsung lama. Lalu ponselnya berdering.
 
-"Sekarang?" tanya Tegar.
-
-"Sekarang ia bukan anak magang lagi." Bu Ratih menyerahkan sebuah lencana kecil. "Kalau suatu hari kamu mencari kasus yang lebih sulit, naiklah kereta malam. Unit Rel selalu kekurangan orang."
+Ia mendengarkan, mengangguk, dan menutupnya. "Status kawasan budaya kita tetap harus disidangkan hari Rabu," katanya. "Kita perlu bukti bahwa festival ini nyata." Ia menoleh ke mobil patroli yang membawa Handoyo pergi. "Dan tadi, sebelum pintunya ditutup, ia tersenyum. Orang yang kalah tidak tersenyum begitu."
