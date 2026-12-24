@@ -1,0 +1,1 @@
+"Tiket kedua itulah yang seharusnya ditolak," kata Bu Meutia. "Kalau dijual lewat loket, ada petugas yang mencatatnya. Kalau online, kolom petugasnya kosong, jadi pakai **LEFT JOIN** supaya baris online tidak hilang. Dan `COALESCE(x, 'teks')` mengganti nilai kosong dengan teks."

@@ -1,0 +1,74 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  di-luar-masa:
+    pass:
+      - |-
+        SELECT p.id, p.kode_promo, p.waktu
+        FROM pembelian AS p
+        JOIN promo AS r ON r.kode = p.kode_promo
+        WHERE date(p.waktu) < r.berlaku_mulai
+           OR date(p.waktu) > r.berlaku_sampai;
+    fail:
+      - SELECT p.id, p.kode_promo, p.waktu FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo WHERE date(p.waktu) < r.berlaku_mulai AND date(p.waktu) > r.berlaku_sampai
+      - SELECT p.id, p.kode_promo, p.waktu FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo WHERE date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai
+    expectMistake:
+      - sql: SELECT p.id, p.kode_promo, p.waktu FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo WHERE date(p.waktu) < r.berlaku_mulai AND date(p.waktu) > r.berlaku_sampai
+        mistake: 0
+      - sql: SELECT p.id, p.kode_promo, p.waktu FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo WHERE date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai
+        mistake: 1
+  sah-dan-tidak:
+    pass:
+      - |-
+        SELECT p.kode_promo AS kode,
+               SUM(CASE WHEN date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai THEN 1 ELSE 0 END) AS sah,
+               SUM(CASE WHEN date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai THEN 0 ELSE 1 END) AS di_luar
+        FROM pembelian AS p
+        JOIN promo AS r ON r.kode = p.kode_promo
+        GROUP BY p.kode_promo;
+    fail:
+      - SELECT p.kode_promo AS kode, COUNT(*) AS sah, COUNT(*) AS di_luar FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo GROUP BY p.kode_promo
+      - SELECT p.kode_promo AS kode, COUNT(*) AS sah, 0 AS di_luar FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo WHERE date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai GROUP BY p.kode_promo
+    expectMistake:
+      - sql: SELECT p.kode_promo AS kode, COUNT(*) AS sah, COUNT(*) AS di_luar FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo GROUP BY p.kode_promo
+        mistake: 0
+      - sql: SELECT p.kode_promo AS kode, COUNT(*) AS sah, 0 AS di_luar FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo WHERE date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai GROUP BY p.kode_promo
+        mistake: 1
+  potongan-per-petugas:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS pembelian, SUM(p.harga_normal - p.harga_bayar) AS potongan
+        FROM pembelian AS p
+        JOIN promo AS r ON r.kode = p.kode_promo
+        JOIN penduduk AS w ON w.nik = p.nik_petugas
+        WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai
+        GROUP BY w.nik, w.nama
+        ORDER BY potongan DESC;
+    fail:
+      - SELECT w.nama, COUNT(*) AS pembelian, SUM(p.harga_normal - p.harga_bayar) AS potongan FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo JOIN penduduk AS w ON w.nik = p.nik_petugas WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai GROUP BY w.nik, w.nama ORDER BY potongan
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS pembelian, SUM(p.harga_normal - p.harga_bayar) AS potongan FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo JOIN penduduk AS w ON w.nik = p.nik_petugas WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai GROUP BY w.nik, w.nama ORDER BY potongan
+        mistake: 0
+  petugas-berulang:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS pembelian
+        FROM pembelian AS p
+        JOIN promo AS r ON r.kode = p.kode_promo
+        JOIN penduduk AS w ON w.nik = p.nik_petugas
+        WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 3;
+    fail:
+      - SELECT w.nama, COUNT(*) AS pembelian FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo JOIN penduduk AS w ON w.nik = p.nik_petugas WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS pembelian FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo JOIN penduduk AS w ON w.nik = p.nik_petugas WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai GROUP BY w.nik, w.nama
+        mistake: 0
+report:
+  pass:
+    - Fendi Kurniawan
+    - "  FENDI KURNIAWAN "
+  fail:
+    - Maya Pertiwi
+    - Dodo Hartanto
+    - Mega Gunawan
+    - Fendi

@@ -1,0 +1,23 @@
+-- Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+INSERT INTO penduduk (nik, nama, jenis_kelamin, tanggal_lahir, pekerjaan, alamat, kelurahan) VALUES
+  ('9971011410730021', 'Joko Gunawan', 'L', '1973-10-14', 'Mahasiswa', 'Jl. Sendang No. 63', 'Rawa Teratai'),
+  ('9971015403640016', 'Maria Manurung', 'P', '1964-03-14', 'Pedagang', 'Jl. Kenanga No. 32', 'Rawa Teratai'),
+  ('9971016806010003', 'Citra Nasution', 'P', '2001-06-28', 'Nelayan', 'Jl. Anggrek No. 22', 'Rawa Teratai'),
+  ('9971017006790002', 'Titin Suryani', 'P', '1979-06-30', 'Pedagang cendol', 'Jl. Mawar No. 80', 'Rawa Teratai'),
+  ('9971021608860014', 'Rizky Utomo', 'L', '1986-08-16', 'Wiraswasta', 'Jl. Kenanga No. 10', 'Tirtamaya'),
+  ('9971030802900001', 'Dani Firmansyah', 'L', '1990-02-08', 'Fotografer lepas', 'Jl. Seroja No. 90', 'Banyu Asri'),
+  ('9971045502860019', 'Ani Pratama', 'P', '1986-02-15', 'Sopir', 'Jl. Cempaka No. 39', 'Sendang Mulyo'),
+  ('9971046204770009', 'Ani Situmorang', 'P', '1977-04-22', 'Pensiunan', 'Jl. Anggrek No. 34', 'Sendang Mulyo'),
+  ('9971056005650020', 'Ani Gunawan', 'P', '1965-05-20', 'Penjahit', 'Jl. Sendang No. 69', 'Kali Jernih'),
+  ('9971056803980004', 'Mega Situmorang', 'P', '1998-03-28', 'Buruh', 'Jl. Delima No. 80', 'Kali Jernih'),
+  ('9971060609050015', 'Eko Susanto', 'L', '2005-09-06', 'Mahasiswa', 'Jl. Kenanga No. 56', 'Niagaraya'),
+  ('9971060812790012', 'Sigit Harahap', 'L', '1979-12-08', 'Perawat', 'Jl. Mawar No. 55', 'Niagaraya'),
+  ('9971061006600008', 'Bambang Halim', 'L', '1960-06-10', 'Pedagang', 'Jl. Delima No. 90', 'Niagaraya'),
+  ('9971065802710018', 'Citra Saputra', 'P', '1971-02-18', 'Mahasiswa', 'Jl. Sendang No. 58', 'Niagaraya'),
+  ('9971070102940006', 'Andi Halim', 'L', '1994-02-01', 'Buruh', 'Jl. Kenanga No. 24', 'Candrawati'),
+  ('9971070705900007', 'Anton Hakim', 'L', '1990-05-07', 'Petani', 'Jl. Kenanga No. 50', 'Candrawati'),
+  ('9971082502620017', 'Dedi Simanjuntak', 'L', '1962-02-25', 'Petani', 'Jl. Sendang No. 57', 'Gerbang Timur'),
+  ('9971090203580010', 'Arif Susanto', 'L', '1958-03-02', 'Karyawan swasta', 'Jl. Seroja No. 37', 'Pelabuhan Lama'),
+  ('9971095208920011', 'Ani Susanto', 'P', '1992-08-12', 'Buruh', 'Jl. Mawar No. 5', 'Pelabuhan Lama'),
+  ('9971096412590005', 'Yuni Kusuma', 'P', '1959-12-24', 'Perawat', 'Jl. Nangka No. 22', 'Pelabuhan Lama'),
+  ('9971096611900013', 'Mega Saputra', 'P', '1990-11-26', 'Ibu rumah tangga', 'Jl. Anggrek No. 88', 'Pelabuhan Lama');

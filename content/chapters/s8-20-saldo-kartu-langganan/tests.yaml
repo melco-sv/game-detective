@@ -1,0 +1,85 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  dekat-batas:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS isi_ulang
+        FROM isi_saldo AS i
+        JOIN penduduk AS w ON w.nik = i.nik_operator
+        WHERE i.jumlah BETWEEN 490000 AND 499999
+        GROUP BY w.nik, w.nama
+        ORDER BY isi_ulang DESC;
+    fail:
+      - SELECT w.nama, COUNT(*) AS isi_ulang FROM isi_saldo AS i JOIN penduduk AS w ON w.nik = i.nik_operator GROUP BY w.nik, w.nama ORDER BY isi_ulang DESC
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS isi_ulang FROM isi_saldo AS i JOIN penduduk AS w ON w.nik = i.nik_operator GROUP BY w.nik, w.nama ORDER BY isi_ulang DESC
+        mistake: 0
+  kartu-berulang:
+    pass:
+      - |-
+        WITH harian AS (
+          SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total
+          FROM isi_saldo
+          WHERE jumlah BETWEEN 490000 AND 499999
+          GROUP BY nomor_kartu, date(waktu)
+        )
+        SELECT nomor_kartu, hari, kali, total
+        FROM harian
+        WHERE kali >= 3;
+    fail:
+      - WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total FROM isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu, date(waktu)) SELECT nomor_kartu, hari, kali, total FROM harian
+      - WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total FROM isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu) SELECT nomor_kartu, hari, kali, total FROM harian WHERE kali >= 3
+    expectMistake:
+      - sql: WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total FROM isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu, date(waktu)) SELECT nomor_kartu, hari, kali, total FROM harian
+        mistake: 0
+      - sql: WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total FROM isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu) SELECT nomor_kartu, hari, kali, total FROM harian WHERE kali >= 3
+        mistake: 1
+  total-lolos:
+    pass:
+      - |-
+        WITH harian AS (
+          SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total
+          FROM isi_saldo
+          WHERE jumlah BETWEEN 490000 AND 499999
+          GROUP BY nomor_kartu, date(waktu)
+        )
+        SELECT SUM(total) AS total_lolos
+        FROM harian
+        WHERE kali >= 3;
+    fail:
+      - WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total FROM isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu, date(waktu)) SELECT SUM(kali) AS total_lolos FROM harian WHERE kali >= 3
+    expectMistake:
+      - sql: WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total FROM isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu, date(waktu)) SELECT SUM(kali) AS total_lolos FROM harian WHERE kali >= 3
+        mistake: 0
+  operator-structuring:
+    pass:
+      - |-
+        WITH harian AS (
+          SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali
+          FROM isi_saldo
+          WHERE jumlah BETWEEN 490000 AND 499999
+          GROUP BY nomor_kartu, date(waktu)
+        ),
+        sasaran AS (
+          SELECT nomor_kartu, hari FROM harian WHERE kali >= 3
+        )
+        SELECT w.nama, COUNT(DISTINCT i.nomor_kartu) AS kartu
+        FROM isi_saldo AS i
+        JOIN sasaran AS s ON s.nomor_kartu = i.nomor_kartu AND s.hari = date(i.waktu)
+        JOIN penduduk AS w ON w.nik = i.nik_operator
+        WHERE i.jumlah BETWEEN 490000 AND 499999
+        GROUP BY w.nik, w.nama;
+    fail:
+      - WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali FROM isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu, date(waktu)), sasaran AS (SELECT nomor_kartu, hari FROM harian WHERE kali >= 3) SELECT w.nama, COUNT(DISTINCT i.nomor_kartu) AS kartu FROM isi_saldo AS i JOIN sasaran AS s ON s.nomor_kartu = i.nomor_kartu AND s.hari = date(i.waktu) JOIN penduduk AS w ON w.nik = i.nik_operator GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali FROM isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu, date(waktu)), sasaran AS (SELECT nomor_kartu, hari FROM harian WHERE kali >= 3) SELECT w.nama, COUNT(DISTINCT i.nomor_kartu) AS kartu FROM isi_saldo AS i JOIN sasaran AS s ON s.nomor_kartu = i.nomor_kartu AND s.hari = date(i.waktu) JOIN penduduk AS w ON w.nik = i.nik_operator GROUP BY w.nik, w.nama
+        mistake: 0
+report:
+  pass:
+    - Teguh Wibisono
+    - "  TEGUH WIBISONO "
+  fail:
+    - Rini Puspita
+    - Yani Maharani
+    - Dimas Saputra
+    - Teguh

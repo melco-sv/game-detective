@@ -1,0 +1,1 @@
+"Ada cara lain berbohong," kata Bayu. "Hadir di depo, tapi pulang jam empat sore, lalu mengklaim lembur jam lima sampai sembilan. Jam terakhirnya bisa dibandingkan memakai `substr(teks, mulai, panjang)`: jam ada di huruf ke-12 sampai ke-16 pada 'YYYY-MM-DD HH:MM'."

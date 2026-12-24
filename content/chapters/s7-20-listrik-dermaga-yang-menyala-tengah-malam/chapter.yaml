@@ -1,0 +1,380 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch20-listrik-dermaga-yang-menyala-tengah-malam
+slug: listrik-dermaga-yang-menyala-tengah-malam
+season: 7
+order: 20
+version: 1.0.0
+locale: id-ID
+title: Listrik Dermaga yang Menyala Tengah Malam
+tagline: Lampu dermaga hanya perlu enam jam. Meterannya berjalan sepuluh.
+synopsis: Meteran lampu Dermaga Utara mencatat lonjakan pemakaian di beberapa dini hari. Seseorang menyambung
+  kabel liar ke panel dermaga.
+difficulty: pemula
+estimatedMinutes: 15
+concepts:
+  - group-by
+  - aggregate
+  - order-by
+  - having
+  - join
+  - in
+  - where
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-03-16
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_bacaan.sql
+    - seed/03_log_panel.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: bacaan
+      label: Bacaan Meteran Dermaga
+      icon: kamera
+      description: Pemakaian listrik meteran Lampu Dermaga Utara tiap jam.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor bacaan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: jam
+          type: INTEGER
+          description: Jam, 0 sampai 23
+        - name: wh
+          type: INTEGER
+          description: Pemakaian satu jam, dalam watt-jam
+    - name: log_panel
+      label: Log Panel Dermaga
+      icon: dokumen
+      description: Setiap kali panel listrik dermaga dibuka dengan kunci.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor log
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: jam_buka
+          type: TEXT
+          description: HH:MM
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemegang kunci
+        - name: keperluan
+          type: TEXT
+          description: Keperluan yang dicatat
+briefing:
+  file: story/briefing.md
+steps:
+  - id: pemakaian-harian
+    title: Pemakaian tiap hari
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan tanggal dan TOTAL watt-jam yang dipakai tiap hari, urut dari tanggal paling awal.
+    concepts:
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - bacaan
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT tanggal, SUM(wh) AS total
+        FROM bacaan
+        GROUP BY tanggal
+        ORDER BY tanggal;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT tanggal, SUM(wh) AS total FROM bacaan GROUP BY tanggal ORDER BY total DESC
+          message: Urutannya dari pemakaian terbesar. Yang diminta urut tanggal.
+        - sql: SELECT tanggal, AVG(wh) AS total FROM bacaan GROUP BY tanggal ORDER BY tanggal
+          message: AVG itu rata-rata per jam. Yang diminta jumlah sehari penuh.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan bacaan per tanggal, lalu jumlahkan kolom pemakaiannya.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY tanggal`, `SUM(wh)`, lalu `ORDER BY tanggal`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT tanggal, SUM(wh) AS total
+          FROM bacaan
+          GROUP BY ____
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: "- `SUM(wh)` dihitung per kelompok tanggal."
+        insertSql: |-
+          SELECT tanggal, SUM(wh) AS total
+          FROM bacaan
+          GROUP BY tanggal
+          ORDER BY tanggal;
+    onComplete: Delapan hari. Tiga di antaranya jelas lebih tinggi dari yang lain.
+    suggestNote:
+      title: Pemakaian harian dermaga
+      tags:
+        - bukti
+  - id: hari-berlebih
+    title: Hari yang berlebih
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan tanggal dan total watt-jam untuk hari yang pemakaiannya LEBIH DARI 10000.
+    concepts:
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - bacaan
+    validator:
+      type: keyColumn
+      column: tanggal
+      compare: set
+      solution: |-
+        SELECT tanggal, SUM(wh) AS total
+        FROM bacaan
+        GROUP BY tanggal
+        HAVING SUM(wh) > 10000;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT tanggal, SUM(wh) AS total FROM bacaan GROUP BY tanggal HAVING SUM(wh) > 7000
+          message: Batas ini terlalu rendah, hari normal pun ikut tampil. Pakai 10000.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai query tadi, lalu saring kelompok yang totalnya melewati batas.
+      - level: 2
+        kind: tables
+        body: "`HAVING SUM(wh) > 10000` sesudah `GROUP BY`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT tanggal, SUM(wh) AS total
+          FROM bacaan
+          GROUP BY tanggal
+          HAVING SUM(wh) ____;
+      - level: 4
+        kind: solution
+        body: "- Total per hari baru ada setelah `GROUP BY`, jadi disaring dengan `HAVING`, bukan `WHERE`."
+        insertSql: |-
+          SELECT tanggal, SUM(wh) AS total
+          FROM bacaan
+          GROUP BY tanggal
+          HAVING SUM(wh) > 10000;
+    onComplete: Tanggal 10, 12, dan 13 Maret. Semuanya terjadi di dini hari.
+    suggestNote:
+      title: Tiga hari pemakaian berlebih
+      tags:
+        - bukti
+  - id: panel-malam
+    title: Panel dibuka malam hari
+    story:
+      file: story/langkah-3.md
+    objective: Siapa yang membuka panel pada pukul 23:00 atau sesudahnya, di salah satu dari tanggal 2027-03-10,
+      2027-03-12, atau 2027-03-13? Tampilkan nama saja, tanpa duplikat.
+    concepts:
+      - join
+      - in
+      - where
+    relatedTables:
+      - log_panel
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT DISTINCT w.nama
+        FROM log_panel AS l
+        JOIN penduduk AS w ON w.nik = l.nik
+        WHERE l.tanggal IN ('2027-03-10', '2027-03-12', '2027-03-13')
+          AND l.jam_buka >= '23:00';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT DISTINCT w.nama FROM log_panel AS l JOIN penduduk AS w ON w.nik = l.nik WHERE l.tanggal IN
+            ('2027-03-10', '2027-03-12', '2027-03-13')
+          message: Petugas yang menyalakan lampu sore hari ikut tampil. Batasi ke pukul 23:00 ke atas.
+    hints:
+      - level: 1
+        kind: direction
+        body: Saring tiga tanggal dan jam malam, lalu sambungkan ke nama.
+      - level: 2
+        kind: tables
+        body: "`WHERE l.tanggal IN (...) AND l.jam_buka >= '23:00'`, `JOIN penduduk`, dan `DISTINCT`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT DISTINCT w.nama
+          FROM log_panel AS l
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE l.tanggal ____ ('2027-03-10', '2027-03-12', '2027-03-13')
+            AND l.jam_buka >= '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - `IN (...)` cocok dengan salah satu tanggal di daftar.
+          - Jam bertipe teks `HH:MM` bisa dibandingkan langsung.
+        insertSql: |-
+          SELECT DISTINCT w.nama
+          FROM log_panel AS l
+          JOIN penduduk AS w ON w.nik = l.nik
+          WHERE l.tanggal IN ('2027-03-10', '2027-03-12', '2027-03-13')
+            AND l.jam_buka >= '23:00';
+    onComplete: "Dua nama: seorang satpam yang berpatroli, dan seorang teknisi lepas yang mengaku memeriksa kabel."
+    suggestNote:
+      title: Pembuka panel di malam lonjakan
+      tags:
+        - bukti
+  - id: tiga-malam
+    title: Ketiganya sekaligus
+    story:
+      file: story/langkah-4.md
+    objective: Siapa yang membuka panel pukul 23:00 atau sesudahnya pada KETIGA tanggal itu? Tampilkan nama dan
+      jumlah tanggalnya.
+    concepts:
+      - join
+      - in
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - log_panel
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(DISTINCT l.tanggal) AS malam
+        FROM log_panel AS l
+        JOIN penduduk AS w ON w.nik = l.nik
+        WHERE l.tanggal IN ('2027-03-10', '2027-03-12', '2027-03-13')
+          AND l.jam_buka >= '23:00'
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT l.tanggal) = 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(DISTINCT l.tanggal) AS malam FROM log_panel AS l JOIN penduduk AS w ON w.nik = l.nik
+            WHERE l.tanggal IN ('2027-03-10', '2027-03-12', '2027-03-13') AND l.jam_buka >= '23:00' GROUP BY
+            w.nik, w.nama HAVING COUNT(DISTINCT l.tanggal) >= 2
+          message: Satpam yang berpatroli di dua malam ikut tampil. Harus ketiganya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan per orang, hitung tanggal berbedanya, dan minta semuanya hadir.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY w.nik, w.nama` lalu `HAVING COUNT(DISTINCT l.tanggal) = 3`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT l.tanggal) AS malam
+          FROM log_panel AS l
+          JOIN penduduk AS w ON w.nik = l.nik
+          WHERE l.tanggal IN ('2027-03-10', '2027-03-12', '2027-03-13')
+            AND l.jam_buka >= '23:00'
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT l.tanggal) = ____;
+      - level: 4
+        kind: solution
+        body: "- `COUNT(DISTINCT ...)` menghitung tanggal berbeda, bukan jumlah baris."
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT l.tanggal) AS malam
+          FROM log_panel AS l
+          JOIN penduduk AS w ON w.nik = l.nik
+          WHERE l.tanggal IN ('2027-03-10', '2027-03-12', '2027-03-13')
+            AND l.jam_buka >= '23:00'
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT l.tanggal) = 3;
+    onComplete: Tarno Wiryawan. Ia membuka panel di ketiga malam itu, tidak pernah di malam lainnya.
+    suggestNote:
+      title: Pembuka panel di ketiga malam
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama pembuka panel
+      answers:
+        - Tarno Wiryawan
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Joni Pramono
+      note: Joni berpatroli setiap malam sebagai satpam, tapi ia hanya membuka panel di dua dari tiga malam itu.
+    - name: Sulistiyowati
+      note: Bu Sulis membuka panel setiap sore pukul 17.30 hanya untuk menyalakan lampu.
+    - name: Hendro Basuki
+      note: Hendro membaca meter bulanan, dan tidak pernah di malam-malam lonjakan.
+  defaultWrongNote: Orang ini tidak membuka panel pada ketiga malam lonjakan listrik.
+  arrest:
+    scene: penangkapan-listrik-dermaga-yang-menyala-tengah-malam
+    subtitle: Kabel liar itu mengalirkan listrik dermaga ke sebuah freezer.
+    epilogue:
+      file: story/epilog.md

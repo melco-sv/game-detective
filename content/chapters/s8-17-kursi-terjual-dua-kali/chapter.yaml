@@ -1,0 +1,452 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch17-kursi-terjual-dua-kali
+slug: kursi-terjual-dua-kali
+season: 8
+order: 17
+version: 1.0.0
+locale: id-ID
+title: Kursi Terjual Dua Kali
+tagline: Satu kursi, dua tiket. Salah satunya tidak akan pernah duduk.
+synopsis: Penjualan tiket perdana Kereta Wisata Pesisir Camar Biru baru dibuka dua hari, dan penumpang sudah
+  melaporkan nomor kursi yang sama muncul di dua tiket berbeda.
+difficulty: menengah
+estimatedMinutes: 22
+concepts:
+  - group-by
+  - having
+  - aggregate
+  - self-join
+  - join
+  - left-join
+  - order-by
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-05-03
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_perjalanan.sql
+    - seed/03_tiket.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: perjalanan
+      label: Perjalanan Camar Biru
+      icon: peta
+      description: Perjalanan perdana Camar Biru, 29 Mei sampai 3 Juni 2027.
+      columns:
+        - name: id_perjalanan
+          type: TEXT
+          key: PK
+          description: Kode perjalanan, mis. CB-0529
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: rute
+          type: TEXT
+          description: Rute perjalanan
+        - name: jam
+          type: TEXT
+          description: Jam berangkat (HH:MM)
+    - name: tiket
+      label: Tiket Terjual
+      icon: dokumen
+      description: Setiap tiket Camar Biru yang terjual sejak penjualan dibuka 1 Mei.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor tiket (naik menurut waktu beli)
+        - name: id_perjalanan
+          type: TEXT
+          key: FK
+          references: perjalanan.id_perjalanan
+          description: Perjalanan yang dituju
+        - name: gerbong
+          type: INTEGER
+          description: Nomor gerbong
+        - name: no_kursi
+          type: TEXT
+          description: Nomor kursi, mis. 12A
+        - name: nik_penumpang
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penumpang
+        - name: waktu_beli
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: kanal
+          type: TEXT
+          description: "'loket' atau 'online'"
+        - name: nik_petugas
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK petugas loket yang menjual; kosong (NULL) untuk penjualan online
+briefing:
+  file: story/briefing.md
+steps:
+  - id: kursi-ganda
+    title: Kursi yang terjual lebih dari sekali
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan id_perjalanan, gerbong, dan no_kursi untuk kursi yang terjual lebih dari satu kali.
+    concepts:
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - tiket
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT id_perjalanan, gerbong, no_kursi
+        FROM tiket
+        GROUP BY id_perjalanan, gerbong, no_kursi
+        HAVING COUNT(*) > 1;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT id_perjalanan, gerbong, no_kursi FROM tiket GROUP BY no_kursi HAVING COUNT(*) > 1
+          message: Nomor kursi '3B' ada di setiap gerbong dan setiap perjalanan. Kursi harus ditentukan oleh ketiga
+            kolomnya.
+        - sql: SELECT id_perjalanan, gerbong, no_kursi FROM tiket GROUP BY id_perjalanan, gerbong, no_kursi HAVING
+            COUNT(*) >= 1
+          message: Semua kursi terjual setidaknya sekali. Yang dicari yang lebih dari sekali.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan tiket per kursi, lalu saring kelompok yang isinya lebih dari satu tiket.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY id_perjalanan, gerbong, no_kursi` dan `HAVING COUNT(*) > 1`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id_perjalanan, gerbong, no_kursi
+          FROM tiket
+          GROUP BY ____
+          HAVING COUNT(*) ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `GROUP BY` boleh memuat beberapa kolom: satu kelompok untuk tiap kombinasi.
+          - `HAVING COUNT(*) > 1` menyisakan kombinasi yang muncul lebih dari sekali.
+        insertSql: |-
+          SELECT id_perjalanan, gerbong, no_kursi
+          FROM tiket
+          GROUP BY id_perjalanan, gerbong, no_kursi
+          HAVING COUNT(*) > 1;
+    onComplete: Sembilan kursi terjual dua kali. Sekarang pertemukan kedua tiketnya.
+    suggestNote:
+      title: Kursi yang terjual dua kali
+      tags:
+        - bukti
+  - id: pasangan-tiket
+    title: Mempertemukan kedua tiket
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan id tiket pertama (sebagai tiket_pertama), id tiket kedua (sebagai tiket_kedua), serta
+      id_perjalanan, gerbong, dan no_kursi untuk setiap kursi yang terjual dua kali.
+    concepts:
+      - self-join
+      - join
+    relatedTables:
+      - tiket
+    validator:
+      type: keyColumn
+      column: tiket_kedua
+      compare: set
+      solution: |-
+        SELECT a.id AS tiket_pertama, b.id AS tiket_kedua, a.id_perjalanan, a.gerbong, a.no_kursi
+        FROM tiket AS a
+        JOIN tiket AS b
+          ON b.id_perjalanan = a.id_perjalanan
+         AND b.gerbong = a.gerbong
+         AND b.no_kursi = a.no_kursi
+         AND b.id > a.id;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT a.id AS tiket_pertama, b.id AS tiket_kedua, a.id_perjalanan, a.gerbong, a.no_kursi FROM tiket AS a
+            JOIN tiket AS b ON b.id_perjalanan = a.id_perjalanan AND b.gerbong = a.gerbong AND b.no_kursi =
+            a.no_kursi AND b.id <> a.id
+          message: Setiap pasangan tampil dua kali, sekali dari tiap arah, sehingga tiket pertama ikut dianggap kedua.
+            Pakai b.id > a.id.
+        - sql: SELECT a.id AS tiket_pertama, b.id AS tiket_kedua, a.id_perjalanan, a.gerbong, a.no_kursi FROM tiket AS a
+            JOIN tiket AS b ON b.id_perjalanan = a.id_perjalanan AND b.no_kursi = a.no_kursi AND b.id > a.id
+          message: Gerbong belum dicocokkan, jadi kursi '3B' di gerbong lain ikut dipasangkan.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan sheet tiket dengan dirinya sendiri, dan cocokkan ketiga kolom yang menentukan kursi.
+      - level: 2
+        kind: tables
+        body: "`FROM tiket AS a JOIN tiket AS b ON ...` dengan `b.id > a.id`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT a.id AS tiket_pertama, b.id AS tiket_kedua, a.id_perjalanan, a.gerbong, a.no_kursi
+          FROM tiket AS a
+          JOIN tiket AS b
+            ON b.id_perjalanan = a.id_perjalanan
+           AND b.gerbong = ____
+           AND b.no_kursi = a.no_kursi
+           AND b.id ____ a.id;
+      - level: 4
+        kind: solution
+        body: |-
+          - Self-join memakai sheet yang sama dua kali dengan alias berbeda.
+          - `b.id > a.id` membuat tiket yang lebih awal selalu menjadi `a`, dan tiap pasangan hanya sekali.
+        insertSql: |-
+          SELECT a.id AS tiket_pertama, b.id AS tiket_kedua, a.id_perjalanan, a.gerbong, a.no_kursi
+          FROM tiket AS a
+          JOIN tiket AS b
+            ON b.id_perjalanan = a.id_perjalanan
+           AND b.gerbong = a.gerbong
+           AND b.no_kursi = a.no_kursi
+           AND b.id > a.id;
+    onComplete: Sembilan pasangan. Tiket kedua selalu dijual belakangan. Sekarang cari siapa yang menjualnya.
+    suggestNote:
+      title: Pasangan tiket kursi ganda
+      tags:
+        - bukti
+  - id: penjual-kedua
+    title: Siapa yang menjual tiket kedua
+    story:
+      file: story/langkah-3.md
+    objective: Untuk tiap penjual tiket KEDUA, tampilkan penjual (nama petugas, atau '(online)' bila dijual
+      online) dan jumlah tiket kedua yang ia jual. Urut dari yang terbanyak.
+    concepts:
+      - self-join
+      - left-join
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - tiket
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT COALESCE(w.nama, '(online)') AS penjual, COUNT(*) AS tiket_kedua
+        FROM tiket AS a
+        JOIN tiket AS b
+          ON b.id_perjalanan = a.id_perjalanan
+         AND b.gerbong = a.gerbong
+         AND b.no_kursi = a.no_kursi
+         AND b.id > a.id
+        LEFT JOIN penduduk AS w ON w.nik = b.nik_petugas
+        GROUP BY w.nik, w.nama
+        ORDER BY tiket_kedua DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT COALESCE(w.nama, '(online)') AS penjual, COUNT(*) AS tiket_kedua FROM tiket AS a JOIN tiket AS b
+            ON b.id_perjalanan = a.id_perjalanan AND b.gerbong = a.gerbong AND b.no_kursi = a.no_kursi AND
+            b.id > a.id JOIN penduduk AS w ON w.nik = b.nik_petugas GROUP BY w.nik, w.nama ORDER BY
+            tiket_kedua DESC
+          message: JOIN biasa membuang tiket online karena kolom petugasnya kosong. Pakai LEFT JOIN supaya baris itu
+            tetap ada.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai query pasangan tiket, sambungkan tiket kedua (b) ke penduduk lewat petugas, dan jangan buang baris
+          online.
+      - level: 2
+        kind: tables
+        body: "`LEFT JOIN penduduk AS w ON w.nik = b.nik_petugas`, `COALESCE(w.nama, '(online)')`, lalu `GROUP BY` dan
+          `ORDER BY`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT COALESCE(w.nama, '(online)') AS penjual, COUNT(*) AS tiket_kedua
+          FROM tiket AS a
+          JOIN tiket AS b
+            ON b.id_perjalanan = a.id_perjalanan
+           AND b.gerbong = a.gerbong
+           AND b.no_kursi = a.no_kursi
+           AND b.id > a.id
+          ____ penduduk AS w ON w.nik = b.nik_petugas
+          GROUP BY w.nik, w.nama
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: >-
+          - Penjualan online tidak punya `nik_petugas`, sehingga sambungan ke penduduk kosong; `LEFT JOIN`
+          mempertahankannya.
+
+          - `COALESCE` mengganti `NULL` dengan teks yang bisa dibaca.
+        insertSql: |-
+          SELECT COALESCE(w.nama, '(online)') AS penjual, COUNT(*) AS tiket_kedua
+          FROM tiket AS a
+          JOIN tiket AS b
+            ON b.id_perjalanan = a.id_perjalanan
+           AND b.gerbong = a.gerbong
+           AND b.no_kursi = a.no_kursi
+           AND b.id > a.id
+          LEFT JOIN penduduk AS w ON w.nik = b.nik_petugas
+          GROUP BY w.nik, w.nama
+          ORDER BY tiket_kedua DESC;
+    onComplete: Satu petugas menjual enam tiket kedua. Satu petugas lain hanya satu, dan dua lagi lewat online.
+    suggestNote:
+      title: Penjual tiket kedua
+      tags:
+        - bukti
+  - id: penjual-berulang
+    title: Bukan kekeliruan satu kali
+    story:
+      file: story/langkah-4.md
+    objective: Siapa petugas loket yang menjual 3 tiket kedua atau lebih? Tampilkan nama dan jumlahnya.
+    concepts:
+      - self-join
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - tiket
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS tiket_kedua
+        FROM tiket AS a
+        JOIN tiket AS b
+          ON b.id_perjalanan = a.id_perjalanan
+         AND b.gerbong = a.gerbong
+         AND b.no_kursi = a.no_kursi
+         AND b.id > a.id
+        JOIN penduduk AS w ON w.nik = b.nik_petugas
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS tiket_kedua FROM tiket AS a JOIN tiket AS b ON b.id_perjalanan =
+            a.id_perjalanan AND b.gerbong = a.gerbong AND b.no_kursi = a.no_kursi AND b.id > a.id JOIN
+            penduduk AS w ON w.nik = b.nik_petugas GROUP BY w.nik, w.nama
+          message: Petugas yang hanya sekali ikut tampil. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kembali ke JOIN biasa, supaya penjualan online gugur, lalu saring petugas yang berulang.
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk AS w ON w.nik = b.nik_petugas` dan `HAVING COUNT(*) >= 3`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS tiket_kedua
+          FROM tiket AS a
+          JOIN tiket AS b
+            ON b.id_perjalanan = a.id_perjalanan
+           AND b.gerbong = a.gerbong
+           AND b.no_kursi = a.no_kursi
+           AND b.id > a.id
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `JOIN` biasa otomatis membuang baris online karena tidak punya pasangan petugas.
+          - `HAVING` memisahkan kebiasaan dari kekeliruan.
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS tiket_kedua
+          FROM tiket AS a
+          JOIN tiket AS b
+            ON b.id_perjalanan = a.id_perjalanan
+           AND b.gerbong = a.gerbong
+           AND b.no_kursi = a.no_kursi
+           AND b.id > a.id
+          JOIN penduduk AS w ON w.nik = b.nik_petugas
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) >= 3;
+    onComplete: Marlina Sitompul. Enam kursi, enam kali, selalu menjual belakangan.
+    suggestNote:
+      title: Petugas penjual kursi ganda
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama petugas loket
+      answers:
+        - Marlina Sitompul
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Hendri Kusnadi
+      note: Hendri hanya satu kali menjual tiket kedua. Kursi yang ia jual ternyata tidak muncul lagi di layar
+        karena sistem sedang lambat.
+    - name: Rina Mulyani
+      note: Rina tidak pernah menjual tiket kedua untuk kursi yang sama.
+    - name: Novi Kusuma
+      note: Penumpang ini hanya membeli tiket, bukan menjualnya.
+  defaultWrongNote: Orang ini bukan petugas loket yang berulang kali menjual tiket kedua untuk kursi yang sama.
+  arrest:
+    scene: penangkapan-kursi-terjual-dua-kali
+    subtitle: Ia menjual kursi yang sama dua kali, lalu mengantongi selisihnya.
+    epilogue:
+      file: story/epilog.md

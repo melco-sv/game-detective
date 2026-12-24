@@ -1,0 +1,88 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  jejak-terakhir:
+    pass:
+      - |-
+        WITH terakhir AS (
+          SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+          FROM akses_gerbang
+          GROUP BY nik, date(waktu)
+        )
+        SELECT nik, hari, terakhir
+        FROM terakhir
+        WHERE hari = '2027-05-10';
+    fail:
+      - WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT nik, hari, terakhir FROM terakhir
+      - WITH terakhir AS (SELECT nik, date(waktu) AS hari, MIN(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT nik, hari, terakhir FROM terakhir WHERE hari = '2027-05-10'
+    expectMistake:
+      - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT nik, hari, terakhir FROM terakhir
+        mistake: 0
+      - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MIN(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT nik, hari, terakhir FROM terakhir WHERE hari = '2027-05-10'
+        mistake: 1
+  klaim-tanpa-jejak:
+    pass:
+      - |-
+        WITH terakhir AS (
+          SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+          FROM akses_gerbang
+          GROUP BY nik, date(waktu)
+        )
+        SELECT l.id, l.tanggal
+        FROM lembur AS l
+        LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+        WHERE t.nik IS NULL;
+    fail:
+      - WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT l.id, l.tanggal FROM lembur AS l JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+    expectMistake:
+      - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT l.id, l.tanggal FROM lembur AS l JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+        mistake: 0
+  pulang-sebelum-lembur:
+    pass:
+      - |-
+        WITH terakhir AS (
+          SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+          FROM akses_gerbang
+          GROUP BY nik, date(waktu)
+        )
+        SELECT l.id, l.tanggal
+        FROM lembur AS l
+        LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+        WHERE t.nik IS NULL
+           OR substr(t.terakhir, 12, 5) < l.jam_mulai;
+    fail:
+      - WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT l.id, l.tanggal FROM lembur AS l LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal WHERE t.nik IS NULL AND substr(t.terakhir, 12, 5) < l.jam_mulai
+      - WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT l.id, l.tanggal FROM lembur AS l LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal WHERE t.nik IS NULL
+    expectMistake:
+      - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT l.id, l.tanggal FROM lembur AS l LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal WHERE t.nik IS NULL AND substr(t.terakhir, 12, 5) < l.jam_mulai
+        mistake: 0
+      - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT l.id, l.tanggal FROM lembur AS l LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal WHERE t.nik IS NULL
+        mistake: 1
+  pengaju-berulang:
+    pass:
+      - |-
+        WITH terakhir AS (
+          SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+          FROM akses_gerbang
+          GROUP BY nik, date(waktu)
+        )
+        SELECT w.nama, COUNT(*) AS bermasalah
+        FROM lembur AS l
+        LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+        JOIN penduduk AS w ON w.nik = l.nik
+        WHERE t.nik IS NULL OR substr(t.terakhir, 12, 5) < l.jam_mulai
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 5;
+    fail:
+      - WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT w.nama, COUNT(*) AS bermasalah FROM lembur AS l LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal JOIN penduduk AS w ON w.nik = l.nik WHERE t.nik IS NULL OR substr(t.terakhir, 12, 5) < l.jam_mulai GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY nik, date(waktu)) SELECT w.nama, COUNT(*) AS bermasalah FROM lembur AS l LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal JOIN penduduk AS w ON w.nik = l.nik WHERE t.nik IS NULL OR substr(t.terakhir, 12, 5) < l.jam_mulai GROUP BY w.nik, w.nama
+        mistake: 0
+report:
+  pass:
+    - Rahmat Sulistyo
+    - "  RAHMAT SULISTYO "
+  fail:
+    - Wulan Septiani
+    - Dwi Hartati
+    - Hariyadi Putra
+    - Rahmat

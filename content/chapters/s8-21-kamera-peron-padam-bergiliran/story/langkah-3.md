@@ -1,0 +1,1 @@
+"Kamera tidak mati sendiri," kata Bayu. "Setiap padam harus punya alasan. Lihat teknisi yang jadwal servisnya *mencakup seluruh rentang* padam itu: mulainya sebelum atau tepat saat padam, selesainya sesudah atau tepat saat padam berakhir."

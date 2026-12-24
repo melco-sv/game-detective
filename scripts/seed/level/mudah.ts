@@ -6,6 +6,7 @@
  */
 import { dt, hari, hm, numbered, table, world, type ChapterDef, type LevelDef, type Sql } from "./lib";
 import { mudahLanjutan } from "./mudah-lanjutan";
+import { mudahAkhir } from "./mudah-akhir";
 
 const PENDUDUK_NIK = "FK penduduk.nik" as const;
 
@@ -1299,5 +1300,5 @@ export const mudah = (): LevelDef => ({
   chiefRole: "Kepala Pos, DID Rawa Teratai",
   helper: "Tegar",
   helperRole: "Analis pos; menulis petunjuk di panel Bantuan",
-  chapters: [bab1(), bab2(), bab3(), bab4(), bab5(), bab6(), bab7(), bab8(), ...mudahLanjutan()],
+  chapters: [bab1(), bab2(), bab3(), bab4(), bab5(), bab6(), bab7(), bab8(), ...mudahLanjutan(), ...mudahAkhir()],
 });

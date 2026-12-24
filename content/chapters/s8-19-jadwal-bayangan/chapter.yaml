@@ -1,0 +1,429 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch19-jadwal-bayangan
+slug: jadwal-bayangan
+season: 8
+order: 19
+version: 1.0.0
+locale: id-ID
+title: Jadwal Bayangan
+tagline: Honor kru dibayar penuh untuk perjalanan yang tidak pernah berangkat.
+synopsis: Audit keuangan menemukan honor kru uji coba dibayarkan untuk puluhan jadwal, padahal catatan stasiun
+  menunjukkan sebagian kereta itu tidak pernah meninggalkan peron.
+difficulty: menengah
+estimatedMinutes: 24
+concepts:
+  - left-join
+  - "null"
+  - join
+  - group-by
+  - aggregate
+  - case
+  - order-by
+  - having
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Niagaraya
+  date: 2027-05-11
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_jadwal.sql
+    - seed/03_keberangkatan.sql
+    - seed/04_honor_kru.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: jadwal
+      label: Jadwal Uji Coba
+      icon: peta
+      description: Jadwal perjalanan uji coba Camar Biru, 19 April sampai 9 Mei 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor jadwal
+        - name: no_ka
+          type: TEXT
+          description: Nomor kereta uji coba
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: jam
+          type: TEXT
+          description: Jam berangkat yang dijadwalkan (HH:MM)
+        - name: nik_pembuat
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK staf yang membuat jadwal
+    - name: keberangkatan
+      label: Keberangkatan Tercatat
+      icon: kamera
+      description: Kereta yang benar-benar terdeteksi meninggalkan peron.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: id_jadwal
+          type: INTEGER
+          key: FK
+          references: jadwal.id
+          description: Jadwal yang berangkat
+        - name: waktu_nyata
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+    - name: honor_kru
+      label: Honor Kru
+      icon: bank
+      description: Honor yang dibayarkan untuk tiap jadwal.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pembayaran
+        - name: id_jadwal
+          type: INTEGER
+          key: FK
+          references: jadwal.id
+          description: Jadwal yang dibayar
+        - name: nik_kru
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penerima honor
+        - name: jumlah
+          type: INTEGER
+          description: Rupiah
+briefing:
+  file: story/briefing.md
+steps:
+  - id: tidak-berangkat
+    title: Dijadwalkan tapi tidak berangkat
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan id, no_ka, dan tanggal untuk jadwal yang TIDAK punya catatan keberangkatan.
+    concepts:
+      - left-join
+      - "null"
+    relatedTables:
+      - jadwal
+      - keberangkatan
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT j.id, j.no_ka, j.tanggal
+        FROM jadwal AS j
+        LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+        WHERE k.id IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT j.id, j.no_ka, j.tanggal FROM jadwal AS j JOIN keberangkatan AS k ON k.id_jadwal = j.id
+          message: JOIN biasa hanya menyisakan jadwal yang berangkat, kebalikan dari yang dicari.
+        - sql: SELECT j.id, j.no_ka, j.tanggal FROM jadwal AS j LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+          message: Semua jadwal tampil. Ambil yang pasangannya kosong dengan WHERE k.id IS NULL.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pertahankan semua jadwal, lalu ambil yang tidak punya pasangan di keberangkatan.
+      - level: 2
+        kind: tables
+        body: "`jadwal LEFT JOIN keberangkatan` lewat `id_jadwal`, `WHERE k.id IS NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT j.id, j.no_ka, j.tanggal
+          FROM jadwal AS j
+          ____ keberangkatan AS k ON k.id_jadwal = j.id
+          WHERE k.id ____;
+      - level: 4
+        kind: solution
+        body: "- `LEFT JOIN` + `IS NULL` adalah pola 'ada di kiri tapi tidak ada di kanan'."
+        insertSql: |-
+          SELECT j.id, j.no_ka, j.tanggal
+          FROM jadwal AS j
+          LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+          WHERE k.id IS NULL;
+    onComplete: 11 jadwal tidak pernah berangkat. Tapi apakah honornya tetap dibayar?
+    suggestNote:
+      title: Jadwal yang tidak pernah berangkat
+      tags:
+        - bukti
+  - id: honor-hantu
+    title: Honor yang tetap dibayar
+    story:
+      file: story/langkah-2.md
+    objective: Untuk tiap jadwal yang tidak punya catatan keberangkatan, tampilkan id, no_ka, dan total honor yang
+      dibayarkan (sebagai honor).
+    concepts:
+      - left-join
+      - join
+      - "null"
+      - group-by
+      - aggregate
+    relatedTables:
+      - jadwal
+      - keberangkatan
+      - honor_kru
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT j.id, j.no_ka, SUM(h.jumlah) AS honor
+        FROM jadwal AS j
+        LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+        JOIN honor_kru AS h ON h.id_jadwal = j.id
+        WHERE k.id IS NULL
+        GROUP BY j.id, j.no_ka;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT j.id, j.no_ka, SUM(h.jumlah) AS honor FROM jadwal AS j LEFT JOIN keberangkatan AS k ON k.id_jadwal
+            = j.id JOIN honor_kru AS h ON h.id_jadwal = j.id GROUP BY j.id, j.no_ka
+          message: Jadwal yang berangkat ikut tampil dengan honornya. Saring yang tidak punya catatan keberangkatan.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai query tadi, tambahkan sambungan ke honor, lalu jumlahkan per jadwal.
+      - level: 2
+        kind: tables
+        body: "`JOIN honor_kru AS h ON h.id_jadwal = j.id`, `SUM(h.jumlah)`, `GROUP BY j.id, j.no_ka`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT j.id, j.no_ka, SUM(h.jumlah) AS honor
+          FROM jadwal AS j
+          LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+          JOIN honor_kru AS h ON h.id_jadwal = ____
+          WHERE k.id IS NULL
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: "- Satu jadwal punya dua baris honor, jadi `GROUP BY` melipatnya menjadi satu."
+        insertSql: |-
+          SELECT j.id, j.no_ka, SUM(h.jumlah) AS honor
+          FROM jadwal AS j
+          LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+          JOIN honor_kru AS h ON h.id_jadwal = j.id
+          WHERE k.id IS NULL
+          GROUP BY j.id, j.no_ka;
+    onComplete: Honor tetap dibayar penuh untuk setiap jadwal yang tidak pernah berangkat.
+    suggestNote:
+      title: Honor jadwal yang tidak berangkat
+      tags:
+        - bukti
+  - id: pembuat-jadwal
+    title: Siapa yang membuat jadwal
+    story:
+      file: story/langkah-3.md
+    objective: Untuk tiap staf penjadwalan, tampilkan nama, jumlah jadwal yang ia buat, dan jumlah yang tidak
+      berangkat (sebagai tidak_berangkat). Urut dari tidak_berangkat terbanyak.
+    concepts:
+      - left-join
+      - join
+      - case
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - jadwal
+      - keberangkatan
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama,
+               COUNT(*) AS jadwal,
+               SUM(CASE WHEN k.id IS NULL THEN 1 ELSE 0 END) AS tidak_berangkat
+        FROM jadwal AS j
+        LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+        JOIN penduduk AS w ON w.nik = j.nik_pembuat
+        GROUP BY w.nik, w.nama
+        ORDER BY tidak_berangkat DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS jadwal, COUNT(k.id) AS tidak_berangkat FROM jadwal AS j LEFT JOIN
+            keberangkatan AS k ON k.id_jadwal = j.id JOIN penduduk AS w ON w.nik = j.nik_pembuat GROUP BY
+            w.nik, w.nama ORDER BY tidak_berangkat DESC
+          message: COUNT(k.id) menghitung jadwal yang BERANGKAT (yang punya id), kebalikan dari yang dicari. Pakai SUM
+            dengan CASE.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan jadwal ke pembuatnya, lalu hitung dua hal sekaligus per pembuat.
+      - level: 2
+        kind: tables
+        body: "`SUM(CASE WHEN k.id IS NULL THEN 1 ELSE 0 END)` untuk jadwal yang tidak berangkat."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama,
+                 COUNT(*) AS jadwal,
+                 SUM(CASE WHEN k.id IS NULL THEN ____ ELSE ____ END) AS tidak_berangkat
+          FROM jadwal AS j
+          LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+          JOIN penduduk AS w ON w.nik = j.nik_pembuat
+          GROUP BY w.nik, w.nama
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `k.id IS NULL` benar bila jadwal tidak punya pasangan keberangkatan.
+          - Menjumlahkan 1 dan 0 menghitung banyaknya baris yang memenuhi syarat.
+        insertSql: |-
+          SELECT w.nama,
+                 COUNT(*) AS jadwal,
+                 SUM(CASE WHEN k.id IS NULL THEN 1 ELSE 0 END) AS tidak_berangkat
+          FROM jadwal AS j
+          LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+          JOIN penduduk AS w ON w.nik = j.nik_pembuat
+          GROUP BY w.nik, w.nama
+          ORDER BY tidak_berangkat DESC;
+    onComplete: Tiga staf. Satu di antaranya hampir tidak pernah membuat jadwal yang berangkat.
+    suggestNote:
+      title: Jadwal tak berangkat per pembuat
+      tags:
+        - bukti
+  - id: lebih-separuh
+    title: Lebih dari separuh
+    story:
+      file: story/langkah-4.md
+    objective: Siapa staf yang lebih dari separuh jadwalnya tidak pernah berangkat? Tampilkan nama.
+    concepts:
+      - left-join
+      - join
+      - case
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - jadwal
+      - keberangkatan
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama
+        FROM jadwal AS j
+        LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+        JOIN penduduk AS w ON w.nik = j.nik_pembuat
+        GROUP BY w.nik, w.nama
+        HAVING SUM(CASE WHEN k.id IS NULL THEN 1 ELSE 0 END) * 2 > COUNT(*);
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama FROM jadwal AS j LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id JOIN penduduk AS w ON
+            w.nik = j.nik_pembuat GROUP BY w.nik, w.nama HAVING SUM(CASE WHEN k.id IS NULL THEN 1 ELSE 0 END)
+            >= 1
+          message: Staf yang hanya satu kali jadwalnya batal ikut tampil. Harus lebih dari separuh jadwalnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Bandingkan jumlah jadwal yang tidak berangkat dengan separuh jumlah jadwalnya, di HAVING.
+      - level: 2
+        kind: tables
+        body: "`HAVING SUM(CASE ...) * 2 > COUNT(*)`: dua kali yang tidak berangkat lebih besar dari semua jadwal."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama
+          FROM jadwal AS j
+          LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+          JOIN penduduk AS w ON w.nik = j.nik_pembuat
+          GROUP BY w.nik, w.nama
+          HAVING SUM(CASE WHEN k.id IS NULL THEN 1 ELSE 0 END) * ____ > COUNT(*);
+      - level: 4
+        kind: solution
+        body: "- Mengalikan dua menghindari pembagian: `x > separuh` sama dengan `2x > total`."
+        insertSql: |-
+          SELECT w.nama
+          FROM jadwal AS j
+          LEFT JOIN keberangkatan AS k ON k.id_jadwal = j.id
+          JOIN penduduk AS w ON w.nik = j.nik_pembuat
+          GROUP BY w.nik, w.nama
+          HAVING SUM(CASE WHEN k.id IS NULL THEN 1 ELSE 0 END) * 2 > COUNT(*);
+    onComplete: Bambang Setiyono. Sepuluh dari dua belas jadwalnya tidak pernah berangkat, semua di pukul 23.30.
+    suggestNote:
+      title: Pembuat jadwal bayangan
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama staf penjadwalan
+      answers:
+        - Bambang Setiyono
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Indra Kusuma
+      note: "Indra hanya satu dari dua belas jadwalnya yang tidak berangkat: kereta itu dibatalkan karena banjir di
+        Niagaraya."
+    - name: Fitria Nurhayati
+      note: Semua jadwal Fitria tercatat berangkat sesuai rencana.
+    - name: Mega Hasibuan
+      note: Kru ini hanya menerima honor sesuai jadwal yang ditugaskan padanya.
+  defaultWrongNote: Orang ini bukan staf yang lebih dari separuh jadwalnya tidak pernah berangkat.
+  arrest:
+    scene: penangkapan-jadwal-bayangan
+    subtitle: Kereta yang dijadwalkan pukul 23.30 itu tidak pernah ada di peron.
+    epilogue:
+      file: story/epilog.md

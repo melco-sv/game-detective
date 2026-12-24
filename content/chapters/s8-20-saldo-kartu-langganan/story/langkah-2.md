@@ -1,0 +1,1 @@
+"Satu isi ulang mendekati batas bisa kebetulan," kata Bu Meutia. "Yang kita cari satu kartu yang diisi tiga kali atau lebih *di hari yang sama*. Buat CTE bernama harian supaya query-nya mudah dibaca."

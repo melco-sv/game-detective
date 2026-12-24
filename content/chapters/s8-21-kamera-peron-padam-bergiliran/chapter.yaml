@@ -1,0 +1,473 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch21-kamera-peron-padam-bergiliran
+slug: kamera-peron-padam-bergiliran
+season: 8
+order: 21
+version: 1.0.0
+locale: id-ID
+title: Kamera Peron Padam Bergiliran
+tagline: Delapan kali kamera mati. Delapan kali ada yang kehilangan sesuatu.
+synopsis: Menjelang perjalanan perdana, kamera pengawas di beberapa peron mati bergiliran selama 25 sampai 45
+  menit di tengah malam. Insiden pencurian dan perusakan mulai bermunculan di peron yang sama.
+difficulty: menengah
+estimatedMinutes: 25
+concepts:
+  - join
+  - date-time
+  - between
+  - set-ops
+  - group-by
+  - aggregate
+  - order-by
+  - having
+  - subquery
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-05-18
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_kamera.sql
+    - seed/03_padam.sql
+    - seed/04_insiden.sql
+    - seed/05_servis.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: kamera
+      label: Kamera Peron
+      icon: kamera
+      description: Kamera pengawas dan peron yang diawasinya.
+      columns:
+        - name: id_kamera
+          type: TEXT
+          key: PK
+          description: Kode kamera, mis. KM-03
+        - name: peron
+          type: TEXT
+          description: Peron yang diawasi
+    - name: padam
+      label: Kamera Padam
+      icon: dokumen
+      description: Rentang waktu kamera tidak merekam, 3 sampai 16 Mei 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: id_kamera
+          type: TEXT
+          key: FK
+          references: kamera.id_kamera
+          description: Kamera yang padam
+        - name: mulai
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: selesai
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+    - name: insiden
+      label: Insiden Peron
+      icon: buku
+      description: Kejadian yang dilaporkan di peron, 3 sampai 16 Mei 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor insiden
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: peron
+          type: TEXT
+          description: Peron tempat kejadian
+        - name: jenis
+          type: TEXT
+          description: Jenis insiden
+    - name: servis
+      label: Jadwal Servis Kamera
+      icon: orang
+      description: Teknisi yang sedang menangani kamera pada rentang waktu tertentu.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor jadwal
+        - name: id_kamera
+          type: TEXT
+          key: FK
+          references: kamera.id_kamera
+          description: Kamera yang diservis
+        - name: mulai
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: selesai
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: nik_teknisi
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK teknisi
+briefing:
+  file: story/briefing.md
+steps:
+  - id: insiden-saat-padam
+    title: Insiden saat kamera padam
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan id, waktu, peron, dan jenis untuk insiden yang terjadi saat kamera di peron itu SEDANG
+      padam (waktu insiden berada di antara mulai dan selesai padam).
+    concepts:
+      - join
+      - date-time
+      - between
+    relatedTables:
+      - insiden
+      - kamera
+      - padam
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT i.id, i.waktu, i.peron, i.jenis
+        FROM insiden AS i
+        JOIN kamera AS k ON k.peron = i.peron
+        JOIN padam AS p ON p.id_kamera = k.id_kamera
+        WHERE i.waktu BETWEEN p.mulai AND p.selesai;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT i.id, i.waktu, i.peron, i.jenis FROM insiden AS i JOIN kamera AS k ON k.peron = i.peron JOIN padam
+            AS p ON p.id_kamera = k.id_kamera
+          message: Semua insiden di peron yang pernah padam ikut tampil, apa pun waktunya. Tambahkan syarat waktu
+            BETWEEN.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan insiden ke kamera peronnya, lalu ke jadwal padam kamera itu, dan bandingkan waktunya.
+      - level: 2
+        kind: tables
+        body: "`JOIN kamera ON k.peron = i.peron`, `JOIN padam ON p.id_kamera = k.id_kamera`, `WHERE i.waktu BETWEEN
+          p.mulai AND p.selesai`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT i.id, i.waktu, i.peron, i.jenis
+          FROM insiden AS i
+          JOIN kamera AS k ON k.peron = ____
+          JOIN padam AS p ON p.id_kamera = ____
+          WHERE i.waktu BETWEEN p.mulai AND p.selesai;
+      - level: 4
+        kind: solution
+        body: |-
+          - Sambungan bisa memakai kolom bukan nomor, mis. nama peron.
+          - Teks waktu `YYYY-MM-DD HH:MM` bisa dibandingkan dengan `BETWEEN`.
+        insertSql: |-
+          SELECT i.id, i.waktu, i.peron, i.jenis
+          FROM insiden AS i
+          JOIN kamera AS k ON k.peron = i.peron
+          JOIN padam AS p ON p.id_kamera = k.id_kamera
+          WHERE i.waktu BETWEEN p.mulai AND p.selesai;
+    onComplete: 8 dari 12 insiden terjadi saat kamera padam. Sisanya empat. Apakah keduanya memang berbeda?
+    suggestNote:
+      title: Insiden saat kamera padam
+      tags:
+        - bukti
+  - id: insiden-lain
+    title: Yang tidak bertepatan
+    story:
+      file: story/langkah-2.md
+    objective: "Tampilkan id insiden yang TIDAK terjadi saat kamera di perannya padam, dengan EXCEPT: semua id
+      insiden dikurangi id insiden dari langkah sebelumnya."
+    concepts:
+      - set-ops
+      - join
+      - date-time
+      - between
+    relatedTables:
+      - insiden
+      - kamera
+      - padam
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT id FROM insiden
+        EXCEPT
+        SELECT i.id
+        FROM insiden AS i
+        JOIN kamera AS k ON k.peron = i.peron
+        JOIN padam AS p ON p.id_kamera = k.id_kamera
+        WHERE i.waktu BETWEEN p.mulai AND p.selesai;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT id FROM insiden INTERSECT SELECT i.id FROM insiden AS i JOIN kamera AS k ON k.peron = i.peron JOIN
+            padam AS p ON p.id_kamera = k.id_kamera WHERE i.waktu BETWEEN p.mulai AND p.selesai
+          message: INTERSECT mengambil irisan, yaitu yang BERTEPATAN dengan padam. Pakai EXCEPT untuk yang tidak.
+        - sql: SELECT id FROM insiden
+          message: Semua insiden tampil. Kurangi dengan yang bertepatan memakai EXCEPT.
+    hints:
+      - level: 1
+        kind: direction
+        body: Ambil semua id insiden, lalu keluarkan yang ada di daftar langkah pertama.
+      - level: 2
+        kind: tables
+        body: "`SELECT id FROM insiden EXCEPT SELECT i.id FROM ...` dengan query langkah 1 di bagian kedua."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id FROM insiden
+          ____
+          SELECT i.id
+          FROM insiden AS i
+          JOIN kamera AS k ON k.peron = i.peron
+          JOIN padam AS p ON p.id_kamera = k.id_kamera
+          WHERE i.waktu BETWEEN p.mulai AND p.selesai;
+      - level: 4
+        kind: solution
+        body: |-
+          - `EXCEPT` menyisakan baris di daftar pertama yang tidak ada di daftar kedua.
+          - Kedua `SELECT` harus punya jumlah kolom yang sama.
+        insertSql: |-
+          SELECT id FROM insiden
+          EXCEPT
+          SELECT i.id
+          FROM insiden AS i
+          JOIN kamera AS k ON k.peron = i.peron
+          JOIN padam AS p ON p.id_kamera = k.id_kamera
+          WHERE i.waktu BETWEEN p.mulai AND p.selesai;
+    onComplete: Empat insiden terjadi siang hari, saat semua kamera menyala. Delapan lainnya hanya terjadi saat gelap.
+    suggestNote:
+      title: Insiden tanpa kamera padam
+      tags:
+        - bukti
+  - id: servis-saat-padam
+    title: Siapa yang sedang servis
+    story:
+      file: story/langkah-3.md
+    objective: Untuk tiap teknisi yang jadwal servisnya mencakup SELURUH rentang suatu padam (pada kamera yang
+      sama), tampilkan nama dan jumlah padam berbeda yang tercakup (sebagai padam). Urut dari yang terbanyak.
+    concepts:
+      - join
+      - date-time
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - padam
+      - servis
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama, COUNT(DISTINCT p.id) AS padam
+        FROM padam AS p
+        JOIN servis AS s
+          ON s.id_kamera = p.id_kamera
+         AND s.mulai <= p.mulai
+         AND s.selesai >= p.selesai
+        JOIN penduduk AS w ON w.nik = s.nik_teknisi
+        GROUP BY w.nik, w.nama
+        ORDER BY padam DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(DISTINCT p.id) AS padam FROM padam AS p JOIN servis AS s ON s.id_kamera =
+            p.id_kamera JOIN penduduk AS w ON w.nik = s.nik_teknisi GROUP BY w.nik, w.nama ORDER BY padam DESC
+          message: Tanpa syarat waktu, servis siang hari pada kamera yang sama ikut terhitung. Jadwal servis harus
+            mencakup seluruh rentang padam.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan padam dan servis pada kamera yang sama, lalu minta servis itu mencakup seluruh rentang padam.
+      - level: 2
+        kind: tables
+        body: "`ON s.id_kamera = p.id_kamera AND s.mulai <= p.mulai AND s.selesai >= p.selesai`, lalu `COUNT(DISTINCT
+          p.id)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT p.id) AS padam
+          FROM padam AS p
+          JOIN servis AS s
+            ON s.id_kamera = p.id_kamera
+           AND s.mulai ____ p.mulai
+           AND s.selesai ____ p.selesai
+          JOIN penduduk AS w ON w.nik = s.nik_teknisi
+          GROUP BY w.nik, w.nama
+          ORDER BY padam DESC;
+      - level: 4
+        kind: solution
+        body: |-
+          - Sambungan boleh memuat syarat pertidaksamaan, bukan hanya kesamaan.
+          - `COUNT(DISTINCT p.id)` menghitung padam berbeda yang tercakup, bukan jumlah baris servis.
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT p.id) AS padam
+          FROM padam AS p
+          JOIN servis AS s
+            ON s.id_kamera = p.id_kamera
+           AND s.mulai <= p.mulai
+           AND s.selesai >= p.selesai
+          JOIN penduduk AS w ON w.nik = s.nik_teknisi
+          GROUP BY w.nik, w.nama
+          ORDER BY padam DESC;
+    onComplete: Dua teknisi. Yang satu mencakup lima padam. Yang lain, semuanya.
+    suggestNote:
+      title: Teknisi saat kamera padam
+      tags:
+        - bukti
+  - id: setiap-padam
+    title: Di setiap padam
+    story:
+      file: story/langkah-4.md
+    objective: Siapa teknisi yang jadwal servisnya mencakup SETIAP padam? Gunakan subquery untuk jumlah seluruh
+      padam. Tampilkan nama dan jumlah padamnya.
+    concepts:
+      - join
+      - date-time
+      - group-by
+      - having
+      - aggregate
+      - subquery
+    relatedTables:
+      - padam
+      - servis
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(DISTINCT p.id) AS padam
+        FROM padam AS p
+        JOIN servis AS s
+          ON s.id_kamera = p.id_kamera
+         AND s.mulai <= p.mulai
+         AND s.selesai >= p.selesai
+        JOIN penduduk AS w ON w.nik = s.nik_teknisi
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT p.id) = (SELECT COUNT(*) FROM padam);
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(DISTINCT p.id) AS padam FROM padam AS p JOIN servis AS s ON s.id_kamera =
+            p.id_kamera AND s.mulai <= p.mulai AND s.selesai >= p.selesai JOIN penduduk AS w ON w.nik =
+            s.nik_teknisi GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT p.id) >= 5
+          message: Teknisi yang hanya mencakup lima padam ikut tampil. Harus mencakup SEMUA padam.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai query tadi dan bandingkan hitungannya dengan jumlah seluruh baris di sheet padam.
+      - level: 2
+        kind: tables
+        body: "`HAVING COUNT(DISTINCT p.id) = (SELECT COUNT(*) FROM padam)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT p.id) AS padam
+          FROM padam AS p
+          JOIN servis AS s
+            ON s.id_kamera = p.id_kamera
+           AND s.mulai <= p.mulai
+           AND s.selesai >= p.selesai
+          JOIN penduduk AS w ON w.nik = s.nik_teknisi
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT p.id) = (____);
+      - level: 4
+        kind: solution
+        body: |-
+          - Subquery di dalam tanda kurung menghasilkan satu angka: jumlah seluruh padam.
+          - Bila padam bertambah, query ini tidak perlu diubah.
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT p.id) AS padam
+          FROM padam AS p
+          JOIN servis AS s
+            ON s.id_kamera = p.id_kamera
+           AND s.mulai <= p.mulai
+           AND s.selesai >= p.selesai
+          JOIN penduduk AS w ON w.nik = s.nik_teknisi
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT p.id) = (SELECT COUNT(*) FROM padam);
+    onComplete: Agus Prabowo. Setiap malam kamera padam, ia sedang 'servis'.
+    suggestNote:
+      title: Teknisi di semua padam
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama teknisi
+      answers:
+        - Agus Prabowo
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Samuel Tanuwidjaja
+      note: Samuel ikut menjaga kamera dalam lima padam sebagai teknisi kedua, tapi ia tidak hadir di tiga lainnya.
+        Ia ditugasi pelaku untuk 'menemani'.
+    - name: Heru Gunawan
+      note: Servis Heru semuanya siang hari dan tidak pernah bertepatan dengan padam mana pun.
+    - name: Zainal Rahman
+      note: Warga ini tidak punya hubungan dengan jadwal servis kamera.
+  defaultWrongNote: Orang ini bukan teknisi yang jadwal servisnya mencakup setiap kamera padam.
+  arrest:
+    scene: penangkapan-kamera-peron-padam-bergiliran
+    subtitle: Ia mematikan kamera, lalu mencatatnya sebagai servis.
+    epilogue:
+      file: story/epilog.md
