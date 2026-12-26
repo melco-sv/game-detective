@@ -1,0 +1,66 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  klaim-ganda:
+    pass:
+      - |-
+        SELECT id_barang, COUNT(*) AS klaim
+        FROM klaim
+        GROUP BY id_barang
+        HAVING COUNT(*) > 1;
+    fail:
+      - SELECT id_barang, COUNT(*) AS klaim FROM klaim GROUP BY id_barang
+      - SELECT id_barang, COUNT(*) AS klaim FROM klaim GROUP BY id_barang HAVING COUNT(*) > 2
+    expectMistake:
+      - sql: SELECT id_barang, COUNT(*) AS klaim FROM klaim GROUP BY id_barang
+        mistake: 0
+      - sql: SELECT id_barang, COUNT(*) AS klaim FROM klaim GROUP BY id_barang HAVING COUNT(*) > 2
+        mistake: 1
+  pasangan-klaim:
+    pass:
+      - |-
+        SELECT a.id AS klaim_pertama, b.id AS klaim_kedua, a.id_barang
+        FROM klaim AS a
+        JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id;
+    fail:
+      - SELECT a.id AS klaim_pertama, b.id AS klaim_kedua, a.id_barang FROM klaim AS a JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id <> a.id
+    expectMistake:
+      - sql: SELECT a.id AS klaim_pertama, b.id AS klaim_kedua, a.id_barang FROM klaim AS a JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id <> a.id
+        mistake: 0
+  yang-menang-belakangan:
+    pass:
+      - |-
+        SELECT a.id_barang, pw.nama AS pemenang, pa.nama AS pengklaim_awal
+        FROM klaim AS a
+        JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id
+        JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim
+        JOIN penduduk AS pa ON pa.nik = a.nik_pengklaim
+        WHERE a.diserahkan = 'tidak' AND b.diserahkan = 'ya';
+    fail:
+      - SELECT a.id_barang, pw.nama AS pemenang, pa.nama AS pengklaim_awal FROM klaim AS a JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim JOIN penduduk AS pa ON pa.nik = a.nik_pengklaim
+    expectMistake:
+      - sql: SELECT a.id_barang, pw.nama AS pemenang, pa.nama AS pengklaim_awal FROM klaim AS a JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim JOIN penduduk AS pa ON pa.nik = a.nik_pengklaim
+        mistake: 0
+  pemenang-berulang:
+    pass:
+      - |-
+        SELECT pw.nama, COUNT(*) AS barang
+        FROM klaim AS a
+        JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id
+        JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim
+        WHERE a.diserahkan = 'tidak' AND b.diserahkan = 'ya'
+        GROUP BY pw.nik, pw.nama
+        HAVING COUNT(*) >= 3;
+    fail:
+      - SELECT pw.nama, COUNT(*) AS barang FROM klaim AS a JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim WHERE a.diserahkan = 'tidak' AND b.diserahkan = 'ya' GROUP BY pw.nik, pw.nama
+    expectMistake:
+      - sql: SELECT pw.nama, COUNT(*) AS barang FROM klaim AS a JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim WHERE a.diserahkan = 'tidak' AND b.diserahkan = 'ya' GROUP BY pw.nik, pw.nama
+        mistake: 0
+report:
+  pass:
+    - Kevin Hartanto
+    - "  KEVIN HARTANTO "
+  fail:
+    - Susanti Wibowo
+    - Reni Ariyanti
+    - Oki Sumantri
+    - Kevin

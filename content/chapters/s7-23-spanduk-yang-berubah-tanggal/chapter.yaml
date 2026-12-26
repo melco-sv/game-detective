@@ -1,0 +1,414 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch23-spanduk-yang-berubah-tanggal
+slug: spanduk-yang-berubah-tanggal
+season: 7
+order: 23
+version: 1.0.0
+locale: id-ID
+title: Spanduk yang Berubah Tanggal
+tagline: Panitia menyetujui 3 April. Spanduk yang dicetak bertuliskan 10 April.
+synopsis: Spanduk dan brosur Pasar Apung tercetak dengan tanggal pembukaan yang salah. Panitia bersumpah sudah
+  menyetujui desain yang benar.
+difficulty: pemula
+estimatedMinutes: 15
+concepts:
+  - like
+  - where
+  - join
+  - left-join
+  - "null"
+  - group-by
+  - having
+  - aggregate
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-03-29
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pesanan_cetak.sql
+    - seed/03_riwayat_ubah.sql
+    - seed/04_panitia.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: pesanan_cetak
+      label: Pesanan Cetak
+      icon: dokumen
+      description: Pesanan cetak di Percetakan Sinar Baru dan waktu persetujuan desainnya.
+      columns:
+        - name: no_pesanan
+          type: TEXT
+          key: PK
+          description: Nomor pesanan, mis. PC-003
+        - name: judul
+          type: TEXT
+          description: Judul pesanan
+        - name: nik_pemesan
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemesan
+        - name: waktu_pesan
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: waktu_setuju
+          type: TEXT
+          description: "YYYY-MM-DD HH:MM: desain disetujui"
+    - name: riwayat_ubah
+      label: Riwayat Perubahan Desain
+      icon: buku
+      description: Setiap perubahan pada berkas desain pesanan.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor perubahan
+        - name: no_pesanan
+          type: TEXT
+          key: FK
+          references: pesanan_cetak.no_pesanan
+          description: Pesanan yang diubah
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: nik_pengubah
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK akun yang mengubah
+        - name: bagian
+          type: TEXT
+          description: Bagian desain yang diubah
+        - name: isi_baru
+          type: TEXT
+          description: Isi setelah diubah
+    - name: panitia
+      label: Panitia Pasar Apung
+      icon: orang
+      description: Anggota panitia resmi Pasar Apung.
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: NIK anggota panitia
+        - name: jabatan
+          type: TEXT
+          description: Jabatan
+briefing:
+  file: story/briefing.md
+steps:
+  - id: pesanan-pasar
+    title: Pesanan untuk Pasar Apung
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan no_pesanan dan judul untuk pesanan yang judulnya memuat kata 'Pasar Apung'.
+    concepts:
+      - like
+      - where
+    relatedTables:
+      - pesanan_cetak
+    validator:
+      type: keyColumn
+      column: no_pesanan
+      compare: set
+      solution: |-
+        SELECT no_pesanan, judul
+        FROM pesanan_cetak
+        WHERE judul LIKE '%Pasar Apung%';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT no_pesanan, judul FROM pesanan_cetak WHERE judul LIKE 'Pasar Apung%'
+          message: Tanpa % di depan, LIKE hanya menangkap judul yang DIAWALI kata itu. Judulnya diawali 'Spanduk',
+            'Baliho', dan seterusnya.
+        - sql: SELECT no_pesanan, judul FROM pesanan_cetak
+          message: Semua pesanan ikut tampil, termasuk pengajian dan undangan. Saring dengan LIKE.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kata yang dicari bisa berada di tengah judul, jadi boleh ada teks sebelum dan sesudahnya.
+      - level: 2
+        kind: tables
+        body: "`LIKE '%Pasar Apung%'` pada kolom `judul`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT no_pesanan, judul
+          FROM pesanan_cetak
+          WHERE judul LIKE '%____%';
+      - level: 4
+        kind: solution
+        body: "- `%` di kedua sisi berarti teks itu boleh berada di mana saja."
+        insertSql: |-
+          SELECT no_pesanan, judul
+          FROM pesanan_cetak
+          WHERE judul LIKE '%Pasar Apung%';
+    onComplete: "Lima pesanan: tiga spanduk dan baliho, satu brosur, satu poster."
+    suggestNote:
+      title: Pesanan cetak Pasar Apung
+      tags:
+        - bukti
+  - id: diubah-setelah-setuju
+    title: Diubah setelah disetujui
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan id perubahan, no_pesanan, dan nik_pengubah untuk perubahan yang terjadi SETELAH waktu
+      persetujuan pesanannya.
+    concepts:
+      - join
+      - where
+    relatedTables:
+      - riwayat_ubah
+      - pesanan_cetak
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT r.id, r.no_pesanan, r.nik_pengubah
+        FROM riwayat_ubah AS r
+        JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+        WHERE r.waktu > p.waktu_setuju;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT r.id, r.no_pesanan, r.nik_pengubah FROM riwayat_ubah AS r JOIN pesanan_cetak AS p ON p.no_pesanan
+            = r.no_pesanan WHERE r.waktu < p.waktu_setuju
+          message: Itu perubahan SEBELUM disetujui, kebalikan dari yang dicari.
+        - sql: SELECT r.id, r.no_pesanan, r.nik_pengubah FROM riwayat_ubah AS r
+          message: Semua perubahan tampil, termasuk yang wajar sebelum persetujuan. Bandingkan dengan waktu_setuju.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan riwayat perubahan ke pesanannya, lalu bandingkan dua waktu.
+      - level: 2
+        kind: tables
+        body: "`JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan`, `WHERE r.waktu > p.waktu_setuju`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT r.id, r.no_pesanan, r.nik_pengubah
+          FROM riwayat_ubah AS r
+          JOIN pesanan_cetak AS p ON p.no_pesanan = ____
+          WHERE r.waktu ____ p.waktu_setuju;
+      - level: 4
+        kind: solution
+        body: "- Teks `YYYY-MM-DD HH:MM` bisa dibandingkan dengan `>` dan `<`."
+        insertSql: |-
+          SELECT r.id, r.no_pesanan, r.nik_pengubah
+          FROM riwayat_ubah AS r
+          JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+          WHERE r.waktu > p.waktu_setuju;
+    onComplete: Tujuh perubahan terjadi setelah desain disetujui. Tidak semuanya mencurigakan.
+    suggestNote:
+      title: Perubahan sesudah persetujuan
+      tags:
+        - bukti
+  - id: bukan-panitia
+    title: Yang bukan panitia
+    story:
+      file: story/langkah-3.md
+    objective: Dari perubahan sesudah persetujuan itu, tampilkan id, no_pesanan, dan nik_pengubah untuk yang
+      dilakukan oleh orang yang BUKAN anggota panitia.
+    concepts:
+      - left-join
+      - join
+      - "null"
+      - where
+    relatedTables:
+      - riwayat_ubah
+      - pesanan_cetak
+      - panitia
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT r.id, r.no_pesanan, r.nik_pengubah
+        FROM riwayat_ubah AS r
+        JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+        LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah
+        WHERE r.waktu > p.waktu_setuju
+          AND pn.nik IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT r.id, r.no_pesanan, r.nik_pengubah FROM riwayat_ubah AS r JOIN pesanan_cetak AS p ON p.no_pesanan
+            = r.no_pesanan LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah WHERE r.waktu > p.waktu_setuju
+          message: Perubahan oleh panitia ikut tampil. Tambahkan pn.nik IS NULL untuk menyisakan yang bukan panitia.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tambahkan satu sambungan ke daftar panitia, lalu ambil yang tidak punya pasangan di sana.
+      - level: 2
+        kind: tables
+        body: "`LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah` dan `AND pn.nik IS NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT r.id, r.no_pesanan, r.nik_pengubah
+          FROM riwayat_ubah AS r
+          JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+          LEFT JOIN panitia AS pn ON pn.nik = ____
+          WHERE r.waktu > p.waktu_setuju
+            AND pn.nik ____;
+      - level: 4
+        kind: solution
+        body: "- `LEFT JOIN` ... `IS NULL` bisa dipakai bersama `JOIN` biasa dalam satu query."
+        insertSql: |-
+          SELECT r.id, r.no_pesanan, r.nik_pengubah
+          FROM riwayat_ubah AS r
+          JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+          LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah
+          WHERE r.waktu > p.waktu_setuju
+            AND pn.nik IS NULL;
+    onComplete: Enam perubahan oleh orang di luar panitia. Satu di antaranya hanya memperbaiki salah ketik.
+    suggestNote:
+      title: Perubahan oleh bukan panitia
+      tags:
+        - bukti
+  - id: pengubah-tanggal
+    title: Nama pengubahnya
+    story:
+      file: story/langkah-4.md
+    objective: Siapa orang di luar panitia yang mengubah desain setelah persetujuan sebanyak 3 kali atau lebih?
+      Tampilkan nama dan jumlah perubahannya.
+    concepts:
+      - left-join
+      - join
+      - "null"
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - riwayat_ubah
+      - pesanan_cetak
+      - panitia
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS perubahan
+        FROM riwayat_ubah AS r
+        JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+        LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah
+        JOIN penduduk AS w ON w.nik = r.nik_pengubah
+        WHERE r.waktu > p.waktu_setuju
+          AND pn.nik IS NULL
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS perubahan FROM riwayat_ubah AS r JOIN pesanan_cetak AS p ON p.no_pesanan =
+            r.no_pesanan LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah JOIN penduduk AS w ON w.nik =
+            r.nik_pengubah WHERE r.waktu > p.waktu_setuju AND pn.nik IS NULL GROUP BY w.nik, w.nama
+          message: Staf percetakan yang hanya memperbaiki satu salah ketik ikut tampil. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tambahkan sambungan ke penduduk, kelompokkan per orang, lalu saring yang berkali-kali.
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk AS w ON w.nik = r.nik_pengubah`, `GROUP BY w.nik, w.nama`, `HAVING COUNT(*) >= 3`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS perubahan
+          FROM riwayat_ubah AS r
+          JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+          LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE r.waktu > p.waktu_setuju
+            AND pn.nik IS NULL
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) ____;
+      - level: 4
+        kind: solution
+        body: "- Empat sheet dalam satu query: riwayat, pesanan, panitia, dan penduduk."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS perubahan
+          FROM riwayat_ubah AS r
+          JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+          LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah
+          JOIN penduduk AS w ON w.nik = r.nik_pengubah
+          WHERE r.waktu > p.waktu_setuju
+            AND pn.nik IS NULL
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) >= 3;
+    onComplete: Gunadi Prasetyo, staf percetakan lepas. Lima kali mengganti tanggal, selalu di atas pukul sebelas malam.
+    suggestNote:
+      title: Pengubah tanggal spanduk
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama pengubah desain
+      answers:
+        - Gunadi Prasetyo
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Ucok Nasution
+      note: Ucok hanya memperbaiki satu salah ketik, 'Apug' menjadi 'Apung', setelah persetujuan. Bukan tanggalnya.
+    - name: Hesti Anggraeni
+      note: Bu Hesti mengubah logo sponsor dengan sepengetahuan panitia. Itu bukan perubahan tanggal.
+    - name: Marjuki Santoso
+      note: Pak Marjuki hanya mengubah desain sebelum persetujuan, saat revisi tanggal masih wajar.
+  defaultWrongNote: Orang ini bukan pihak di luar panitia yang berkali-kali mengubah tanggal setelah desain disetujui.
+  arrest:
+    scene: penangkapan-spanduk-yang-berubah-tanggal
+    subtitle: Tombol Setuju sudah ditekan. Ia mengubah tanggalnya sendiri.
+    epilogue:
+      file: story/epilog.md

@@ -1,0 +1,1 @@
+"Untuk melihat kedua tiketnya sekaligus, sheet tiket harus disambung dengan *dirinya sendiri*," kata Bayu. "Beri dua alias, `a` dan `b`. Syaratnya: perjalanan, gerbong, dan kursinya sama, dan `b.id > a.id` supaya setiap pasangan hanya tampil sekali."

@@ -1,0 +1,443 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch24-kupon-es-bergambar-koi
+slug: kupon-es-bergambar-koi
+season: 7
+order: 24
+version: 1.0.0
+locale: id-ID
+title: Kupon Es Bergambar Koi
+tagline: Tujuh kupon es, tujuh pelaku, satu tanda tangan.
+synopsis: Tujuh gangguan menjelang Pasar Apung dibayar dengan kupon es balok bergambar ikan koi. Besok pasar
+  dibuka, dan seseorang menyetujui setiap kupon itu.
+difficulty: pemula
+estimatedMinutes: 16
+concepts:
+  - join
+  - group-by
+  - aggregate
+  - order-by
+  - having
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-04-02
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pelaku_pasar.sql
+    - seed/03_kupon_es.sql
+    - seed/04_penebusan.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: pelaku_pasar
+      label: Pelaku Gangguan Pasar
+      icon: orang
+      description: Tujuh orang yang ditangkap dalam tujuh kasus sebelumnya.
+      columns:
+        - name: bab
+          type: INTEGER
+          key: PK
+          description: Nomor kasus
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pelaku
+        - name: ulah
+          type: TEXT
+          description: Apa yang ia lakukan
+    - name: kupon_es
+      label: Kupon Es Balok
+      icon: dokumen
+      description: Setiap kupon es balok yang diterbitkan Depot Es Tirto.
+      columns:
+        - name: kode
+          type: TEXT
+          key: PK
+          description: Kode kupon, mis. KP-014
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nilai
+          type: INTEGER
+          description: Jumlah balok es yang bisa ditukar
+        - name: nik_kasir
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: Kasir yang mencetak kupon
+        - name: nik_otorisasi
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: Orang yang menyetujui kupon itu
+    - name: penebusan
+      label: Penebusan Kupon
+      icon: buku
+      description: Kupon yang sudah ditukar dengan es.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor penebusan
+        - name: kode_kupon
+          type: TEXT
+          key: FK
+          references: kupon_es.kode
+          description: Kupon yang ditebus
+        - name: nik_penebus
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK orang yang menebus
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+briefing:
+  file: story/briefing.md
+steps:
+  - id: kupon-per-kasir
+    title: Kupon per kasir
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan nama kasir dan jumlah kupon yang ia cetak, urut dari yang terbanyak.
+    concepts:
+      - join
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - kupon_es
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama, COUNT(*) AS kupon
+        FROM kupon_es AS k
+        JOIN penduduk AS w ON w.nik = k.nik_kasir
+        GROUP BY w.nik, w.nama
+        ORDER BY kupon DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS kupon FROM kupon_es AS k JOIN penduduk AS w ON w.nik = k.nik_kasir GROUP BY
+            w.nik, w.nama ORDER BY kupon
+          message: Urutannya dari yang tersedikit. Tambahkan DESC.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan kupon ke kasirnya, hitung per kasir, lalu urutkan.
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk AS w ON w.nik = k.nik_kasir`, `GROUP BY`, `COUNT(*)`, `ORDER BY kupon DESC`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kupon
+          FROM kupon_es AS k
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama
+          ORDER BY kupon ____;
+      - level: 4
+        kind: solution
+        body: "- `COUNT(*)` per kelompok menghitung kupon tiap kasir."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kupon
+          FROM kupon_es AS k
+          JOIN penduduk AS w ON w.nik = k.nik_kasir
+          GROUP BY w.nik, w.nama
+          ORDER BY kupon DESC;
+    onComplete: "Tiga kasir. Anwar paling banyak mencetak, tapi ia hanya mengerjakan perintah. Pertanyaannya:
+      siapa yang menyuruh mencetak?"
+    suggestNote:
+      title: Kupon per kasir
+      tags:
+        - bukti
+  - id: kupon-para-pelaku
+    title: Kupon di tangan para pelaku
+    story:
+      file: story/langkah-2.md
+    objective: Untuk tiap pelaku di sheet pelaku_pasar, tampilkan nama dan jumlah kupon yang ia tebus. Urut dari
+      terbanyak, lalu nama (A-Z) bila sama.
+    concepts:
+      - join
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - penebusan
+      - pelaku_pasar
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama, COUNT(*) AS kupon
+        FROM penebusan AS e
+        JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+        JOIN penduduk AS w ON w.nik = e.nik_penebus
+        GROUP BY w.nik, w.nama
+        ORDER BY kupon DESC, w.nama;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS kupon FROM penebusan AS e JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus JOIN
+            penduduk AS w ON w.nik = e.nik_penebus GROUP BY w.nik, w.nama ORDER BY kupon DESC
+          message: Pelaku dengan jumlah sama belum urut abjad. Tambahkan w.nama sebagai kunci kedua.
+        - sql: SELECT w.nama, COUNT(*) AS kupon FROM penebusan AS e JOIN penduduk AS w ON w.nik = e.nik_penebus GROUP BY
+            w.nik, w.nama ORDER BY kupon DESC, w.nama
+          message: Semua penebus kupon tampil, bukan hanya para pelaku. Sambungkan juga ke pelaku_pasar.
+    hints:
+      - level: 1
+        kind: direction
+        body: Batasi penebus ke tujuh pelaku lewat satu sambungan, lalu hitung per orang.
+      - level: 2
+        kind: tables
+        body: "`JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus`, `ORDER BY kupon DESC, w.nama`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kupon
+          FROM penebusan AS e
+          JOIN pelaku_pasar AS p ON p.nik = ____
+          JOIN penduduk AS w ON w.nik = e.nik_penebus
+          GROUP BY w.nik, w.nama
+          ORDER BY kupon DESC, ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `JOIN pelaku_pasar` berfungsi seperti filter: hanya penebus yang ada di sheet itu yang tersisa.
+          - `ORDER BY` boleh memakai beberapa kolom, dipisahkan koma.
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kupon
+          FROM penebusan AS e
+          JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+          JOIN penduduk AS w ON w.nik = e.nik_penebus
+          GROUP BY w.nik, w.nama
+          ORDER BY kupon DESC, w.nama;
+    onComplete: Empat orang menebus tiga kupon, tiga orang menebus dua. Kupon mereka tidak berasal dari satu kasir saja.
+    suggestNote:
+      title: Kupon yang ditebus para pelaku
+      tags:
+        - bukti
+  - id: penyetuju
+    title: Siapa yang menyetujui
+    story:
+      file: story/langkah-3.md
+    objective: Untuk kupon yang ditebus para pelaku, tampilkan nama penyetujunya, jumlah kupon, dan jumlah pelaku
+      BERBEDA yang menebusnya. Urut dari pelaku terbanyak.
+    concepts:
+      - join
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - penebusan
+      - pelaku_pasar
+      - kupon_es
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama, COUNT(*) AS kupon, COUNT(DISTINCT e.nik_penebus) AS pelaku
+        FROM penebusan AS e
+        JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+        JOIN kupon_es AS k ON k.kode = e.kode_kupon
+        JOIN penduduk AS w ON w.nik = k.nik_otorisasi
+        GROUP BY w.nik, w.nama
+        ORDER BY pelaku DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS kupon, COUNT(DISTINCT e.nik_penebus) AS pelaku FROM penebusan AS e JOIN
+            pelaku_pasar AS p ON p.nik = e.nik_penebus JOIN kupon_es AS k ON k.kode = e.kode_kupon JOIN
+            penduduk AS w ON w.nik = k.nik_otorisasi GROUP BY w.nik, w.nama ORDER BY kupon
+          message: Urutannya menurut jumlah kupon, dari yang terkecil. Urutkan dari jumlah pelaku terbanyak.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tambahkan sambungan dari penebusan ke kupon, lalu dari kupon ke penyetujunya.
+      - level: 2
+        kind: tables
+        body: "`JOIN kupon_es AS k ON k.kode = e.kode_kupon`, `JOIN penduduk AS w ON w.nik = k.nik_otorisasi`,
+          `COUNT(DISTINCT e.nik_penebus)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kupon, COUNT(DISTINCT e.nik_penebus) AS pelaku
+          FROM penebusan AS e
+          JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+          JOIN kupon_es AS k ON k.kode = ____
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `COUNT(DISTINCT e.nik_penebus)` menghitung pelaku berbeda, bukan jumlah kupon.
+          - Satu query bisa memuat dua hitungan sekaligus.
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kupon, COUNT(DISTINCT e.nik_penebus) AS pelaku
+          FROM penebusan AS e
+          JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+          JOIN kupon_es AS k ON k.kode = e.kode_kupon
+          JOIN penduduk AS w ON w.nik = k.nik_otorisasi
+          GROUP BY w.nik, w.nama
+          ORDER BY pelaku DESC;
+    onComplete: Dua nama. Yang satu menyetujui kupon untuk empat pelaku. Yang lain, untuk ketujuhnya.
+    suggestNote:
+      title: Penyetuju kupon para pelaku
+      tags:
+        - bukti
+  - id: satu-tanda-tangan
+    title: Satu tanda tangan
+    story:
+      file: story/langkah-4.md
+    objective: Siapa yang menyetujui kupon yang ditebus KETUJUH pelaku? Tampilkan nama dan jumlah kuponnya.
+    concepts:
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - penebusan
+      - pelaku_pasar
+      - kupon_es
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS kupon
+        FROM penebusan AS e
+        JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+        JOIN kupon_es AS k ON k.kode = e.kode_kupon
+        JOIN penduduk AS w ON w.nik = k.nik_otorisasi
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT e.nik_penebus) = 7;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS kupon FROM penebusan AS e JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus JOIN
+            kupon_es AS k ON k.kode = e.kode_kupon JOIN penduduk AS w ON w.nik = k.nik_otorisasi GROUP BY
+            w.nik, w.nama HAVING COUNT(DISTINCT e.nik_penebus) >= 4
+          message: Ketua RT yang menyetujui kupon kerja bakti ikut tampil, padahal hanya untuk empat pelaku. Harus
+            ketujuhnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai query langkah sebelumnya, lalu minta penyetujunya terhubung ke semua pelaku.
+      - level: 2
+        kind: tables
+        body: "`HAVING COUNT(DISTINCT e.nik_penebus) = 7`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kupon
+          FROM penebusan AS e
+          JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+          JOIN kupon_es AS k ON k.kode = e.kode_kupon
+          JOIN penduduk AS w ON w.nik = k.nik_otorisasi
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT e.nik_penebus) = ____;
+      - level: 4
+        kind: solution
+        body: "- Kata kuncinya `HAVING`: syarat atas hitungan per kelompok, bukan per baris."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kupon
+          FROM penebusan AS e
+          JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+          JOIN kupon_es AS k ON k.kode = e.kode_kupon
+          JOIN penduduk AS w ON w.nik = k.nik_otorisasi
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT e.nik_penebus) = 7;
+    onComplete: Tirto Hadinegoro. Pemilik Depot Es Tirto, yang tiap bulan menjual puluhan ton es ke pelabuhan.
+    suggestNote:
+      title: Penyetuju semua kupon pelaku
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama penyetuju kupon
+      answers:
+        - Tirto Hadinegoro
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Hasan Basri
+      note: Pak Hasan memang menyetujui kupon, tapi hanya untuk kerja bakti, dan hanya empat dari tujuh pelaku yang
+        kebetulan ikut menebus.
+    - name: Lilis Marwati
+      note: Bu Lilis mencetak banyak kupon, tapi ia kasir. Ia hanya mencetak yang diperintahkan.
+    - name: Anwar Fauzi
+      note: Anwar memang paling banyak mencetak kupon, tapi ia hanya mengikuti perintah penyetuju. Ia tidak
+        menentukan siapa penerimanya.
+  defaultWrongNote: Orang ini tidak menyetujui kupon yang ditebus ketujuh pelaku sekaligus.
+  arrest:
+    scene: penangkapan-kupon-es-bergambar-koi
+    subtitle: Ia tidak pernah menyentuh siapa pun. Ia hanya membayar dengan es.
+    epilogue:
+      file: story/epilog.md

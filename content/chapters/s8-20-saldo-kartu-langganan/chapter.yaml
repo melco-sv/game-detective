@@ -1,0 +1,478 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch20-saldo-kartu-langganan
+slug: saldo-kartu-langganan
+season: 8
+order: 20
+version: 1.0.0
+locale: id-ID
+title: Saldo Kartu Langganan
+tagline: Rp499.000 sebanyak tiga kali, di kartu yang sama, di hari yang sama.
+synopsis: Sistem pelaporan anti-pencucian uang menandai kartu langganan Camar Biru yang berulang kali diisi
+  tepat di bawah batas verifikasi identitas.
+difficulty: menengah
+estimatedMinutes: 25
+concepts:
+  - join
+  - between
+  - group-by
+  - aggregate
+  - order-by
+  - cte
+  - date-time
+  - having
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-05-14
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_kartu_langganan.sql
+    - seed/03_isi_saldo.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: kartu_langganan
+      label: Kartu Langganan
+      icon: dokumen
+      description: Kartu langganan Camar Biru dan pemiliknya.
+      columns:
+        - name: nomor
+          type: TEXT
+          key: PK
+          description: Nomor kartu, mis. KL-0007
+        - name: nik_pemilik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemilik kartu
+        - name: tanggal_terbit
+          type: TEXT
+          description: YYYY-MM-DD
+    - name: isi_saldo
+      label: Isi Ulang Saldo
+      icon: bank
+      description: Setiap isi ulang saldo kartu langganan, April sampai Mei 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor transaksi
+        - name: nomor_kartu
+          type: TEXT
+          key: FK
+          references: kartu_langganan.nomor
+          description: Kartu yang diisi
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: jumlah
+          type: INTEGER
+          description: Rupiah
+        - name: nik_operator
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: Operator yang memproses
+        - name: kanal
+          type: TEXT
+          description: "'loket' atau 'mesin'"
+briefing:
+  file: story/briefing.md
+steps:
+  - id: dekat-batas
+    title: Mendekati batas
+    story:
+      file: story/langkah-1.md
+    objective: Untuk isi ulang antara 490000 dan 499999, tampilkan nama operator dan jumlah isi ulangnya (sebagai
+      isi_ulang), urut dari yang terbanyak.
+    concepts:
+      - join
+      - between
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - isi_saldo
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama, COUNT(*) AS isi_ulang
+        FROM isi_saldo AS i
+        JOIN penduduk AS w ON w.nik = i.nik_operator
+        WHERE i.jumlah BETWEEN 490000 AND 499999
+        GROUP BY w.nik, w.nama
+        ORDER BY isi_ulang DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS isi_ulang FROM isi_saldo AS i JOIN penduduk AS w ON w.nik = i.nik_operator
+            GROUP BY w.nik, w.nama ORDER BY isi_ulang DESC
+          message: Itu menghitung semua isi ulang, termasuk yang kecil. Batasi ke rentang 490000 sampai 499999.
+    hints:
+      - level: 1
+        kind: direction
+        body: Saring jumlah dalam rentang, lalu hitung per operator.
+      - level: 2
+        kind: tables
+        body: "`WHERE i.jumlah BETWEEN 490000 AND 499999`, `JOIN penduduk`, `GROUP BY`, `ORDER BY isi_ulang DESC`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS isi_ulang
+          FROM isi_saldo AS i
+          JOIN penduduk AS w ON w.nik = i.nik_operator
+          WHERE i.jumlah BETWEEN ____ AND ____
+          GROUP BY w.nik, w.nama
+          ORDER BY isi_ulang DESC;
+      - level: 4
+        kind: solution
+        body: "- `BETWEEN` mencakup kedua batasnya."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS isi_ulang
+          FROM isi_saldo AS i
+          JOIN penduduk AS w ON w.nik = i.nik_operator
+          WHERE i.jumlah BETWEEN 490000 AND 499999
+          GROUP BY w.nik, w.nama
+          ORDER BY isi_ulang DESC;
+    onComplete: Tiga operator mengisi di rentang itu. Jumlahnya sangat berbeda.
+    suggestNote:
+      title: Operator isi ulang mendekati batas
+      tags:
+        - bukti
+  - id: kartu-berulang
+    title: Kartu yang diisi berulang
+    story:
+      file: story/langkah-2.md
+    objective: Buat CTE harian berisi nomor_kartu, hari (tanggal saja), jumlah isi ulang (kali), dan total
+      rupiahnya (total) untuk isi ulang antara 490000 dan 499999. Tampilkan baris dari harian yang kali-nya 3
+      atau lebih.
+    concepts:
+      - cte
+      - date-time
+      - between
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - isi_saldo
+    validator:
+      type: resultEquals
+      solution: |-
+        WITH harian AS (
+          SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total
+          FROM isi_saldo
+          WHERE jumlah BETWEEN 490000 AND 499999
+          GROUP BY nomor_kartu, date(waktu)
+        )
+        SELECT nomor_kartu, hari, kali, total
+        FROM harian
+        WHERE kali >= 3;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total FROM
+            isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu, date(waktu)) SELECT
+            nomor_kartu, hari, kali, total FROM harian
+          message: Kartu yang diisi sekali di rentang itu ikut tampil. Saring yang kali-nya 3 atau lebih.
+        - sql: WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total FROM
+            isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu) SELECT nomor_kartu, hari,
+            kali, total FROM harian WHERE kali >= 3
+          message: Tanpa memisahkan per hari, isi ulang di hari berbeda ikut terhitung. Kelompokkan juga menurut
+            date(waktu).
+    hints:
+      - level: 1
+        kind: direction
+        body: Tulis query pengelompokan di dalam CTE, lalu saring hasilnya di query luar.
+      - level: 2
+        kind: tables
+        body: "`WITH harian AS (SELECT ... GROUP BY nomor_kartu, date(waktu))` lalu `SELECT ... FROM harian WHERE kali
+          >= 3`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH harian AS (
+            SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total
+            FROM isi_saldo
+            WHERE jumlah BETWEEN 490000 AND 499999
+            GROUP BY nomor_kartu, ____
+          )
+          SELECT nomor_kartu, hari, kali, total
+          FROM harian
+          WHERE kali ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - CTE (`WITH nama AS (...)`) memberi nama pada hasil sementara.
+          - Query luar menyaring hasil CTE seperti menyaring sheet biasa.
+        insertSql: |-
+          WITH harian AS (
+            SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total
+            FROM isi_saldo
+            WHERE jumlah BETWEEN 490000 AND 499999
+            GROUP BY nomor_kartu, date(waktu)
+          )
+          SELECT nomor_kartu, hari, kali, total
+          FROM harian
+          WHERE kali >= 3;
+    onComplete: Tujuh kartu, masing-masing diisi tiga kali di bawah batas, dalam satu hari.
+    suggestNote:
+      title: Kartu yang diisi berulang di bawah batas
+      tags:
+        - bukti
+  - id: total-lolos
+    title: Total yang lolos verifikasi
+    story:
+      file: story/langkah-3.md
+    objective: "Dengan CTE yang sama, tampilkan satu angka: total rupiah (sebagai total_lolos) dari semua
+      kartu-hari yang diisi 3 kali atau lebih di bawah batas."
+    concepts:
+      - cte
+      - date-time
+      - between
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - isi_saldo
+    validator:
+      type: resultEquals
+      solution: |-
+        WITH harian AS (
+          SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total
+          FROM isi_saldo
+          WHERE jumlah BETWEEN 490000 AND 499999
+          GROUP BY nomor_kartu, date(waktu)
+        )
+        SELECT SUM(total) AS total_lolos
+        FROM harian
+        WHERE kali >= 3;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total FROM
+            isi_saldo WHERE jumlah BETWEEN 490000 AND 499999 GROUP BY nomor_kartu, date(waktu)) SELECT
+            SUM(kali) AS total_lolos FROM harian WHERE kali >= 3
+          message: SUM(kali) menjumlahkan banyaknya isi ulang, bukan rupiahnya. Jumlahkan kolom total.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai CTE yang sama, tapi jumlahkan satu kolom dari hasilnya.
+      - level: 2
+        kind: tables
+        body: "`SELECT SUM(total) AS total_lolos FROM harian WHERE kali >= 3`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH harian AS (
+            SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total
+            FROM isi_saldo
+            WHERE jumlah BETWEEN 490000 AND 499999
+            GROUP BY nomor_kartu, date(waktu)
+          )
+          SELECT SUM(____) AS total_lolos
+          FROM harian
+          WHERE kali >= 3;
+      - level: 4
+        kind: solution
+        body: "- Hasil CTE bisa dijumlahkan lagi di query luar: agregat di atas agregat."
+        insertSql: |-
+          WITH harian AS (
+            SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali, SUM(jumlah) AS total
+            FROM isi_saldo
+            WHERE jumlah BETWEEN 490000 AND 499999
+            GROUP BY nomor_kartu, date(waktu)
+          )
+          SELECT SUM(total) AS total_lolos
+          FROM harian
+          WHERE kali >= 3;
+    onComplete: Lebih dari sepuluh juta rupiah lolos dari verifikasi lewat tujuh kartu.
+    suggestNote:
+      title: Total uang yang lolos verifikasi
+      tags:
+        - bukti
+  - id: operator-structuring
+    title: Operator di balik tujuh kartu
+    story:
+      file: story/langkah-4.md
+    objective: Dengan CTE harian dan sasaran (kartu-hari dengan kali 3 atau lebih), tampilkan nama operator yang
+      memproses isi ulang antara 490000 dan 499999 pada kartu-hari itu, beserta jumlah kartu berbeda yang ia
+      tangani (sebagai kartu).
+    concepts:
+      - cte
+      - join
+      - date-time
+      - between
+      - group-by
+      - aggregate
+    relatedTables:
+      - isi_saldo
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH harian AS (
+          SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali
+          FROM isi_saldo
+          WHERE jumlah BETWEEN 490000 AND 499999
+          GROUP BY nomor_kartu, date(waktu)
+        ),
+        sasaran AS (
+          SELECT nomor_kartu, hari FROM harian WHERE kali >= 3
+        )
+        SELECT w.nama, COUNT(DISTINCT i.nomor_kartu) AS kartu
+        FROM isi_saldo AS i
+        JOIN sasaran AS s ON s.nomor_kartu = i.nomor_kartu AND s.hari = date(i.waktu)
+        JOIN penduduk AS w ON w.nik = i.nik_operator
+        WHERE i.jumlah BETWEEN 490000 AND 499999
+        GROUP BY w.nik, w.nama;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: WITH harian AS (SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali FROM isi_saldo WHERE jumlah
+            BETWEEN 490000 AND 499999 GROUP BY nomor_kartu, date(waktu)), sasaran AS (SELECT nomor_kartu, hari
+            FROM harian WHERE kali >= 3) SELECT w.nama, COUNT(DISTINCT i.nomor_kartu) AS kartu FROM isi_saldo
+            AS i JOIN sasaran AS s ON s.nomor_kartu = i.nomor_kartu AND s.hari = date(i.waktu) JOIN penduduk
+            AS w ON w.nik = i.nik_operator GROUP BY w.nik, w.nama
+          message: Operator yang hanya mengisi saldo biasa di kartu-hari yang sama ikut tampil. Batasi ke isi ulang
+            490000 sampai 499999.
+    hints:
+      - level: 1
+        kind: direction
+        body: Jadikan kartu-hari bermasalah sebagai CTE kedua, lalu sambungkan isi ulang aslinya ke CTE itu.
+      - level: 2
+        kind: tables
+        body: "`JOIN sasaran AS s ON s.nomor_kartu = i.nomor_kartu AND s.hari = date(i.waktu)` dan pertahankan syarat
+          `BETWEEN` pada jumlah."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH harian AS (
+            SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali
+            FROM isi_saldo
+            WHERE jumlah BETWEEN 490000 AND 499999
+            GROUP BY nomor_kartu, date(waktu)
+          ),
+          sasaran AS (
+            SELECT nomor_kartu, hari FROM harian WHERE kali >= 3
+          )
+          SELECT w.nama, COUNT(DISTINCT i.nomor_kartu) AS kartu
+          FROM isi_saldo AS i
+          JOIN sasaran AS s ON s.nomor_kartu = ____ AND s.hari = date(i.waktu)
+          JOIN penduduk AS w ON w.nik = i.nik_operator
+          WHERE i.jumlah BETWEEN 490000 AND 499999
+          GROUP BY w.nik, w.nama;
+      - level: 4
+        kind: solution
+        body: |-
+          - Satu `WITH` bisa memuat beberapa CTE, dipisah koma; CTE kedua boleh memakai yang pertama.
+          - Sambungan dengan dua syarat (kartu DAN hari) menunjuk tepat kartu-hari yang bermasalah.
+        insertSql: |-
+          WITH harian AS (
+            SELECT nomor_kartu, date(waktu) AS hari, COUNT(*) AS kali
+            FROM isi_saldo
+            WHERE jumlah BETWEEN 490000 AND 499999
+            GROUP BY nomor_kartu, date(waktu)
+          ),
+          sasaran AS (
+            SELECT nomor_kartu, hari FROM harian WHERE kali >= 3
+          )
+          SELECT w.nama, COUNT(DISTINCT i.nomor_kartu) AS kartu
+          FROM isi_saldo AS i
+          JOIN sasaran AS s ON s.nomor_kartu = i.nomor_kartu AND s.hari = date(i.waktu)
+          JOIN penduduk AS w ON w.nik = i.nik_operator
+          WHERE i.jumlah BETWEEN 490000 AND 499999
+          GROUP BY w.nik, w.nama;
+    onComplete: Teguh Wibisono. Tujuh kartu, semuanya diproses oleh tangan yang sama.
+    suggestNote:
+      title: Operator pemecah isi ulang
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama operator
+      answers:
+        - Teguh Wibisono
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Rini Puspita
+      note: Rini memang empat kali mengisi mendekati batas, tapi masing-masing di kartu dan hari berbeda. Tidak ada
+        kartu yang diisi berulang olehnya.
+    - name: Yani Maharani
+      note: Yani tiga kali mengisi mendekati batas, tapi di tiga hari berbeda untuk satu pelanggan setia yang
+        mengisi seminggu sekali. Tidak ada pemecahan dalam satu hari.
+    - name: Dimas Saputra
+      note: Pemilik kartu ini hanya menerima isi ulang biasa dan kecil.
+  defaultWrongNote: Orang ini bukan operator yang memproses isi ulang di bawah batas secara berulang di kartu
+    dan hari yang sama.
+  arrest:
+    scene: penangkapan-saldo-kartu-langganan
+    subtitle: Ia tidak pernah melewati lima ratus ribu. Ia hanya mengulanginya.
+    epilogue:
+      file: story/epilog.md

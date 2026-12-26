@@ -50,6 +50,8 @@ export interface StepDef {
   note: string;
 }
 export interface ChapterDef {
+  /** Nomor bab bila tidak mengikuti urutan array (mis. Bab 17 saat Bab 13-16 ditulis di berkas lain). */
+  order?: number;
   slug: string;
   title: string;
   tagline: string;
@@ -197,7 +199,13 @@ function seedSql(t: TableDef): string {
 }
 
 export function writeLevel(level: LevelDef, verbose: boolean): void {
-  level.chapters.forEach((c, i) => writeChapter(level, c, i + 1, verbose));
+  const seen = new Set<number>();
+  level.chapters.forEach((c, i) => {
+    const order = c.order ?? i + 1;
+    if (seen.has(order)) throw new Error(`[${c.slug}] nomor bab ${order} dipakai dua kali di level yang sama`);
+    seen.add(order);
+    writeChapter(level, c, order, verbose);
+  });
 }
 
 function writeChapter(level: LevelDef, c: ChapterDef, order: number, verbose: boolean): void {

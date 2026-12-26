@@ -1,0 +1,499 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch24-voucher-perdana
+slug: voucher-perdana
+season: 8
+order: 24
+version: 1.0.0
+locale: id-ID
+title: Voucher Perdana
+tagline: Tujuh voucher gratis, tujuh pelaku, satu paraf yang tak berhak.
+synopsis: Besok Camar Biru berangkat untuk pertama kali. Tujuh orang yang mengacaukan persiapannya memegang
+  voucher kelas eksekutif yang disetujui seseorang, tapi bukan semua penyetuju berhak menyetujuinya.
+difficulty: menengah
+estimatedMinutes: 30
+concepts:
+  - join
+  - group-by
+  - aggregate
+  - order-by
+  - cte
+  - set-ops
+  - having
+  - subquery
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-05-28
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_pelaku_camar.sql
+    - seed/03_voucher.sql
+    - seed/04_wewenang_voucher.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: pelaku_camar
+      label: Pelaku Gangguan Camar Biru
+      icon: orang
+      description: Tujuh orang yang ditangkap dalam tujuh kasus sebelumnya.
+      columns:
+        - name: bab
+          type: INTEGER
+          key: PK
+          description: Nomor kasus
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pelaku
+        - name: ulah
+          type: TEXT
+          description: Apa yang ia lakukan
+    - name: voucher
+      label: Voucher Perdana
+      icon: dokumen
+      description: Setiap voucher perjalanan perdana yang diterbitkan.
+      columns:
+        - name: kode
+          type: TEXT
+          key: PK
+          description: Kode voucher, mis. VP-014
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nik_penerima
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penerima voucher
+        - name: nik_penyetuju
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK yang menyetujui penerbitan
+    - name: wewenang_voucher
+      label: Wewenang Menyetujui Voucher
+      icon: buku
+      description: Orang yang berwenang menyetujui voucher perdana menurut SK Direksi.
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: NIK pejabat berwenang
+        - name: jabatan
+          type: TEXT
+          description: Jabatan
+briefing:
+  file: story/briefing.md
+steps:
+  - id: voucher-pelaku
+    title: Voucher di tangan para pelaku
+    story:
+      file: story/langkah-1.md
+    objective: Untuk tiap pelaku di sheet pelaku_camar, tampilkan nama dan jumlah voucher yang ia terima. Urut
+      dari terbanyak, lalu nama (A-Z) bila sama.
+    concepts:
+      - join
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - voucher
+      - pelaku_camar
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama, COUNT(*) AS voucher
+        FROM voucher AS v
+        JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+        JOIN penduduk AS w ON w.nik = v.nik_penerima
+        GROUP BY w.nik, w.nama
+        ORDER BY voucher DESC, w.nama;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS voucher FROM voucher AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+            JOIN penduduk AS w ON w.nik = v.nik_penerima GROUP BY w.nik, w.nama ORDER BY voucher DESC
+          message: Pelaku dengan jumlah sama belum urut abjad. Tambahkan w.nama sebagai kunci kedua.
+        - sql: SELECT w.nama, COUNT(*) AS voucher FROM voucher AS v JOIN penduduk AS w ON w.nik = v.nik_penerima GROUP
+            BY w.nik, w.nama ORDER BY voucher DESC, w.nama
+          message: Semua penerima voucher ikut tampil, bukan hanya para pelaku. Sambungkan juga ke pelaku_camar.
+    hints:
+      - level: 1
+        kind: direction
+        body: Batasi penerima ke tujuh pelaku lewat satu sambungan, lalu hitung per orang.
+      - level: 2
+        kind: tables
+        body: "`JOIN pelaku_camar AS p ON p.nik = v.nik_penerima`, `GROUP BY`, `ORDER BY voucher DESC, w.nama`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS voucher
+          FROM voucher AS v
+          JOIN pelaku_camar AS p ON p.nik = ____
+          JOIN penduduk AS w ON w.nik = v.nik_penerima
+          GROUP BY w.nik, w.nama
+          ORDER BY voucher DESC, ____;
+      - level: 4
+        kind: solution
+        body: "- `JOIN pelaku_camar` bekerja seperti penyaring: hanya penerima yang ada di sheet itu yang tersisa."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS voucher
+          FROM voucher AS v
+          JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+          JOIN penduduk AS w ON w.nik = v.nik_penerima
+          GROUP BY w.nik, w.nama
+          ORDER BY voucher DESC, w.nama;
+    onComplete: Tiap pelaku memegang dua sampai tiga voucher. Tidak ada yang menerimanya dari satu tangan saja.
+    suggestNote:
+      title: Voucher yang diterima para pelaku
+      tags:
+        - bukti
+  - id: penyetuju-voucher
+    title: Siapa yang menyetujui
+    story:
+      file: story/langkah-2.md
+    objective: Untuk voucher yang diterima para pelaku, tampilkan nama penyetuju, jumlah voucher, dan jumlah
+      pelaku BERBEDA yang menerimanya (sebagai pelaku). Urut dari pelaku terbanyak.
+    concepts:
+      - join
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - voucher
+      - pelaku_camar
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama, COUNT(*) AS voucher, COUNT(DISTINCT v.nik_penerima) AS pelaku
+        FROM voucher AS v
+        JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+        JOIN penduduk AS w ON w.nik = v.nik_penyetuju
+        GROUP BY w.nik, w.nama
+        ORDER BY pelaku DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS voucher, COUNT(DISTINCT v.nik_penerima) AS pelaku FROM voucher AS v JOIN
+            pelaku_camar AS p ON p.nik = v.nik_penerima JOIN penduduk AS w ON w.nik = v.nik_penyetuju GROUP BY
+            w.nik, w.nama ORDER BY voucher
+          message: Urutannya menurut jumlah voucher dari yang terkecil. Urutkan dari jumlah pelaku terbanyak.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai penerima pelaku dari langkah sebelumnya, tapi kelompokkan menurut penyetujunya.
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk AS w ON w.nik = v.nik_penyetuju`, `COUNT(DISTINCT v.nik_penerima)`, `ORDER BY pelaku
+          DESC`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS voucher, COUNT(DISTINCT v.nik_penerima) AS pelaku
+          FROM voucher AS v
+          JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `COUNT(DISTINCT ...)` menghitung pelaku berbeda, bukan banyaknya voucher.
+          - Dua hitungan boleh dipakai dalam satu `SELECT`.
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS voucher, COUNT(DISTINCT v.nik_penerima) AS pelaku
+          FROM voucher AS v
+          JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+          JOIN penduduk AS w ON w.nik = v.nik_penyetuju
+          GROUP BY w.nik, w.nama
+          ORDER BY pelaku DESC;
+    onComplete: Tiga penyetuju. Satu menyetujui untuk ketujuh pelaku. Dua lainnya hanya untuk sebagian.
+    suggestNote:
+      title: Penyetuju voucher para pelaku
+      tags:
+        - bukti
+  - id: tanpa-wewenang
+    title: Yang tidak berwenang
+    story:
+      file: story/langkah-3.md
+    objective: Dengan CTE penyetuju (nik dan jumlah pelaku berbeda yang ia setujui vouchernya) dan tanpa_wewenang
+      (nik penyetuju dikurangi nik di wewenang_voucher), tampilkan nama dan jumlah pelaku untuk penyetuju
+      tanpa wewenang.
+    concepts:
+      - cte
+      - set-ops
+      - join
+      - group-by
+      - aggregate
+    relatedTables:
+      - voucher
+      - pelaku_camar
+      - wewenang_voucher
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH penyetuju AS (
+          SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku
+          FROM voucher AS v
+          JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+          GROUP BY v.nik_penyetuju
+        ),
+        tanpa_wewenang AS (
+          SELECT nik FROM penyetuju
+          EXCEPT
+          SELECT nik FROM wewenang_voucher
+        )
+        SELECT w.nama, s.pelaku
+        FROM tanpa_wewenang AS t
+        JOIN penyetuju AS s ON s.nik = t.nik
+        JOIN penduduk AS w ON w.nik = t.nik;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: WITH penyetuju AS (SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku FROM voucher
+            AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima GROUP BY v.nik_penyetuju), tanpa_wewenang AS
+            (SELECT nik FROM penyetuju INTERSECT SELECT nik FROM wewenang_voucher) SELECT w.nama, s.pelaku
+            FROM tanpa_wewenang AS t JOIN penyetuju AS s ON s.nik = t.nik JOIN penduduk AS w ON w.nik = t.nik
+          message: INTERSECT mengambil yang BERWENANG, kebalikan dari yang dicari. Pakai EXCEPT.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Tulis dua CTE: pertama semua penyetuju, kedua penyetuju dikurangi daftar berwenang."
+      - level: 2
+        kind: tables
+        body: "`SELECT nik FROM penyetuju EXCEPT SELECT nik FROM wewenang_voucher`, lalu sambungkan ke `penyetuju` dan
+          `penduduk`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH penyetuju AS (
+            SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku
+            FROM voucher AS v
+            JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+            GROUP BY v.nik_penyetuju
+          ),
+          tanpa_wewenang AS (
+            SELECT nik FROM penyetuju
+            ____
+            SELECT nik FROM wewenang_voucher
+          )
+          SELECT w.nama, s.pelaku
+          FROM tanpa_wewenang AS t
+          JOIN penyetuju AS s ON s.nik = t.nik
+          JOIN penduduk AS w ON w.nik = ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `EXCEPT` menyisakan penyetuju yang tidak ada di daftar berwenang.
+          - CTE kedua boleh memakai CTE pertama yang ditulis sebelumnya.
+        insertSql: |-
+          WITH penyetuju AS (
+            SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku
+            FROM voucher AS v
+            JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+            GROUP BY v.nik_penyetuju
+          ),
+          tanpa_wewenang AS (
+            SELECT nik FROM penyetuju
+            EXCEPT
+            SELECT nik FROM wewenang_voucher
+          )
+          SELECT w.nama, s.pelaku
+          FROM tanpa_wewenang AS t
+          JOIN penyetuju AS s ON s.nik = t.nik
+          JOIN penduduk AS w ON w.nik = t.nik;
+    onComplete: Dua nama. Yang satu hanya sekali menyetujui, mungkin karena keliru. Yang lain menyetujui untuk
+      setiap pelaku.
+    suggestNote:
+      title: Penyetuju tanpa wewenang
+      tags:
+        - bukti
+  - id: ketujuhnya
+    title: Untuk ketujuhnya
+    story:
+      file: story/langkah-4.md
+    objective: Siapa penyetuju tanpa wewenang yang vouchernya diterima SEMUA pelaku? Gunakan subquery untuk jumlah
+      pelaku. Tampilkan nama.
+    concepts:
+      - cte
+      - set-ops
+      - join
+      - group-by
+      - having
+      - aggregate
+      - subquery
+    relatedTables:
+      - voucher
+      - pelaku_camar
+      - wewenang_voucher
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH penyetuju AS (
+          SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku
+          FROM voucher AS v
+          JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+          GROUP BY v.nik_penyetuju
+        ),
+        tanpa_wewenang AS (
+          SELECT nik FROM penyetuju
+          EXCEPT
+          SELECT nik FROM wewenang_voucher
+        )
+        SELECT w.nama
+        FROM tanpa_wewenang AS t
+        JOIN penyetuju AS s ON s.nik = t.nik
+        JOIN penduduk AS w ON w.nik = t.nik
+        WHERE s.pelaku = (SELECT COUNT(*) FROM pelaku_camar);
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: WITH penyetuju AS (SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku FROM voucher
+            AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima GROUP BY v.nik_penyetuju), tanpa_wewenang AS
+            (SELECT nik FROM penyetuju EXCEPT SELECT nik FROM wewenang_voucher) SELECT w.nama FROM
+            tanpa_wewenang AS t JOIN penyetuju AS s ON s.nik = t.nik JOIN penduduk AS w ON w.nik = t.nik
+          message: "Staf yang hanya sekali menyetujui ikut tampil. Harus untuk SEMUA pelaku: bandingkan s.pelaku dengan
+            jumlah baris pelaku_camar."
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai dua CTE tadi, lalu saring yang jumlah pelakunya sama dengan jumlah seluruh pelaku.
+      - level: 2
+        kind: tables
+        body: "`WHERE s.pelaku = (SELECT COUNT(*) FROM pelaku_camar)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH penyetuju AS (
+            SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku
+            FROM voucher AS v
+            JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+            GROUP BY v.nik_penyetuju
+          ),
+          tanpa_wewenang AS (
+            SELECT nik FROM penyetuju
+            EXCEPT
+            SELECT nik FROM wewenang_voucher
+          )
+          SELECT w.nama
+          FROM tanpa_wewenang AS t
+          JOIN penyetuju AS s ON s.nik = t.nik
+          JOIN penduduk AS w ON w.nik = t.nik
+          WHERE s.pelaku = (____);
+      - level: 4
+        kind: solution
+        body: |-
+          - Subquery menghasilkan satu angka: jumlah seluruh pelaku.
+          - Tujuh kasus, tujuh bab, dan satu nama yang menyatukan semuanya.
+        insertSql: |-
+          WITH penyetuju AS (
+            SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku
+            FROM voucher AS v
+            JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+            GROUP BY v.nik_penyetuju
+          ),
+          tanpa_wewenang AS (
+            SELECT nik FROM penyetuju
+            EXCEPT
+            SELECT nik FROM wewenang_voucher
+          )
+          SELECT w.nama
+          FROM tanpa_wewenang AS t
+          JOIN penyetuju AS s ON s.nik = t.nik
+          JOIN penduduk AS w ON w.nik = t.nik
+          WHERE s.pelaku = (SELECT COUNT(*) FROM pelaku_camar);
+    onComplete: Harjanto Salim, Wakil Direktur Operasional. Ia tidak ada di daftar yang berwenang, dan namanya ada
+      di balik ketujuh voucher.
+    suggestNote:
+      title: Penyetuju ketujuh voucher
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama penyetuju
+      answers:
+        - Harjanto Salim
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Yulia Prastiwi
+      note: Bu Yulia berwenang menyetujui voucher dan hanya menyetujui untuk empat dari tujuh pelaku, sesuai
+        permintaan Harjanto yang menyamarkannya sebagai program promosi.
+    - name: Sulaiman Aryanto
+      note: Pak Sulaiman berwenang, dan tidak pernah menyetujui voucher untuk satu pun pelaku.
+    - name: Dewi Anggraini
+      note: Dewi hanya sekali menyetujui voucher untuk salah satu pelaku, dan itu karena disuruh atasannya. Ia tidak
+        mengetahui isinya.
+  defaultWrongNote: Orang ini tidak menyetujui voucher untuk ketujuh pelaku tanpa wewenang.
+  arrest:
+    scene: penangkapan-voucher-perdana
+    subtitle: Ia tidak pernah menyentuh siapa pun. Ia hanya menandatangani.
+    epilogue:
+      file: story/epilog.md

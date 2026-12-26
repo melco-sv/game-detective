@@ -1,0 +1,71 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  kupon-per-kasir:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS kupon
+        FROM kupon_es AS k
+        JOIN penduduk AS w ON w.nik = k.nik_kasir
+        GROUP BY w.nik, w.nama
+        ORDER BY kupon DESC;
+    fail:
+      - SELECT w.nama, COUNT(*) AS kupon FROM kupon_es AS k JOIN penduduk AS w ON w.nik = k.nik_kasir GROUP BY w.nik, w.nama ORDER BY kupon
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS kupon FROM kupon_es AS k JOIN penduduk AS w ON w.nik = k.nik_kasir GROUP BY w.nik, w.nama ORDER BY kupon
+        mistake: 0
+  kupon-para-pelaku:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS kupon
+        FROM penebusan AS e
+        JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+        JOIN penduduk AS w ON w.nik = e.nik_penebus
+        GROUP BY w.nik, w.nama
+        ORDER BY kupon DESC, w.nama;
+    fail:
+      - SELECT w.nama, COUNT(*) AS kupon FROM penebusan AS e JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus JOIN penduduk AS w ON w.nik = e.nik_penebus GROUP BY w.nik, w.nama ORDER BY kupon DESC
+      - SELECT w.nama, COUNT(*) AS kupon FROM penebusan AS e JOIN penduduk AS w ON w.nik = e.nik_penebus GROUP BY w.nik, w.nama ORDER BY kupon DESC, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS kupon FROM penebusan AS e JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus JOIN penduduk AS w ON w.nik = e.nik_penebus GROUP BY w.nik, w.nama ORDER BY kupon DESC
+        mistake: 0
+      - sql: SELECT w.nama, COUNT(*) AS kupon FROM penebusan AS e JOIN penduduk AS w ON w.nik = e.nik_penebus GROUP BY w.nik, w.nama ORDER BY kupon DESC, w.nama
+        mistake: 1
+  penyetuju:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS kupon, COUNT(DISTINCT e.nik_penebus) AS pelaku
+        FROM penebusan AS e
+        JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+        JOIN kupon_es AS k ON k.kode = e.kode_kupon
+        JOIN penduduk AS w ON w.nik = k.nik_otorisasi
+        GROUP BY w.nik, w.nama
+        ORDER BY pelaku DESC;
+    fail:
+      - SELECT w.nama, COUNT(*) AS kupon, COUNT(DISTINCT e.nik_penebus) AS pelaku FROM penebusan AS e JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus JOIN kupon_es AS k ON k.kode = e.kode_kupon JOIN penduduk AS w ON w.nik = k.nik_otorisasi GROUP BY w.nik, w.nama ORDER BY kupon
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS kupon, COUNT(DISTINCT e.nik_penebus) AS pelaku FROM penebusan AS e JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus JOIN kupon_es AS k ON k.kode = e.kode_kupon JOIN penduduk AS w ON w.nik = k.nik_otorisasi GROUP BY w.nik, w.nama ORDER BY kupon
+        mistake: 0
+  satu-tanda-tangan:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS kupon
+        FROM penebusan AS e
+        JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus
+        JOIN kupon_es AS k ON k.kode = e.kode_kupon
+        JOIN penduduk AS w ON w.nik = k.nik_otorisasi
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT e.nik_penebus) = 7;
+    fail:
+      - SELECT w.nama, COUNT(*) AS kupon FROM penebusan AS e JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus JOIN kupon_es AS k ON k.kode = e.kode_kupon JOIN penduduk AS w ON w.nik = k.nik_otorisasi GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT e.nik_penebus) >= 4
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS kupon FROM penebusan AS e JOIN pelaku_pasar AS p ON p.nik = e.nik_penebus JOIN kupon_es AS k ON k.kode = e.kode_kupon JOIN penduduk AS w ON w.nik = k.nik_otorisasi GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT e.nik_penebus) >= 4
+        mistake: 0
+report:
+  pass:
+    - Tirto Hadinegoro
+    - "  TIRTO HADINEGORO "
+  fail:
+    - Hasan Basri
+    - Lilis Marwati
+    - Anwar Fauzi
+    - Tirto

@@ -1,0 +1,70 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  total-per-kios:
+    pass:
+      - |-
+        SELECT k.nama_kios, SUM(t.jumlah) AS total
+        FROM transaksi_qr AS t
+        JOIN kios AS k ON k.id_kios = t.id_kios
+        GROUP BY k.id_kios, k.nama_kios
+        ORDER BY total DESC;
+    fail:
+      - SELECT k.nama_kios, SUM(t.jumlah) AS total FROM transaksi_qr AS t JOIN kios AS k ON k.id_kios = t.id_kios GROUP BY k.id_kios, k.nama_kios ORDER BY total
+      - SELECT k.nama_kios, COUNT(*) AS total FROM transaksi_qr AS t JOIN kios AS k ON k.id_kios = t.id_kios GROUP BY k.id_kios, k.nama_kios ORDER BY total DESC
+    expectMistake:
+      - sql: SELECT k.nama_kios, SUM(t.jumlah) AS total FROM transaksi_qr AS t JOIN kios AS k ON k.id_kios = t.id_kios GROUP BY k.id_kios, k.nama_kios ORDER BY total
+        mistake: 0
+      - sql: SELECT k.nama_kios, COUNT(*) AS total FROM transaksi_qr AS t JOIN kios AS k ON k.id_kios = t.id_kios GROUP BY k.id_kios, k.nama_kios ORDER BY total DESC
+        mistake: 1
+  rekening-salah:
+    pass:
+      - |-
+        SELECT t.id, t.id_kios, t.rekening_tujuan
+        FROM transaksi_qr AS t
+        JOIN kios AS k ON k.id_kios = t.id_kios
+        WHERE t.rekening_tujuan <> k.rekening_resmi;
+    fail:
+      - SELECT t.id, t.id_kios, t.rekening_tujuan FROM transaksi_qr AS t JOIN kios AS k ON k.id_kios = t.id_kios WHERE t.rekening_tujuan = k.rekening_resmi
+    expectMistake:
+      - sql: SELECT t.id, t.id_kios, t.rekening_tujuan FROM transaksi_qr AS t JOIN kios AS k ON k.id_kios = t.id_kios WHERE t.rekening_tujuan = k.rekening_resmi
+        mistake: 0
+  rekening-tujuan:
+    pass:
+      - |-
+        SELECT t.rekening_tujuan, COUNT(*) AS transaksi, SUM(t.jumlah) AS total
+        FROM transaksi_qr AS t
+        JOIN kios AS k ON k.id_kios = t.id_kios
+        WHERE t.rekening_tujuan <> k.rekening_resmi
+        GROUP BY t.rekening_tujuan
+        ORDER BY total DESC;
+    fail:
+      - SELECT t.rekening_tujuan, COUNT(*) AS transaksi, SUM(t.jumlah) AS total FROM transaksi_qr AS t JOIN kios AS k ON k.id_kios = t.id_kios WHERE t.rekening_tujuan <> k.rekening_resmi GROUP BY t.rekening_tujuan ORDER BY total
+    expectMistake:
+      - sql: SELECT t.rekening_tujuan, COUNT(*) AS transaksi, SUM(t.jumlah) AS total FROM transaksi_qr AS t JOIN kios AS k ON k.id_kios = t.id_kios WHERE t.rekening_tujuan <> k.rekening_resmi GROUP BY t.rekening_tujuan ORDER BY total
+        mistake: 0
+  pemilik-rekening:
+    pass:
+      - |-
+        SELECT w.nama, SUM(t.jumlah) AS total
+        FROM transaksi_qr AS t
+        JOIN kios AS k ON k.id_kios = t.id_kios
+        JOIN rekening AS r ON r.no_rekening = t.rekening_tujuan
+        JOIN penduduk AS w ON w.nik = r.nik_pemilik
+        WHERE t.rekening_tujuan <> k.rekening_resmi
+        GROUP BY w.nik, w.nama
+        HAVING SUM(t.jumlah) > 1000000;
+    fail:
+      - SELECT w.nama, SUM(t.jumlah) AS total FROM transaksi_qr AS t JOIN kios AS k ON k.id_kios = t.id_kios JOIN rekening AS r ON r.no_rekening = t.rekening_tujuan JOIN penduduk AS w ON w.nik = r.nik_pemilik WHERE t.rekening_tujuan <> k.rekening_resmi GROUP BY w.nik, w.nama HAVING SUM(t.jumlah) > 100000
+    expectMistake:
+      - sql: SELECT w.nama, SUM(t.jumlah) AS total FROM transaksi_qr AS t JOIN kios AS k ON k.id_kios = t.id_kios JOIN rekening AS r ON r.no_rekening = t.rekening_tujuan JOIN penduduk AS w ON w.nik = r.nik_pemilik WHERE t.rekening_tujuan <> k.rekening_resmi GROUP BY w.nik, w.nama HAVING SUM(t.jumlah) > 100000
+        mistake: 0
+report:
+  pass:
+    - Dani Firmansyah
+    - "  DANI FIRMANSYAH "
+  fail:
+    - Titin Suryani
+    - Citra Nasution
+    - Mega Situmorang
+    - Andi Halim
+    - Dani

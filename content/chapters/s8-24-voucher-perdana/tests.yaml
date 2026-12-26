@@ -1,0 +1,89 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  voucher-pelaku:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS voucher
+        FROM voucher AS v
+        JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+        JOIN penduduk AS w ON w.nik = v.nik_penerima
+        GROUP BY w.nik, w.nama
+        ORDER BY voucher DESC, w.nama;
+    fail:
+      - SELECT w.nama, COUNT(*) AS voucher FROM voucher AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima JOIN penduduk AS w ON w.nik = v.nik_penerima GROUP BY w.nik, w.nama ORDER BY voucher DESC
+      - SELECT w.nama, COUNT(*) AS voucher FROM voucher AS v JOIN penduduk AS w ON w.nik = v.nik_penerima GROUP BY w.nik, w.nama ORDER BY voucher DESC, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS voucher FROM voucher AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima JOIN penduduk AS w ON w.nik = v.nik_penerima GROUP BY w.nik, w.nama ORDER BY voucher DESC
+        mistake: 0
+      - sql: SELECT w.nama, COUNT(*) AS voucher FROM voucher AS v JOIN penduduk AS w ON w.nik = v.nik_penerima GROUP BY w.nik, w.nama ORDER BY voucher DESC, w.nama
+        mistake: 1
+  penyetuju-voucher:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS voucher, COUNT(DISTINCT v.nik_penerima) AS pelaku
+        FROM voucher AS v
+        JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+        JOIN penduduk AS w ON w.nik = v.nik_penyetuju
+        GROUP BY w.nik, w.nama
+        ORDER BY pelaku DESC;
+    fail:
+      - SELECT w.nama, COUNT(*) AS voucher, COUNT(DISTINCT v.nik_penerima) AS pelaku FROM voucher AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima JOIN penduduk AS w ON w.nik = v.nik_penyetuju GROUP BY w.nik, w.nama ORDER BY voucher
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS voucher, COUNT(DISTINCT v.nik_penerima) AS pelaku FROM voucher AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima JOIN penduduk AS w ON w.nik = v.nik_penyetuju GROUP BY w.nik, w.nama ORDER BY voucher
+        mistake: 0
+  tanpa-wewenang:
+    pass:
+      - |-
+        WITH penyetuju AS (
+          SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku
+          FROM voucher AS v
+          JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+          GROUP BY v.nik_penyetuju
+        ),
+        tanpa_wewenang AS (
+          SELECT nik FROM penyetuju
+          EXCEPT
+          SELECT nik FROM wewenang_voucher
+        )
+        SELECT w.nama, s.pelaku
+        FROM tanpa_wewenang AS t
+        JOIN penyetuju AS s ON s.nik = t.nik
+        JOIN penduduk AS w ON w.nik = t.nik;
+    fail:
+      - WITH penyetuju AS (SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku FROM voucher AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima GROUP BY v.nik_penyetuju), tanpa_wewenang AS (SELECT nik FROM penyetuju INTERSECT SELECT nik FROM wewenang_voucher) SELECT w.nama, s.pelaku FROM tanpa_wewenang AS t JOIN penyetuju AS s ON s.nik = t.nik JOIN penduduk AS w ON w.nik = t.nik
+    expectMistake:
+      - sql: WITH penyetuju AS (SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku FROM voucher AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima GROUP BY v.nik_penyetuju), tanpa_wewenang AS (SELECT nik FROM penyetuju INTERSECT SELECT nik FROM wewenang_voucher) SELECT w.nama, s.pelaku FROM tanpa_wewenang AS t JOIN penyetuju AS s ON s.nik = t.nik JOIN penduduk AS w ON w.nik = t.nik
+        mistake: 0
+  ketujuhnya:
+    pass:
+      - |-
+        WITH penyetuju AS (
+          SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku
+          FROM voucher AS v
+          JOIN pelaku_camar AS p ON p.nik = v.nik_penerima
+          GROUP BY v.nik_penyetuju
+        ),
+        tanpa_wewenang AS (
+          SELECT nik FROM penyetuju
+          EXCEPT
+          SELECT nik FROM wewenang_voucher
+        )
+        SELECT w.nama
+        FROM tanpa_wewenang AS t
+        JOIN penyetuju AS s ON s.nik = t.nik
+        JOIN penduduk AS w ON w.nik = t.nik
+        WHERE s.pelaku = (SELECT COUNT(*) FROM pelaku_camar);
+    fail:
+      - WITH penyetuju AS (SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku FROM voucher AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima GROUP BY v.nik_penyetuju), tanpa_wewenang AS (SELECT nik FROM penyetuju EXCEPT SELECT nik FROM wewenang_voucher) SELECT w.nama FROM tanpa_wewenang AS t JOIN penyetuju AS s ON s.nik = t.nik JOIN penduduk AS w ON w.nik = t.nik
+    expectMistake:
+      - sql: WITH penyetuju AS (SELECT v.nik_penyetuju AS nik, COUNT(DISTINCT v.nik_penerima) AS pelaku FROM voucher AS v JOIN pelaku_camar AS p ON p.nik = v.nik_penerima GROUP BY v.nik_penyetuju), tanpa_wewenang AS (SELECT nik FROM penyetuju EXCEPT SELECT nik FROM wewenang_voucher) SELECT w.nama FROM tanpa_wewenang AS t JOIN penyetuju AS s ON s.nik = t.nik JOIN penduduk AS w ON w.nik = t.nik
+        mistake: 0
+report:
+  pass:
+    - Harjanto Salim
+    - "  HARJANTO SALIM "
+  fail:
+    - Yulia Prastiwi
+    - Sulaiman Aryanto
+    - Dewi Anggraini
+    - Harjanto

@@ -1,0 +1,1 @@
+"Setiap kios mendaftarkan satu rekening resmi," kata Bu Ratih. "Kalau rekening tujuan sebuah transaksi berbeda dari rekening resmi kios itu, kita perlu tahu. Operator *tidak sama dengan* di SQL ditulis `<>`."

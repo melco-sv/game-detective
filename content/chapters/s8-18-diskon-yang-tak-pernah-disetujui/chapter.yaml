@@ -1,0 +1,445 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch18-diskon-yang-tak-pernah-disetujui
+slug: diskon-yang-tak-pernah-disetujui
+season: 8
+order: 18
+version: 1.0.0
+locale: id-ID
+title: Diskon yang Tak Pernah Disetujui
+tagline: Kode promo kedaluwarsa tiga hari yang lalu. Loketnya masih menerimanya.
+synopsis: Laporan keuangan pra-penjualan Camar Biru menunjukkan potongan harga jauh lebih besar dari anggaran
+  promo. Beberapa kode promo dipakai setelah masa berlakunya habis.
+difficulty: menengah
+estimatedMinutes: 22
+concepts:
+  - join
+  - date-time
+  - where
+  - case
+  - group-by
+  - aggregate
+  - order-by
+  - having
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-05-07
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_promo.sql
+    - seed/03_pembelian.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: promo
+      label: Kode Promo
+      icon: dokumen
+      description: Kode promo yang disahkan, lengkap dengan masa berlaku dan kuota.
+      columns:
+        - name: kode
+          type: TEXT
+          key: PK
+          description: Kode promo
+        - name: nama
+          type: TEXT
+          description: Nama promo
+        - name: diskon_persen
+          type: INTEGER
+          description: Potongan harga dalam persen
+        - name: berlaku_mulai
+          type: TEXT
+          description: YYYY-MM-DD, hari pertama berlaku
+        - name: berlaku_sampai
+          type: TEXT
+          description: YYYY-MM-DD, hari terakhir berlaku
+        - name: kuota
+          type: INTEGER
+          description: Jumlah pemakaian yang dianggarkan
+    - name: pembelian
+      label: Pembelian Tiket
+      icon: bank
+      description: Setiap pembelian tiket, dengan atau tanpa kode promo.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pembelian
+        - name: kode_promo
+          type: TEXT
+          key: FK
+          references: promo.kode
+          description: Kode promo yang dipakai; kosong bila tanpa promo
+        - name: nik_pembeli
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pembeli
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: harga_normal
+          type: INTEGER
+          description: Harga sebelum potongan (rupiah)
+        - name: harga_bayar
+          type: INTEGER
+          description: Harga yang dibayar (rupiah)
+        - name: nik_petugas
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: Petugas loket yang memproses
+briefing:
+  file: story/briefing.md
+steps:
+  - id: di-luar-masa
+    title: Di luar masa berlaku
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan id, kode_promo, dan waktu untuk pembelian yang memakai kode promo di LUAR masa berlakunya
+      (tanggal pembelian lebih awal dari berlaku_mulai atau lebih akhir dari berlaku_sampai).
+    concepts:
+      - join
+      - date-time
+      - where
+    relatedTables:
+      - pembelian
+      - promo
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT p.id, p.kode_promo, p.waktu
+        FROM pembelian AS p
+        JOIN promo AS r ON r.kode = p.kode_promo
+        WHERE date(p.waktu) < r.berlaku_mulai
+           OR date(p.waktu) > r.berlaku_sampai;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT p.id, p.kode_promo, p.waktu FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo WHERE
+            date(p.waktu) < r.berlaku_mulai AND date(p.waktu) > r.berlaku_sampai
+          message: Satu tanggal tidak mungkin lebih awal sekaligus lebih akhir. Gunakan OR.
+        - sql: SELECT p.id, p.kode_promo, p.waktu FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo WHERE
+            date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai
+          message: Itu pemakaian yang SAH, kebalikan dari yang dicari.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan pembelian ke promonya, lalu cari tanggal yang jatuh sebelum masa mulai atau sesudah masa
+          selesai.
+      - level: 2
+        kind: tables
+        body: "`date(p.waktu)` dibandingkan dengan `r.berlaku_mulai` dan `r.berlaku_sampai`, dihubungkan dengan `OR`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.id, p.kode_promo, p.waktu
+          FROM pembelian AS p
+          JOIN promo AS r ON r.kode = ____
+          WHERE date(p.waktu) < r.berlaku_mulai
+             ____ date(p.waktu) > r.berlaku_sampai;
+      - level: 4
+        kind: solution
+        body: |-
+          - `date()` mengubah 'YYYY-MM-DD HH:MM' menjadi 'YYYY-MM-DD'.
+          - Di luar masa berlaku berarti terlalu awal ATAU terlalu akhir.
+        insertSql: |-
+          SELECT p.id, p.kode_promo, p.waktu
+          FROM pembelian AS p
+          JOIN promo AS r ON r.kode = p.kode_promo
+          WHERE date(p.waktu) < r.berlaku_mulai
+             OR date(p.waktu) > r.berlaku_sampai;
+    onComplete: 8 pembelian memakai kode yang sudah tidak berlaku. Semuanya satu kode yang sama.
+    suggestNote:
+      title: Pemakaian di luar masa berlaku
+      tags:
+        - bukti
+  - id: sah-dan-tidak
+    title: Yang sah dan yang tidak
+    story:
+      file: story/langkah-2.md
+    objective: Untuk tiap kode promo yang pernah dipakai, tampilkan kode, jumlah pemakaian SAH (dalam masa
+      berlaku), dan jumlah pemakaian DI LUAR masa berlaku.
+    concepts:
+      - case
+      - join
+      - date-time
+      - group-by
+      - aggregate
+    relatedTables:
+      - pembelian
+      - promo
+    validator:
+      type: resultEquals
+      solution: >-
+        SELECT p.kode_promo AS kode,
+               SUM(CASE WHEN date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai THEN 1 ELSE 0 END) AS sah,
+               SUM(CASE WHEN date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai THEN 0 ELSE 1 END) AS di_luar
+        FROM pembelian AS p
+
+        JOIN promo AS r ON r.kode = p.kode_promo
+
+        GROUP BY p.kode_promo;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT p.kode_promo AS kode, COUNT(*) AS sah, COUNT(*) AS di_luar FROM pembelian AS p JOIN promo AS r ON
+            r.kode = p.kode_promo GROUP BY p.kode_promo
+          message: COUNT(*) menghitung semua pemakaian tanpa membedakan sah dan tidak. Pakai SUM dengan CASE.
+        - sql: SELECT p.kode_promo AS kode, COUNT(*) AS sah, 0 AS di_luar FROM pembelian AS p JOIN promo AS r ON r.kode
+            = p.kode_promo WHERE date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai GROUP BY
+            p.kode_promo
+          message: "Pemakaian di luar masa hilang karena disaring di WHERE. Jangan menyaring: hitung keduanya sekaligus
+            dengan CASE."
+    hints:
+      - level: 1
+        kind: direction
+        body: "Hitung dua kali dalam satu query: sekali untuk tanggal dalam masa berlaku, sekali untuk di luarnya."
+      - level: 2
+        kind: tables
+        body: "`SUM(CASE WHEN ... THEN 1 ELSE 0 END)` untuk tiap kolom, `GROUP BY p.kode_promo`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: >-
+          SELECT p.kode_promo AS kode,
+                 SUM(CASE WHEN date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai THEN 1 ELSE 0 END) AS sah,
+                 SUM(CASE WHEN date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai THEN ____ ELSE ____ END) AS di_luar
+          FROM pembelian AS p
+
+          JOIN promo AS r ON r.kode = p.kode_promo
+
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `CASE WHEN syarat THEN a ELSE b END` menghasilkan `a` bila syarat benar, selain itu `b`.
+          - Menjumlahkan 1 dan 0 sama dengan menghitung baris yang memenuhi syarat.
+        insertSql: >-
+          SELECT p.kode_promo AS kode,
+                 SUM(CASE WHEN date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai THEN 1 ELSE 0 END) AS sah,
+                 SUM(CASE WHEN date(p.waktu) BETWEEN r.berlaku_mulai AND r.berlaku_sampai THEN 0 ELSE 1 END) AS di_luar
+          FROM pembelian AS p
+
+          JOIN promo AS r ON r.kode = p.kode_promo
+
+          GROUP BY p.kode_promo;
+    onComplete: Hanya satu kode yang punya pemakaian di luar masa berlaku. Kode lain memang dipakai melebihi
+      kuota, tapi itu urusan anggaran, bukan pelanggaran masa.
+    suggestNote:
+      title: Pemakaian promo sah dan tidak sah
+      tags:
+        - bukti
+  - id: potongan-per-petugas
+    title: Kerugian tiap petugas
+    story:
+      file: story/langkah-3.md
+    objective: Untuk pembelian di luar masa berlaku, tampilkan nama petugas, jumlah pembelian, dan total potongan
+      (harga_normal dikurangi harga_bayar). Urut dari potongan terbesar.
+    concepts:
+      - join
+      - date-time
+      - group-by
+      - aggregate
+      - order-by
+    relatedTables:
+      - pembelian
+      - promo
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama, COUNT(*) AS pembelian, SUM(p.harga_normal - p.harga_bayar) AS potongan
+        FROM pembelian AS p
+        JOIN promo AS r ON r.kode = p.kode_promo
+        JOIN penduduk AS w ON w.nik = p.nik_petugas
+        WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai
+        GROUP BY w.nik, w.nama
+        ORDER BY potongan DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS pembelian, SUM(p.harga_normal - p.harga_bayar) AS potongan FROM pembelian AS p
+            JOIN promo AS r ON r.kode = p.kode_promo JOIN penduduk AS w ON w.nik = p.nik_petugas WHERE
+            date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai GROUP BY w.nik, w.nama ORDER
+            BY potongan
+          message: Urutannya dari yang terkecil. Tambahkan DESC.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai syarat luar-masa dari langkah pertama, lalu kelompokkan per petugas dan jumlahkan selisih
+          harganya.
+      - level: 2
+        kind: tables
+        body: "`SUM(p.harga_normal - p.harga_bayar)`, `JOIN penduduk` lewat `nik_petugas`, `ORDER BY potongan DESC`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS pembelian, SUM(p.harga_normal - p.harga_bayar) AS potongan
+          FROM pembelian AS p
+          JOIN promo AS r ON r.kode = p.kode_promo
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai
+          GROUP BY w.nik, w.nama
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: "- Ekspresi aritmetika boleh dipakai di dalam fungsi agregat."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS pembelian, SUM(p.harga_normal - p.harga_bayar) AS potongan
+          FROM pembelian AS p
+          JOIN promo AS r ON r.kode = p.kode_promo
+          JOIN penduduk AS w ON w.nik = p.nik_petugas
+          WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai
+          GROUP BY w.nik, w.nama
+          ORDER BY potongan DESC;
+    onComplete: Dua petugas, tapi angkanya jauh berbeda.
+    suggestNote:
+      title: Potongan di luar masa per petugas
+      tags:
+        - bukti
+  - id: petugas-berulang
+    title: Berulang bukan berarti tidak sengaja
+    story:
+      file: story/langkah-4.md
+    objective: Siapa petugas yang memproses 3 pembelian di luar masa berlaku atau lebih? Tampilkan nama dan jumlahnya.
+    concepts:
+      - join
+      - date-time
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - pembelian
+      - promo
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS pembelian
+        FROM pembelian AS p
+        JOIN promo AS r ON r.kode = p.kode_promo
+        JOIN penduduk AS w ON w.nik = p.nik_petugas
+        WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS pembelian FROM pembelian AS p JOIN promo AS r ON r.kode = p.kode_promo JOIN
+            penduduk AS w ON w.nik = p.nik_petugas WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) >
+            r.berlaku_sampai GROUP BY w.nik, w.nama
+          message: Petugas yang hanya sekali ikut tampil. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai query sebelumnya, lalu saring petugas yang memprosesnya berkali-kali.
+      - level: 2
+        kind: tables
+        body: Tambahkan `HAVING COUNT(*) >= 3`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS pembelian
+          FROM pembelian AS p
+          JOIN promo AS r ON r.kode = p.kode_promo
+          JOIN penduduk AS w ON w.nik = p.nik_petugas
+          WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) ____;
+      - level: 4
+        kind: solution
+        body: "- `WHERE` menyaring pembelian, `HAVING` menyaring petugas."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS pembelian
+          FROM pembelian AS p
+          JOIN promo AS r ON r.kode = p.kode_promo
+          JOIN penduduk AS w ON w.nik = p.nik_petugas
+          WHERE date(p.waktu) < r.berlaku_mulai OR date(p.waktu) > r.berlaku_sampai
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) >= 3;
+    onComplete: Fendi Kurniawan. Tujuh pembelian dengan kode yang sudah mati, semuanya di satu hari.
+    suggestNote:
+      title: Petugas pemroses kode kedaluwarsa
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama petugas loket
+      answers:
+        - Fendi Kurniawan
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Maya Pertiwi
+      note: Maya hanya sekali memproses kode itu, sehari setelah kedaluwarsa. Ia mengira masa promonya diperpanjang.
+    - name: Dodo Hartanto
+      note: Dodo tidak pernah memproses kode yang masa berlakunya sudah habis.
+    - name: Mega Gunawan
+      note: Pembeli ini hanya memakai kode yang disodorkan petugas loket.
+  defaultWrongNote: Orang ini bukan petugas yang berulang kali memproses kode promo di luar masa berlakunya.
+  arrest:
+    scene: penangkapan-diskon-yang-tak-pernah-disetujui
+    subtitle: Tujuh potongan tiga puluh persen untuk kode yang sudah mati.
+    epilogue:
+      file: story/epilog.md
