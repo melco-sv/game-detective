@@ -6,16 +6,20 @@ import type { ChapterManifest, ChapterSummary } from "@/engine/content/manifest"
 import { caseFileNumber, compareChapters, levelOf } from "@/engine/content/season";
 import { loadSeasons } from "@/features/papan-kasus/katalog";
 import { LevelPicker } from "@/features/papan-kasus/components/LevelPicker";
+import { JsonLd } from "@/components/json-ld";
 import { SiteHeader } from "@/components/site-header";
 import { Reveal } from "@/components/reveal";
 import { NewsTicker } from "@/features/beranda/components/NewsTicker";
 import { EvidenceBoard } from "@/features/beranda/components/EvidenceBoard";
 import { StartButton } from "@/features/beranda/components/StartButton";
 import { CaseStrip } from "@/features/beranda/components/CaseStrip";
+import { SITE_DESCRIPTION, gameJsonLd, pageMetadata } from "@/lib/seo";
 
 // Beranda / Landing (docs/03-design.md §4.1), redesign "layar judul game"
 // (design/redesign/beranda.html): ticker kabar kota, judul besar dengan menu
 // ala game, papan bukti beranimasi, lalu tutorial, pilih level, dan Tentang.
+
+export const metadata = pageMetadata({ description: SITE_DESCRIPTION, path: "/" });
 
 const CARA_MAIN = [
   {
@@ -56,6 +60,45 @@ const FITUR = [
     body: "Buku Saku menjelaskan beda SQLite, PostgreSQL, dan MySQL.",
   },
 ] as const;
+
+const TANYA_JAWAB: { q: string; a: React.ReactNode }[] = [
+  {
+    q: "Apa itu Detektif SQL?",
+    a: "Game detektif (detective game) berbahasa Indonesia yang dimainkan dengan SQL. Kamu menerima berkas kasus, memeriksa databasenya lewat query, lalu menyebut nama pelakunya di laporan.",
+  },
+  {
+    q: "Belum pernah belajar SQL, bisa ikut main?",
+    a: (
+      <>
+        Bisa. Mulai dari{" "}
+        <Link href="/level/mudah" className="text-primary underline underline-offset-2">
+          latihan SQL Level Mudah
+        </Link>
+        , yang memperkenalkan SELECT, WHERE, dan ORDER BY lewat kasus pendek. Kalau buntu, buka Bantuan.
+      </>
+    ),
+  },
+  {
+    q: "Materi SQL apa saja yang dilatih?",
+    a: (
+      <>
+        Dari SELECT dan WHERE sampai{" "}
+        <Link href="/level/sedang" className="text-primary underline underline-offset-2">
+          JOIN, GROUP BY, HAVING, dan subquery
+        </Link>
+        . Cerita utama berlanjut ke CTE, window function, dan query rekursif.
+      </>
+    ),
+  },
+  {
+    q: "Apakah gratis? Perlu instal atau daftar akun?",
+    a: "Gratis dan tanpa iklan. Tidak perlu instal atau daftar akun: databasenya berjalan di browser, dan progresmu tersimpan di perangkat yang kamu pakai.",
+  },
+  {
+    q: "Bisa dimainkan di HP?",
+    a: "Paling nyaman di laptop atau PC, karena kamu akan banyak mengetik query dan membaca tabel.",
+  },
+];
 
 interface Katalog {
   chapters: ChapterSummary[];
@@ -127,6 +170,7 @@ export default function BerandaPage() {
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-hidden">
+      <JsonLd data={gameJsonLd()} />
       {chapters.length > 0 ? <NewsTicker items={ticker} /> : null}
 
       <div className="relative isolate overflow-hidden">
@@ -148,18 +192,17 @@ export default function BerandaPage() {
               <i className="g-blink h-2 w-2 rounded-full bg-danger shadow-[0_0_10px_var(--danger)]" aria-hidden="true" />
               Berkas aktif &middot; {chapters.length} kasus menunggu
             </span>
-            <h1
-              className="mt-5 font-display font-black uppercase leading-[0.82] tracking-[0.01em]"
-              aria-label="Detektif SQL"
-            >
-              <span className="block text-[88px] text-text-primary sm:text-[120px] xl:text-[150px]" aria-hidden="true">
+            {/* Huruf animasi dipecah per span, jadi teks H1 yang utuh ditulis terpisah. */}
+            <h1 className="sr-only">Detektif SQL</h1>
+            <div className="mt-5 font-display font-black uppercase leading-[0.82] tracking-[0.01em]" aria-hidden="true">
+              <span className="block text-[88px] text-text-primary sm:text-[120px] xl:text-[150px]">
                 {titleTop.map((ch, i) => (
                   <span key={i} className="g-drop" style={delay(0.3 + i * 0.06)}>
                     {ch}
                   </span>
                 ))}
               </span>
-              <span className="g-glow block text-[112px] text-primary sm:text-[150px] xl:text-[190px]" aria-hidden="true">
+              <span className="g-glow block text-[112px] text-primary sm:text-[150px] xl:text-[190px]">
                 {["S", "Q", "L"].map((ch, i) => (
                   <span key={ch} className="g-drop" style={delay(0.9 + i * 0.1)}>
                     {ch}
@@ -167,9 +210,9 @@ export default function BerandaPage() {
                 ))}
                 <span className="g-blink ml-[0.08em] inline-block h-[0.66em] w-[0.11em] bg-primary" />
               </span>
-            </h1>
+            </div>
             <p className="g-fade-up mt-6 max-w-[520px] text-lg leading-relaxed text-text-secondary md:text-[19px]" style={delay(1.1)}>
-              <b className="font-bold text-text-primary">Game detektif berbasis data.</b> Baca berkas kasus, tulis query SQL
+              <b className="font-bold text-text-primary">Game detektif untuk belajar SQL.</b> Baca berkas kasus, tulis query SQL
               sungguhan, dan tangkap pelaku sebelum jejaknya hilang. Gratis, langsung di browser.
             </p>
             <div className="g-fade-up mt-8 flex max-w-[470px] flex-col gap-3" style={delay(1.3)}>
@@ -328,6 +371,19 @@ export default function BerandaPage() {
             </dl>
           </div>
         </div>
+      </Reveal>
+
+      <Reveal id="tanya-jawab" className="mx-auto w-full max-w-[1440px] scroll-mt-8 px-6 pb-24 md:px-12 md:pb-28">
+        <Eyebrow>Tanya jawab</Eyebrow>
+        <SectionTitle>Sebelum Mulai</SectionTitle>
+        <dl className="mt-12 grid gap-x-12 gap-y-8 md:grid-cols-2">
+          {TANYA_JAWAB.map(({ q, a }) => (
+            <div key={q} className="border-t border-border-subtle pt-5">
+              <dt className="text-lg font-bold text-text-primary">{q}</dt>
+              <dd className="mt-2 text-[15px] leading-relaxed text-text-secondary">{a}</dd>
+            </div>
+          ))}
+        </dl>
       </Reveal>
 
       <Reveal

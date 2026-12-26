@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  Sumber public/og.png (gambar pratinjau tautan, 1200x630). Setelah diubah, buat ulang dari akar repo:
+  chrome --headless --hide-scrollbars --window-size=1200,630 --virtual-time-budget=8000 --screenshot="<repo>/public/og.png" "file:///<repo>/design/og/opengraph.html"
+-->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800;900&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@500;700&display=block">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: radial-gradient(ellipse 60% 80% at 78% 20%, rgba(242,184,75,.17), transparent 70%), #0b0f1a; color: #e9edf5; font-family: "Plus Jakarta Sans", sans-serif; }
+  .kiri { position: absolute; left: 64px; top: 92px; width: 560px; }
+  h1 { font: 900 156px/.84 "Barlow Condensed"; text-transform: uppercase; letter-spacing: .01em; }
+  h1 b { display: block; color: #f2b84b; font-size: 196px; font-weight: 900; text-shadow: 0 0 50px rgba(242,184,75,.35); }
+  .kiri p { margin-top: 34px; font-size: 33px; line-height: 1.35; font-weight: 700; }
+  .kiri small { display: block; margin-top: 14px; font: 400 21px "JetBrains Mono"; color: #a9b2c6; }
+  .berkas { position: absolute; left: 690px; top: 84px; width: 400px; height: 300px; padding: 34px 32px; background: #ead9b5; color: #2b2316; transform: rotate(-5deg); box-shadow: 0 24px 60px rgba(0,0,0,.6); border-radius: 4px; }
+  .berkas::before { content: ""; position: absolute; left: 0; top: -24px; width: 170px; height: 26px; background: #dcc79c; border-radius: 8px 8px 0 0; }
+  .berkas span { font: 400 17px "JetBrains Mono"; color: #6b5a3a; }
+  .berkas h2 { margin-top: 10px; font: 900 50px/.95 "Barlow Condensed"; text-transform: uppercase; }
+  .editor { position: absolute; left: 730px; top: 334px; width: 420px; border-radius: 12px; overflow: hidden; background: #0d1220; border: 1.5px solid #33405e; box-shadow: 0 24px 60px rgba(0,0,0,.7); font: 400 19px/1.65 "JetBrains Mono"; }
+  .editor header { padding: 10px 18px; background: #151c2e; color: #a9b2c6; font-size: 16px; }
+  .editor pre { padding: 16px 20px; font: inherit; }
+  .editor i { font-style: normal; color: #f2b84b; font-weight: 600; } .editor u { text-decoration: none; color: #4cc38a; }
+  .hasil { display: flex; justify-content: space-between; padding: 11px 20px; background: #3a1720; border-left: 5px solid #e5484d; color: #ff8a8d; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="kiri">
+    <h1>Detektif <b>SQL</b></h1>
+    <p>Game detektif untuk belajar SQL</p>
+    <small>Gratis, langsung di browser</small>
+  </div>
+  <div class="berkas"><span>BERKAS 01/DID</span><h2>Raibnya Batik Tulis Sang Maestro</h2></div>
+  <div class="editor">
+    <header>query_1.sql</header>
+<pre><i>SELECT</i> nama, jam_keluar
+<i>FROM</i> buku_tamu
+<i>WHERE</i> pintu = <u>'samping'</u>;</pre>
+    <div class="hasil"><span>??????</span><span>21:37</span></div>
+  </div>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { ChapterSummary } from "@/engine/content/manifest";
@@ -19,6 +20,17 @@ function readChapters(): ChapterSummary[] {
 
 export function generateStaticParams(): { slug: string }[] {
   return readChapters().map((c) => ({ slug: c.slug }));
+}
+
+/**
+ * Berlaku untuk investigasi, penangkapan, dan ringkasan: isinya bergantung
+ * pada progres di browser pemain, jadi tidak diindeks. Halaman briefing
+ * (page.tsx) menimpanya dengan metadata sendiri.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const chapter = readChapters().find((c) => c.slug === slug);
+  return { title: chapter?.title, robots: { index: false, follow: true } };
 }
 
 /**

@@ -1,11 +1,16 @@
+import type { Metadata } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { ChapterManifest, ChapterSummary, SeasonNewsItem, SeasonSummary } from "@/engine/content/manifest";
+import { JsonLd } from "@/components/json-ld";
 import { StoryMarkdown } from "@/components/story-markdown";
 import { SiteHeader } from "@/components/site-header";
-import { boardHref, caseFileNumber, chapterLabel, seasonOf } from "@/engine/content/season";
+import { boardHref, caseFileNumber, chapterLabel, levelOf, seasonOf } from "@/engine/content/season";
+import { isOpenForNewPlayer } from "@/engine/progress/chapter-status";
+import { loadChapters } from "@/features/papan-kasus/katalog";
+import { breadcrumbJsonLd, clipDescription, pageMetadata } from "@/lib/seo";
 
 // Briefing Kasus (docs/03-design.md §4.3). Server Component: manifest dibaca
 // langsung dari public/generated/ saat build (situs statis). Worker & DB
@@ -74,15 +79,35 @@ function requiredStepsLabel(manifest: ChapterManifest): string | undefined {
   return `langkah ${head}${numbers.length > 2 ? "," : ""} dan ${numbers[numbers.length - 1]}`;
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const manifest = loadManifestBySlug(slug);
+  if (!manifest) return {};
+  return pageMetadata({
+    title: `${manifest.title}: Kasus SQL`,
+    description: clipDescription(manifest.synopsis),
+    path: `/kasus/${manifest.slug}`,
+    index: isOpenForNewPlayer(manifest, loadChapters()),
+  });
+}
+
 export default async function BriefingPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const manifest = loadManifestBySlug(slug);
   if (!manifest) notFound();
   const requiredSteps = requiredStepsLabel(manifest);
   const news = seasonNews(manifest, requiredSteps);
+  const level = levelOf(manifest);
 
   return (
     <div className="relative isolate min-h-screen bg-bg-base">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Beranda", path: "/" },
+          { name: level ? `Level ${level.label}` : "Papan Kasus", path: boardHref(manifest) },
+          { name: manifest.title, path: `/kasus/${manifest.slug}` },
+        ])}
+      />
       <div className="g-lamp absolute inset-x-0 top-0 -z-10 h-[520px] opacity-70" aria-hidden="true" />
       <SiteHeader totalChapters={countChapters()} />
       <div className="mx-auto grid max-w-[1440px] gap-10 px-6 pb-16 pt-10 md:px-12 lg:grid-cols-[3fr_2fr]">
