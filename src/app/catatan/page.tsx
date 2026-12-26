@@ -4,6 +4,14 @@ import type { ChapterSummary } from "@/engine/content/manifest";
 import { compareChapters } from "@/engine/content/season";
 import { SiteHeader } from "@/components/site-header";
 import { NotesPageView } from "@/features/buku-catatan/components/NotesPageView";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata = pageMetadata({
+  title: "Buku Catatan",
+  description: "Hasil query yang kamu simpan selama menyelidiki kasus.",
+  path: "/catatan",
+  index: false,
+});
 
 // Halaman Buku Catatan lintas-bab — /catatan (docs/02-arsitektur.md §8.3,
 // docs/03-design.md §4.5). Server Component murni untuk daftar bab (statis,

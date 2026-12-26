@@ -1,6 +1,7 @@
 import { levelOf, type Level } from "@/engine/content/season";
 import { SiteHeader } from "@/components/site-header";
 import { loadChapters, loadSeasons } from "../katalog";
+import { LEVEL_COPY, STORY_COPY } from "../level-copy";
 import { ChapterGrid } from "./ChapterGrid";
 import { LevelPicker } from "./LevelPicker";
 
@@ -23,8 +24,11 @@ export function PapanKasus({ level }: { level?: Level }) {
           Divisi Investigasi Data &middot; Arsip Kasus Resmi
         </p>
         <h1 className="g-fade-up mt-2 font-display text-6xl font-black uppercase leading-none text-text-primary" style={{ animationDelay: "0.1s" }}>
-          Papan Kasus
+          {level ? `Level ${level.label}` : "Papan Kasus"}
         </h1>
+        <p className="g-fade-up mt-4 max-w-3xl text-text-secondary" style={{ animationDelay: "0.15s" }}>
+          {(level ? LEVEL_COPY[level.slug] : STORY_COPY).intro}
+        </p>
 
         <LevelPicker chapters={chapters} seasons={seasons} active={level?.slug ?? "cerita"} className="mt-8" />
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Barlow_Condensed, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { GOOGLE_SITE_VERIFICATION, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/seo";
 import "@/styles/globals.css";
 
 // Tipografi "Berkas Malam" (docs/03-design.md §2.2): Plus Jakarta Sans untuk
@@ -32,9 +33,11 @@ const displayFont = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: "Detektif SQL",
-  description:
-    "Baca berkas kasus, tulis query SQL, dan tangkap tersangka sebelum jejaknya hilang. Gratis, langsung di browser.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  verification: { google: GOOGLE_SITE_VERIFICATION },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

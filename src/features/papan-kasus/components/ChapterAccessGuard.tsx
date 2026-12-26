@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useSelectedLayoutSegment } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   computeChapterCardStatus,
+  isOpenForNewPlayer,
   lockedReason,
   ownStatusForCard,
   solvedChapterIdsFrom,
@@ -16,7 +18,9 @@ import { progressRepository } from "@/infra/storage/progress-repository";
 // bab yang masih terkunci di Papan Kasus juga tidak bisa dibuka lewat alamat
 // langsung. Halaman bab baru dirender SETELAH pemeriksaan selesai, karena
 // halaman investigasi langsung membuat progres "in-progress" saat dimuat,
-// dan progres itu sendiri akan membuka kunci bab.
+// dan progres itu sendiri akan membuka kunci bab. Kecuali briefing bab yang
+// selalu terbuka: langsung dirender supaya isinya ada di HTML statis (mesin
+// pencari, pratinjau tautan) dan pemain baru tidak melihat "Memuat…" dulu.
 
 export interface ChapterAccessGuardProps {
   chapterId: string;
@@ -28,7 +32,11 @@ export interface ChapterAccessGuardProps {
 type Access = { kind: "checking" } | { kind: "open" } | { kind: "locked"; reason: string };
 
 export function ChapterAccessGuard({ chapterId, chapterTitle, chapters, children }: ChapterAccessGuardProps) {
-  const [access, setAccess] = useState<Access>({ kind: "checking" });
+  const isBriefing = useSelectedLayoutSegment() === null;
+  const [access, setAccess] = useState<Access>(() => {
+    const chapter = chapters.find((c) => c.id === chapterId);
+    return isBriefing && chapter && isOpenForNewPlayer(chapter, chapters) ? { kind: "open" } : { kind: "checking" };
+  });
 
   useEffect(() => {
     let cancelled = false;

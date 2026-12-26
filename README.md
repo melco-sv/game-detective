@@ -1,5 +1,7 @@
 # Detektif SQL
 
+**Main di sini: <https://game-detective.pages.dev>**
+
 Game web detektif berbahasa Indonesia, gratis penuh, untuk desktop. Pemain mencari tersangka dengan menulis query SQL, bab demi bab, dari `SELECT` sederhana hingga CTE rekursif. Target: mahasiswa, calon data analyst, dan gamer.
 
 ## Dokumen perencanaan

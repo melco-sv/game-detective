@@ -74,6 +74,15 @@ export function computeChapterCardStatus(
 }
 
 /**
+ * Bab bisa langsung dibuka tanpa progres apa pun (Bab 1 cerita utama dan Bab 1
+ * tiap level). Progres hanya pernah MEMBUKA bab, jadi bab seperti ini tidak
+ * mungkin terkunci untuk siapa pun.
+ */
+export function isOpenForNewPlayer(chapter: ChapterForStatus, allChapters: readonly ChapterForStatus[]): boolean {
+  return computeChapterCardStatus(chapter, allChapters, undefined, new Set()) === "available";
+}
+
+/**
  * Kalimat alasan sebuah bab terkunci, untuk kartu Papan Kasus dan layar
  * "berkas terkunci": "Selesaikan Bab 3 untuk membuka" atau, untuk Bab 1
  * season baru, "Tamatkan Season 1 untuk membuka (5/12 bab)".
