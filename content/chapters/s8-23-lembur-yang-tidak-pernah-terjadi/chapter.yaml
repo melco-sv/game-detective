@@ -1,0 +1,475 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch23-lembur-yang-tidak-pernah-terjadi
+slug: lembur-yang-tidak-pernah-terjadi
+season: 8
+order: 23
+version: 1.0.0
+locale: id-ID
+title: Lembur yang Tidak Pernah Terjadi
+tagline: Honor lembur dibayar. Gerbang depo bersaksi tidak ada yang lembur.
+synopsis: Menjelang perjalanan perdana, depo kereta membayar honor lembur lebih besar dari biasanya. Catatan
+  gerbang depo menunjukkan sebagian pengaju bahkan tidak ada di sana.
+difficulty: menengah
+estimatedMinutes: 28
+concepts:
+  - cte
+  - date-time
+  - group-by
+  - aggregate
+  - left-join
+  - "null"
+  - string-fn
+  - join
+  - having
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-05-26
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_lembur.sql
+    - seed/03_akses_gerbang.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: lembur
+      label: Klaim Lembur
+      icon: dokumen
+      description: Klaim honor lembur karyawan depo, Mei 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor klaim
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK karyawan yang mengajukan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: jam_mulai
+          type: TEXT
+          description: HH:MM, awal lembur yang diklaim
+        - name: jam_selesai
+          type: TEXT
+          description: HH:MM, akhir lembur yang diklaim
+        - name: nik_pengesah
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK supervisor yang menyetujui
+    - name: akses_gerbang
+      label: Akses Gerbang Depo
+      icon: kamera
+      description: Setiap kali kartu karyawan di-tap pada gerbang depo.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK karyawan
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: arah
+          type: TEXT
+          description: "'masuk' atau 'keluar'"
+briefing:
+  file: story/briefing.md
+steps:
+  - id: jejak-terakhir
+    title: Jejak terakhir tiap hari
+    story:
+      file: story/langkah-1.md
+    objective: Buat CTE terakhir berisi nik, hari (tanggal saja), dan waktu catatan terakhir (sebagai terakhir)
+      tiap karyawan tiap hari. Tampilkan baris dari CTE itu untuk hari 2027-05-10.
+    concepts:
+      - cte
+      - date-time
+      - group-by
+      - aggregate
+    relatedTables:
+      - akses_gerbang
+    validator:
+      type: resultEquals
+      solution: |-
+        WITH terakhir AS (
+          SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+          FROM akses_gerbang
+          GROUP BY nik, date(waktu)
+        )
+        SELECT nik, hari, terakhir
+        FROM terakhir
+        WHERE hari = '2027-05-10';
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY
+            nik, date(waktu)) SELECT nik, hari, terakhir FROM terakhir
+          message: Semua hari tampil. Saring ke hari 2027-05-10.
+        - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MIN(waktu) AS terakhir FROM akses_gerbang GROUP BY
+            nik, date(waktu)) SELECT nik, hari, terakhir FROM terakhir WHERE hari = '2027-05-10'
+          message: "MIN memberi catatan PERTAMA (masuk). Yang diminta catatan terakhir: pakai MAX."
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan catatan per karyawan per hari, ambil waktu paling besar, lalu saring harinya di luar CTE.
+      - level: 2
+        kind: tables
+        body: "`WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir ... GROUP BY nik,
+          date(waktu))`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH terakhir AS (
+            SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+            FROM akses_gerbang
+            GROUP BY ____
+          )
+          SELECT nik, hari, terakhir
+          FROM terakhir
+          WHERE hari = '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - `MAX()` pada teks waktu ISO memberi waktu paling akhir.
+          - CTE memberi nama pada hasil sementara, dan query luar memakainya seperti sheet.
+        insertSql: |-
+          WITH terakhir AS (
+            SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+            FROM akses_gerbang
+            GROUP BY nik, date(waktu)
+          )
+          SELECT nik, hari, terakhir
+          FROM terakhir
+          WHERE hari = '2027-05-10';
+    onComplete: Sebelas karyawan hadir di hari itu. CTE `terakhir` sekarang siap dipakai untuk membandingkan
+      dengan klaim lembur.
+    suggestNote:
+      title: Jejak gerbang terakhir tiap hari
+      tags:
+        - bukti
+  - id: klaim-tanpa-jejak
+    title: Klaim tanpa jejak
+    story:
+      file: story/langkah-2.md
+    objective: Dengan CTE terakhir yang sama, tampilkan id dan tanggal klaim lembur yang karyawannya TIDAK punya
+      catatan gerbang sama sekali pada tanggal itu.
+    concepts:
+      - cte
+      - left-join
+      - "null"
+      - date-time
+    relatedTables:
+      - lembur
+      - akses_gerbang
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        WITH terakhir AS (
+          SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+          FROM akses_gerbang
+          GROUP BY nik, date(waktu)
+        )
+        SELECT l.id, l.tanggal
+        FROM lembur AS l
+        LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+        WHERE t.nik IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY
+            nik, date(waktu)) SELECT l.id, l.tanggal FROM lembur AS l JOIN terakhir AS t ON t.nik = l.nik AND
+            t.hari = l.tanggal
+          message: JOIN biasa menyisakan klaim yang ADA jejaknya, kebalikan dari yang dicari. Pakai LEFT JOIN dan IS
+            NULL.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pertahankan semua klaim, lalu ambil yang tidak punya pasangan di CTE.
+      - level: 2
+        kind: tables
+        body: "`lembur LEFT JOIN terakhir` lewat `nik` dan `hari = tanggal`, lalu `WHERE t.nik IS NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH terakhir AS (
+            SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+            FROM akses_gerbang
+            GROUP BY nik, date(waktu)
+          )
+          SELECT l.id, l.tanggal
+          FROM lembur AS l
+          LEFT JOIN terakhir AS t ON t.nik = ____ AND t.hari = ____
+          WHERE t.nik ____;
+      - level: 4
+        kind: solution
+        body: "- Sambungan dengan dua syarat (orang DAN hari) menunjuk jejak orang itu pada hari klaimnya."
+        insertSql: |-
+          WITH terakhir AS (
+            SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+            FROM akses_gerbang
+            GROUP BY nik, date(waktu)
+          )
+          SELECT l.id, l.tanggal
+          FROM lembur AS l
+          LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+          WHERE t.nik IS NULL;
+    onComplete: Enam klaim lembur diajukan di hari ketika orangnya tidak muncul di gerbang sama sekali.
+    suggestNote:
+      title: Klaim lembur tanpa jejak gerbang
+      tags:
+        - bukti
+  - id: pulang-sebelum-lembur
+    title: Atau pulang sebelum lembur dimulai
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan id dan tanggal klaim lembur yang tidak punya jejak gerbang pada hari itu, ATAU jejak
+      terakhirnya (jam) lebih awal dari jam_mulai lembur.
+    concepts:
+      - cte
+      - left-join
+      - "null"
+      - date-time
+      - string-fn
+    relatedTables:
+      - lembur
+      - akses_gerbang
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        WITH terakhir AS (
+          SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+          FROM akses_gerbang
+          GROUP BY nik, date(waktu)
+        )
+        SELECT l.id, l.tanggal
+        FROM lembur AS l
+        LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+        WHERE t.nik IS NULL
+           OR substr(t.terakhir, 12, 5) < l.jam_mulai;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY
+            nik, date(waktu)) SELECT l.id, l.tanggal FROM lembur AS l LEFT JOIN terakhir AS t ON t.nik = l.nik
+            AND t.hari = l.tanggal WHERE t.nik IS NULL AND substr(t.terakhir, 12, 5) < l.jam_mulai
+          message: "AND tidak mungkin benar: bila t.nik kosong, t.terakhir juga kosong sehingga perbandingannya tidak
+            pernah benar. Pakai OR."
+        - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY
+            nik, date(waktu)) SELECT l.id, l.tanggal FROM lembur AS l LEFT JOIN terakhir AS t ON t.nik = l.nik
+            AND t.hari = l.tanggal WHERE t.nik IS NULL
+          message: Itu hanya yang tanpa jejak sama sekali. Tambahkan yang pulang sebelum jam_mulai lembur.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Tambahkan syarat kedua di WHERE: jam terakhir lebih awal dari jam mulai lembur."
+      - level: 2
+        kind: tables
+        body: "`WHERE t.nik IS NULL OR substr(t.terakhir, 12, 5) < l.jam_mulai`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH terakhir AS (
+            SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+            FROM akses_gerbang
+            GROUP BY nik, date(waktu)
+          )
+          SELECT l.id, l.tanggal
+          FROM lembur AS l
+          LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+          WHERE t.nik IS NULL
+             ____ substr(t.terakhir, ____, 5) < l.jam_mulai;
+      - level: 4
+        kind: solution
+        body: |-
+          - `substr(t.terakhir, 12, 5)` memotong 'HH:MM' dari 'YYYY-MM-DD HH:MM'.
+          - Teks 'HH:MM' bisa dibandingkan langsung dengan `<`.
+        insertSql: |-
+          WITH terakhir AS (
+            SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+            FROM akses_gerbang
+            GROUP BY nik, date(waktu)
+          )
+          SELECT l.id, l.tanggal
+          FROM lembur AS l
+          LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+          WHERE t.nik IS NULL
+             OR substr(t.terakhir, 12, 5) < l.jam_mulai;
+    onComplete: "Sepuluh klaim bermasalah: enam tanpa jejak, empat pulang lebih awal dari jam lembur yang diklaim."
+    suggestNote:
+      title: Klaim lembur yang tidak mungkin
+      tags:
+        - bukti
+  - id: pengaju-berulang
+    title: Pengaju berulang
+    story:
+      file: story/langkah-4.md
+    objective: Siapa karyawan yang mengajukan 5 klaim bermasalah atau lebih? Tampilkan nama dan jumlah klaim
+      bermasalahnya.
+    concepts:
+      - cte
+      - left-join
+      - "null"
+      - join
+      - string-fn
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - lembur
+      - akses_gerbang
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH terakhir AS (
+          SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+          FROM akses_gerbang
+          GROUP BY nik, date(waktu)
+        )
+        SELECT w.nama, COUNT(*) AS bermasalah
+        FROM lembur AS l
+        LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+        JOIN penduduk AS w ON w.nik = l.nik
+        WHERE t.nik IS NULL OR substr(t.terakhir, 12, 5) < l.jam_mulai
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 5;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: WITH terakhir AS (SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir FROM akses_gerbang GROUP BY
+            nik, date(waktu)) SELECT w.nama, COUNT(*) AS bermasalah FROM lembur AS l LEFT JOIN terakhir AS t
+            ON t.nik = l.nik AND t.hari = l.tanggal JOIN penduduk AS w ON w.nik = l.nik WHERE t.nik IS NULL OR
+            substr(t.terakhir, 12, 5) < l.jam_mulai GROUP BY w.nik, w.nama
+          message: Karyawan yang hanya satu-dua kali bermasalah ikut tampil. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan karyawan ke penduduk, kelompokkan klaim bermasalah per orang, lalu saring yang berkali-kali.
+      - level: 2
+        kind: tables
+        body: Tambahkan `JOIN penduduk AS w ON w.nik = l.nik`, `GROUP BY w.nik, w.nama`, dan `HAVING COUNT(*) >= 5`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH terakhir AS (
+            SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+            FROM akses_gerbang
+            GROUP BY nik, date(waktu)
+          )
+          SELECT w.nama, COUNT(*) AS bermasalah
+          FROM lembur AS l
+          LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE t.nik IS NULL OR substr(t.terakhir, 12, 5) < l.jam_mulai
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) ____;
+      - level: 4
+        kind: solution
+        body: "- Kelima langkah tadi bertemu di sini: CTE, LEFT JOIN, penyaringan teks, dan agregat."
+        insertSql: |-
+          WITH terakhir AS (
+            SELECT nik, date(waktu) AS hari, MAX(waktu) AS terakhir
+            FROM akses_gerbang
+            GROUP BY nik, date(waktu)
+          )
+          SELECT w.nama, COUNT(*) AS bermasalah
+          FROM lembur AS l
+          LEFT JOIN terakhir AS t ON t.nik = l.nik AND t.hari = l.tanggal
+          JOIN penduduk AS w ON w.nik = l.nik
+          WHERE t.nik IS NULL OR substr(t.terakhir, 12, 5) < l.jam_mulai
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) >= 5;
+    onComplete: Rahmat Sulistyo. Tujuh klaim yang tidak mungkin, dan semuanya disahkan supervisor yang sama.
+    suggestNote:
+      title: Pengaju klaim lembur palsu
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama karyawan
+      answers:
+        - Rahmat Sulistyo
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Wulan Septiani
+      note: Kartu gerbang Bu Wulan hilang selama dua hari itu, dan ia memang bekerja lembur. Pengesahnya punya
+        catatan kehadirannya di buku piket.
+    - name: Dwi Hartati
+      note: Dwi hanya sekali pulang lebih awal dari jam lembur yang ia klaim, karena menjemput anaknya yang sakit.
+        Klaimnya sudah ia tarik.
+    - name: Hariyadi Putra
+      note: Pak Hariyadi menyetujui klaim itu, tapi ia mengandalkan laporan karyawan dan tidak memeriksa gerbang.
+  defaultWrongNote: Orang ini bukan karyawan yang berulang kali mengajukan lembur yang tidak didukung catatan gerbang.
+  arrest:
+    scene: penangkapan-lembur-yang-tidak-pernah-terjadi
+    subtitle: Ia dibayar untuk malam-malam yang ia habiskan di rumah.
+    epilogue:
+      file: story/epilog.md

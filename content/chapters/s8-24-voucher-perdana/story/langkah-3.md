@@ -1,0 +1,1 @@
+"Daftar tadi memuat siapa saja yang menyetujui," kata Bayu. "Sekarang keluarkan yang berwenang. Siapa pun yang tersisa menyetujui sesuatu yang bukan haknya. Pakai dua CTE: `penyetuju` dan, dengan **EXCEPT**, `tanpa_wewenang`."

@@ -1,0 +1,75 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  jadwal-pengumuman:
+    pass:
+      - |-
+        SELECT tanggal, jam, judul
+        FROM jadwal
+        WHERE judul LIKE 'Pengumuman Pasar Apung%'
+        ORDER BY tanggal DESC;
+    fail:
+      - SELECT tanggal, jam, judul FROM jadwal WHERE judul LIKE 'Pengumuman Pasar Apung%'
+      - SELECT tanggal, jam, judul FROM jadwal WHERE judul LIKE 'Pengumuman Pasar Apung%' ORDER BY tanggal
+    expectMistake:
+      - sql: SELECT tanggal, jam, judul FROM jadwal WHERE judul LIKE 'Pengumuman Pasar Apung%'
+        mistake: 0
+      - sql: SELECT tanggal, jam, judul FROM jadwal WHERE judul LIKE 'Pengumuman Pasar Apung%' ORDER BY tanggal
+        mistake: 1
+  tidak-mengudara:
+    pass:
+      - |-
+        SELECT j.tanggal, j.judul
+        FROM jadwal AS j
+        LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+        WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+          AND s.id IS NULL;
+    fail:
+      - SELECT j.tanggal, j.judul FROM jadwal AS j LEFT JOIN siaran AS s ON s.id_jadwal = j.id WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+      - SELECT j.tanggal, j.judul FROM jadwal AS j JOIN siaran AS s ON s.id_jadwal = j.id WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+    expectMistake:
+      - sql: SELECT j.tanggal, j.judul FROM jadwal AS j LEFT JOIN siaran AS s ON s.id_jadwal = j.id WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+        mistake: 0
+      - sql: SELECT j.tanggal, j.judul FROM jadwal AS j JOIN siaran AS s ON s.id_jadwal = j.id WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+        mistake: 1
+  petugas-hari-itu:
+    pass:
+      - |-
+        SELECT j.tanggal, w.nama, o.peran
+        FROM jadwal AS j
+        LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+        JOIN shift_pagi AS o ON o.tanggal = j.tanggal
+        JOIN penduduk AS w ON w.nik = o.nik_petugas
+        WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+          AND s.id IS NULL
+        ORDER BY j.tanggal, o.peran;
+    fail:
+      - SELECT j.tanggal, w.nama, o.peran FROM jadwal AS j LEFT JOIN siaran AS s ON s.id_jadwal = j.id JOIN shift_pagi AS o ON o.tanggal = j.tanggal JOIN penduduk AS w ON w.nik = o.nik_petugas WHERE j.judul LIKE 'Pengumuman Pasar Apung%' ORDER BY j.tanggal, o.peran
+    expectMistake:
+      - sql: SELECT j.tanggal, w.nama, o.peran FROM jadwal AS j LEFT JOIN siaran AS s ON s.id_jadwal = j.id JOIN shift_pagi AS o ON o.tanggal = j.tanggal JOIN penduduk AS w ON w.nik = o.nik_petugas WHERE j.judul LIKE 'Pengumuman Pasar Apung%' ORDER BY j.tanggal, o.peran
+        mistake: 0
+  selalu-ada:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(DISTINCT j.tanggal) AS hari
+        FROM jadwal AS j
+        LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+        JOIN shift_pagi AS o ON o.tanggal = j.tanggal
+        JOIN penduduk AS w ON w.nik = o.nik_petugas
+        WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+          AND s.id IS NULL
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT j.tanggal) = 5;
+    fail:
+      - SELECT w.nama, COUNT(DISTINCT j.tanggal) AS hari FROM jadwal AS j LEFT JOIN siaran AS s ON s.id_jadwal = j.id JOIN shift_pagi AS o ON o.tanggal = j.tanggal JOIN penduduk AS w ON w.nik = o.nik_petugas WHERE j.judul LIKE 'Pengumuman Pasar Apung%' AND s.id IS NULL GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT j.tanggal) >= 4
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(DISTINCT j.tanggal) AS hari FROM jadwal AS j LEFT JOIN siaran AS s ON s.id_jadwal = j.id JOIN shift_pagi AS o ON o.tanggal = j.tanggal JOIN penduduk AS w ON w.nik = o.nik_petugas WHERE j.judul LIKE 'Pengumuman Pasar Apung%' AND s.id IS NULL GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT j.tanggal) >= 4
+        mistake: 0
+report:
+  pass:
+    - Yoyok Santosa
+    - "  YOYOK SANTOSA "
+  fail:
+    - Anik Rahayu
+    - Dimas Aryo
+    - Kartika Sari
+    - Yoyok

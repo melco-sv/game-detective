@@ -1,0 +1,72 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  sertifikat-baru:
+    pass:
+      - |-
+        SELECT id_kios, no_sertifikat
+        FROM kios
+        WHERE no_sertifikat LIKE 'SH-2027-%';
+    fail:
+      - SELECT id_kios, no_sertifikat FROM kios WHERE no_sertifikat LIKE 'SH-%'
+      - SELECT id_kios, no_sertifikat FROM kios WHERE no_sertifikat LIKE 'SH-2027-'
+    expectMistake:
+      - sql: SELECT id_kios, no_sertifikat FROM kios WHERE no_sertifikat LIKE 'SH-%'
+        mistake: 0
+      - sql: SELECT id_kios, no_sertifikat FROM kios WHERE no_sertifikat LIKE 'SH-2027-'
+        mistake: 1
+  tidak-ada-di-arsip:
+    pass:
+      - |-
+        SELECT k.id_kios, k.no_sertifikat
+        FROM kios AS k
+        LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = k.no_sertifikat
+        WHERE k.no_sertifikat LIKE 'SH-2027-%'
+          AND r.no_sertifikat IS NULL;
+    fail:
+      - SELECT k.id_kios, k.no_sertifikat FROM kios AS k JOIN sertifikat_resmi AS r ON r.no_sertifikat = k.no_sertifikat WHERE k.no_sertifikat LIKE 'SH-2027-%'
+      - SELECT k.id_kios, k.no_sertifikat FROM kios AS k LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = k.no_sertifikat WHERE r.no_sertifikat IS NULL
+    expectMistake:
+      - sql: SELECT k.id_kios, k.no_sertifikat FROM kios AS k JOIN sertifikat_resmi AS r ON r.no_sertifikat = k.no_sertifikat WHERE k.no_sertifikat LIKE 'SH-2027-%'
+        mistake: 0
+      - sql: SELECT k.id_kios, k.no_sertifikat FROM kios AS k LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = k.no_sertifikat WHERE r.no_sertifikat IS NULL
+        mistake: 1
+  yang-mencetak:
+    pass:
+      - |-
+        SELECT l.nik_operator, COUNT(*) AS cetakan
+        FROM log_cetak AS l
+        LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat
+        WHERE r.no_sertifikat IS NULL
+        GROUP BY l.nik_operator;
+    fail:
+      - SELECT l.nik_operator, COUNT(*) AS cetakan FROM log_cetak AS l GROUP BY l.nik_operator
+      - SELECT l.nik_operator, COUNT(*) AS cetakan FROM log_cetak AS l LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat GROUP BY l.nik_operator
+    expectMistake:
+      - sql: SELECT l.nik_operator, COUNT(*) AS cetakan FROM log_cetak AS l GROUP BY l.nik_operator
+        mistake: 0
+      - sql: SELECT l.nik_operator, COUNT(*) AS cetakan FROM log_cetak AS l LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat GROUP BY l.nik_operator
+        mistake: 1
+  operator-palsu:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS cetakan
+        FROM log_cetak AS l
+        LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat
+        JOIN penduduk AS w ON w.nik = l.nik_operator
+        WHERE r.no_sertifikat IS NULL
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 3;
+    fail:
+      - SELECT w.nama, COUNT(*) AS cetakan FROM log_cetak AS l LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat JOIN penduduk AS w ON w.nik = l.nik_operator WHERE r.no_sertifikat IS NULL GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS cetakan FROM log_cetak AS l LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat JOIN penduduk AS w ON w.nik = l.nik_operator WHERE r.no_sertifikat IS NULL GROUP BY w.nik, w.nama
+        mistake: 0
+report:
+  pass:
+    - Edi Sumarsono
+    - "  EDI SUMARSONO "
+  fail:
+    - Mira Anggraini
+    - Dewi Puspitasari
+    - Iwan Halim
+    - Edi

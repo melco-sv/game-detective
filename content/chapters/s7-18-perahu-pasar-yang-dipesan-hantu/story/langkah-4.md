@@ -1,0 +1,1 @@
+Bu Ratih mengetuk meja. "Sekarang sambungkan nomornya ke registrasi SIM, lalu ke penduduk. Satu sheet penduduk dipakai dua kali: sekali untuk memeriksa NIK pemesan, sekali untuk mencari nama pemilik nomor. Beri alias berbeda."

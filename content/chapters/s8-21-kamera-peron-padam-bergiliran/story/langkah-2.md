@@ -1,0 +1,1 @@
+"Untuk membuktikan polanya tidak kebetulan, kita juga perlu yang sebaliknya," kata Bu Meutia. "Insiden yang TIDAK bertepatan dengan padam. SQL punya cara untuk itu: **EXCEPT**, semua dari daftar pertama dikurangi yang ada di daftar kedua."

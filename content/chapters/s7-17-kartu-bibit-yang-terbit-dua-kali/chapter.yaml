@@ -1,0 +1,382 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch17-kartu-bibit-yang-terbit-dua-kali
+slug: kartu-bibit-yang-terbit-dua-kali
+season: 7
+order: 17
+version: 1.0.0
+locale: id-ID
+title: Kartu Bibit yang Terbit Dua Kali
+tagline: Satu kartu, satu jatah. Tapi ada yang punya dua.
+synopsis: Menjelang Pasar Apung dibuka, Dinas Perikanan membagikan bibit teratai gratis, satu kartu per orang.
+  Stoknya habis jauh lebih cepat daripada perkiraan.
+difficulty: pemula
+estimatedMinutes: 12
+concepts:
+  - aggregate
+  - group-by
+  - having
+  - join
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-03-03
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_kartu_bibit.sql
+    - seed/03_pengambilan.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: kartu_bibit
+      label: Kartu Bibit
+      icon: dokumen
+      description: Kartu pengambil bibit teratai gratis dari Dinas Perikanan.
+      columns:
+        - name: id_kartu
+          type: TEXT
+          key: PK
+          description: Nomor kartu, mis. KB-001
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemegang kartu
+        - name: tanggal_terbit
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: loket
+          type: TEXT
+          description: Loket yang menerbitkan
+    - name: pengambilan
+      label: Pengambilan Bibit
+      icon: buku
+      description: Setiap kali pemegang kartu mengambil bibit.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: id_kartu
+          type: TEXT
+          key: FK
+          references: kartu_bibit.id_kartu
+          description: Kartu yang dipakai
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: jumlah
+          type: INTEGER
+          description: Batang bibit yang dibawa pulang
+briefing:
+  file: story/briefing.md
+steps:
+  - id: bibit-keluar
+    title: Berapa batang yang keluar?
+    story:
+      file: story/langkah-1.md
+    objective: Dari sheet pengambilan, tampilkan jumlah pengambilan dan TOTAL batang bibit yang sudah keluar,
+      dalam satu baris.
+    concepts:
+      - aggregate
+    relatedTables:
+      - pengambilan
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT COUNT(*) AS pengambilan, SUM(jumlah) AS batang
+        FROM pengambilan;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT COUNT(*) AS pengambilan, COUNT(jumlah) AS batang FROM pengambilan
+          message: COUNT hanya menghitung baris. Untuk menjumlahkan batang bibit, pakai SUM.
+        - sql: SELECT COUNT(*) AS pengambilan, AVG(jumlah) AS batang FROM pengambilan
+          message: AVG itu rata-rata sekali ambil. Yang diminta jumlah seluruhnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu fungsi menghitung baris, satu lagi menjumlahkan angka.
+      - level: 2
+        kind: tables
+        body: "Sheet `pengambilan`: `COUNT(*)` dan `SUM(jumlah)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT COUNT(*) AS pengambilan, ____ AS batang
+          FROM pengambilan;
+      - level: 4
+        kind: solution
+        body: |-
+          - `COUNT(*)` menghitung banyak baris.
+          - `SUM(jumlah)` menjumlahkan semua angka di kolom itu.
+        insertSql: |-
+          SELECT COUNT(*) AS pengambilan, SUM(jumlah) AS batang
+          FROM pengambilan;
+    onComplete: 77 kali pengambilan, 2320 batang. Banyak, tapi belum tentu semuanya wajar.
+    suggestNote:
+      title: Total bibit yang keluar
+      tags:
+        - bukti
+  - id: kartu-ganda
+    title: Siapa yang punya lebih dari satu?
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan nik dan jumlah kartu untuk orang yang memegang LEBIH DARI SATU kartu bibit.
+    concepts:
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - kartu_bibit
+    validator:
+      type: keyColumn
+      column: nik
+      compare: set
+      solution: |-
+        SELECT nik, COUNT(*) AS kartu
+        FROM kartu_bibit
+        GROUP BY nik
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nik, COUNT(*) AS kartu FROM kartu_bibit GROUP BY nik
+          message: Semua pemegang kartu ikut tampil. Saring yang kartunya lebih dari satu dengan HAVING.
+        - sql: SELECT nik, COUNT(*) AS kartu FROM kartu_bibit GROUP BY nik HAVING COUNT(*) > 2
+          message: "Tidak ada yang punya lebih dari dua kartu. Yang dicari: lebih dari satu."
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan kartu per pemegangnya, lalu saring kelompok yang isinya lebih dari satu.
+      - level: 2
+        kind: tables
+        body: "Sheet `kartu_bibit`: `GROUP BY nik` dan `HAVING COUNT(*) > 1`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nik, COUNT(*) AS kartu
+          FROM kartu_bibit
+          GROUP BY ____
+          HAVING COUNT(*) ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `GROUP BY nik` membuat satu kelompok untuk tiap orang.
+          - `HAVING` menyaring kelompok setelah dihitung; `WHERE` tidak bisa melakukannya.
+        insertSql: |-
+          SELECT nik, COUNT(*) AS kartu
+          FROM kartu_bibit
+          GROUP BY nik
+          HAVING COUNT(*) > 1;
+    onComplete: "Lima orang memegang dua kartu. Belum tentu semuanya curang: kartu hilang dan salah cetak juga mungkin."
+    suggestNote:
+      title: Pemegang lebih dari satu kartu
+      tags:
+        - bukti
+  - id: nama-pemegang
+    title: Siapa nama mereka?
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan nama dan jumlah kartu untuk orang yang memegang lebih dari satu kartu bibit.
+    concepts:
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - kartu_bibit
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS kartu
+        FROM kartu_bibit AS k
+        JOIN penduduk AS w ON w.nik = k.nik
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS kartu FROM kartu_bibit AS k JOIN penduduk AS w ON w.nik = k.nik GROUP BY
+            w.nik, w.nama
+          message: Semua pemegang kartu tampil. Saring yang kartunya lebih dari satu.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai query tadi, lalu sambungkan ke penduduk lewat NIK.
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk AS w ON w.nik = k.nik`, `GROUP BY w.nik, w.nama`, `HAVING COUNT(*) > 1`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kartu
+          FROM kartu_bibit AS k
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) > 1;
+      - level: 4
+        kind: solution
+        body: |-
+          - Setelah `JOIN`, nama ikut bisa ditampilkan.
+          - `GROUP BY` memuat NIK dan nama supaya dua orang bernama sama tidak tergabung.
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kartu
+          FROM kartu_bibit AS k
+          JOIN penduduk AS w ON w.nik = k.nik
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) > 1;
+    onComplete: Parman, Warsini, Slamet, Nurul, dan Bima. Kita perlu tahu siapa di antara mereka yang benar-benar
+      memakai kedua kartunya.
+    suggestNote:
+      title: Nama pemegang kartu ganda
+      tags:
+        - bukti
+  - id: lebih-dari-batas
+    title: Melewati batas sembilan puluh
+    story:
+      file: story/langkah-4.md
+    objective: Siapa yang memegang lebih dari satu kartu dan total batang yang ia ambil LEBIH DARI 90? Tampilkan
+      nama dan totalnya.
+    concepts:
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - kartu_bibit
+      - pengambilan
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, SUM(p.jumlah) AS total
+        FROM kartu_bibit AS k
+        JOIN penduduk AS w ON w.nik = k.nik
+        JOIN pengambilan AS p ON p.id_kartu = k.id_kartu
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT k.id_kartu) > 1
+           AND SUM(p.jumlah) > 90;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, SUM(p.jumlah) AS total FROM kartu_bibit AS k JOIN penduduk AS w ON w.nik = k.nik JOIN
+            pengambilan AS p ON p.id_kartu = k.id_kartu GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT
+            k.id_kartu) > 1 AND SUM(p.jumlah) >= 60
+          message: Batasnya 90, bukan 60. Orang yang mengambil lebih sedikit ikut tampil.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan ketiga sheet, jumlahkan batangnya per orang, lalu saring dua syarat sekaligus.
+      - level: 2
+        kind: tables
+        body: "`pengambilan` nyambung ke `kartu_bibit` lewat `id_kartu`. Di `HAVING`: `COUNT(DISTINCT k.id_kartu) > 1`
+          dan `SUM(p.jumlah) > 90`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, SUM(p.jumlah) AS total
+          FROM kartu_bibit AS k
+          JOIN penduduk AS w ON w.nik = k.nik
+          JOIN pengambilan AS p ON p.id_kartu = ____
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT k.id_kartu) > 1
+             AND SUM(p.jumlah) ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `COUNT(DISTINCT k.id_kartu)` menghitung kartu berbeda yang benar-benar dipakai mengambil.
+          - Dua syarat di `HAVING` digabung dengan `AND`.
+        insertSql: |-
+          SELECT w.nama, SUM(p.jumlah) AS total
+          FROM kartu_bibit AS k
+          JOIN penduduk AS w ON w.nik = k.nik
+          JOIN pengambilan AS p ON p.id_kartu = k.id_kartu
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT k.id_kartu) > 1
+             AND SUM(p.jumlah) > 90;
+    onComplete: Satu orang mengambil seratus delapan puluh batang, tepat dua kali jatahnya.
+    suggestNote:
+      title: Pengambil di atas batas
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama pemegang dua kartu
+      answers:
+        - Parman Sutrisno
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Warsini Handayani
+      note: Kartu pertama Bu Warsini hilang dan diterbitkan ulang. Ia hanya mengambil dengan kartu kedua, enam puluh
+        batang.
+    - name: Slamet Riyadi
+      note: Pak Slamet punya dua kartu karena salah cetak, tapi total ambilnya hanya enam puluh batang.
+    - name: Nurul Hidayati
+      note: Bu Nurul hanya memakai satu kartu dan mengambil tepat sembilan puluh batang, masih sesuai aturan.
+    - name: Bima Aryasatya
+      note: Bima memakai dua kartu, tapi totalnya tujuh puluh batang, di bawah batas.
+  defaultWrongNote: Orang ini tidak memegang dua kartu bibit dengan total ambil di atas sembilan puluh batang.
+  arrest:
+    scene: penangkapan-kartu-bibit-yang-terbit-dua-kali
+    subtitle: Dua kartu, dua kali jatah, satu tumpukan bibit di halaman belakang.
+    epilogue:
+      file: story/epilog.md

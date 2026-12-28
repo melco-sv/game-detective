@@ -3,11 +3,13 @@
  * Benda koleksi Museum Bahari diselundupkan lewat kereta malam. Tiap bab
  * menangkap satu mata rantai; Bab 8 menemukan orang dalam di museum.
  * Bab 9-12 (sedang-lanjutan.ts) mengejar pembelinya; Bab 13-16
- * (sedang-13-16.ts) menjaga pameran kelilingnya.
+ * (sedang-13-16.ts) menjaga pameran kelilingnya; Bab 17-24 (sedang-akhir.ts)
+ * adalah kasus kereta wisata Camar Biru.
  */
 import { dt, hari, numbered, pad, table, world, type ChapterDef, type LevelDef, type Orang, type Sql } from "./lib";
 import { sedang13sampai16 } from "./sedang-13-16";
 import { sedangLanjutan } from "./sedang-lanjutan";
+import { sedangAkhir } from "./sedang-akhir";
 
 const NIK = "FK penduduk.nik" as const;
 
@@ -1208,5 +1210,5 @@ export const sedang = (): LevelDef => ({
   chiefRole: "Kepala Unit, Unit Rel DID",
   helper: "Bayu",
   helperRole: "Analis Unit Rel; menulis petunjuk di panel Bantuan",
-  chapters: [bab1(), bab2(), bab3(), bab4(), bab5(), bab6(), bab7(), bab8(), ...sedangLanjutan(), ...sedang13sampai16()],
+  chapters: [bab1(), bab2(), bab3(), bab4(), bab5(), bab6(), bab7(), bab8(), ...sedangLanjutan(), ...sedang13sampai16(), ...sedangAkhir()],
 });

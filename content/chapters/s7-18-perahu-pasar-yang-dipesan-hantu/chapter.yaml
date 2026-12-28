@@ -1,0 +1,418 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch18-perahu-pasar-yang-dipesan-hantu
+slug: perahu-pasar-yang-dipesan-hantu
+season: 7
+order: 18
+version: 1.0.0
+locale: id-ID
+title: Perahu Pasar yang Dipesan Hantu
+tagline: Dua puluh empat perahu. Separuhnya dipesan oleh orang yang tidak ada.
+synopsis: Perahu untuk hari pembukaan Pasar Apung dipesan lewat formulir online. Pedagang yang mendaftar
+  belakangan menemukan semua perahu sudah penuh, padahal separuh pemesannya tidak dikenal siapa pun.
+difficulty: pemula
+estimatedMinutes: 13
+concepts:
+  - where
+  - order-by
+  - left-join
+  - "null"
+  - group-by
+  - having
+  - aggregate
+  - join
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-03-08
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_perahu.sql
+    - seed/03_pesanan.sql
+    - seed/04_kartu_sim.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: perahu
+      label: Perahu Pasar
+      icon: peta
+      description: Dua puluh empat jukung yang disewakan untuk Pasar Apung.
+      columns:
+        - name: id_perahu
+          type: TEXT
+          key: PK
+          description: Nomor perahu, mis. P-07
+        - name: nama
+          type: TEXT
+          description: Nama jukung
+        - name: kapasitas
+          type: INTEGER
+          description: Jumlah orang
+    - name: pesanan
+      label: Pesanan Perahu
+      icon: buku
+      description: Pesanan perahu lewat formulir online.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pesanan
+        - name: id_perahu
+          type: TEXT
+          key: FK
+          references: perahu.id_perahu
+          description: Perahu yang dipesan
+        - name: tanggal_sewa
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nik
+          type: TEXT
+          description: NIK yang diketik pemesan (tidak diperiksa saat mengisi)
+        - name: nama
+          type: TEXT
+          description: Nama yang diketik pemesan
+        - name: no_hp
+          type: TEXT
+          description: Nomor HP pemesan
+        - name: waktu_pesan
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+    - name: kartu_sim
+      label: Registrasi Kartu SIM
+      icon: telepon
+      description: Pemilik terdaftar tiap nomor HP.
+      columns:
+        - name: no_hp
+          type: TEXT
+          key: PK
+          description: Nomor HP
+        - name: nik_pemilik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemilik terdaftar
+briefing:
+  file: story/briefing.md
+steps:
+  - id: pesanan-pembukaan
+    title: Perahu hari pembukaan
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan id_perahu, nama, dan no_hp untuk pesanan tanggal sewa 2027-04-03, urut berdasarkan id_perahu.
+    concepts:
+      - where
+      - order-by
+    relatedTables:
+      - pesanan
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT id_perahu, nama, no_hp
+        FROM pesanan
+        WHERE tanggal_sewa = '2027-04-03'
+        ORDER BY id_perahu;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT id_perahu, nama, no_hp FROM pesanan WHERE tanggal_sewa = '2027-04-03'
+          message: Hasilnya sudah benar, tapi belum urut menurut perahu. Tambahkan ORDER BY.
+        - sql: SELECT id_perahu, nama, no_hp FROM pesanan WHERE tanggal_sewa = '2027-04-03' ORDER BY id_perahu DESC
+          message: Urutannya terbalik. Perahu bernomor kecil harus di atas.
+    hints:
+      - level: 1
+        kind: direction
+        body: Saring tanggalnya, lalu urutkan menurut nomor perahu.
+      - level: 2
+        kind: tables
+        body: "Sheet `pesanan`: `WHERE tanggal_sewa = ...` dan `ORDER BY id_perahu`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id_perahu, nama, no_hp
+          FROM pesanan
+          WHERE tanggal_sewa = '____'
+          ORDER BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `WHERE` menyaring baris menurut tanggal.
+          - `ORDER BY id_perahu` mengurutkan dari nomor terkecil.
+        insertSql: |-
+          SELECT id_perahu, nama, no_hp
+          FROM pesanan
+          WHERE tanggal_sewa = '2027-04-03'
+          ORDER BY id_perahu;
+    onComplete: 17 perahu terpesan untuk hari pembukaan. Banyak nama di daftar itu tidak dikenal siapa pun di pos.
+    suggestNote:
+      title: Pesanan hari pembukaan
+      tags:
+        - bukti
+  - id: nik-tidak-terdaftar
+    title: NIK yang tidak ada
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan id dan nama pemesan untuk pesanan yang NIK-nya TIDAK terdaftar di sheet penduduk (semua
+      tanggal).
+    concepts:
+      - left-join
+      - "null"
+    relatedTables:
+      - pesanan
+      - penduduk
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT p.id, p.nama
+        FROM pesanan AS p
+        LEFT JOIN penduduk AS d ON d.nik = p.nik
+        WHERE d.nik IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT p.id, p.nama FROM pesanan AS p JOIN penduduk AS d ON d.nik = p.nik
+          message: JOIN biasa hanya menyisakan yang NIK-nya terdaftar. Itu kebalikan dari yang dicari. Pakai LEFT JOIN.
+        - sql: SELECT p.id, p.nama FROM pesanan AS p LEFT JOIN penduduk AS d ON d.nik = p.nik
+          message: Semua pesanan masih tampil. Ambil yang pasangannya kosong dengan IS NULL.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pertahankan semua pesanan, lalu ambil yang tidak punya pasangan di penduduk.
+      - level: 2
+        kind: tables
+        body: "`pesanan LEFT JOIN penduduk` lewat `nik`, lalu `WHERE d.nik IS NULL`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.id, p.nama
+          FROM pesanan AS p
+          LEFT JOIN penduduk AS d ON d.nik = ____
+          WHERE d.nik ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `LEFT JOIN` mempertahankan semua baris sheet kiri.
+          - Baris tanpa pasangan memiliki `NULL` di kolom sheet kanan, dan diperiksa dengan `IS NULL`.
+        insertSql: |-
+          SELECT p.id, p.nama
+          FROM pesanan AS p
+          LEFT JOIN penduduk AS d ON d.nik = p.nik
+          WHERE d.nik IS NULL;
+    onComplete: 11 pesanan dengan NIK karangan. Nomor HP-nya mungkin berulang.
+    suggestNote:
+      title: Pesanan dengan NIK tidak terdaftar
+      tags:
+        - bukti
+  - id: nomor-berulang
+    title: Nomor yang itu-itu saja
+    story:
+      file: story/langkah-3.md
+    objective: Di antara pesanan ber-NIK tidak terdaftar, nomor HP mana yang dipakai 3 kali atau lebih? Tampilkan
+      no_hp dan jumlah pesanannya.
+    concepts:
+      - left-join
+      - "null"
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - pesanan
+      - penduduk
+    validator:
+      type: keyColumn
+      column: no_hp
+      compare: set
+      solution: |-
+        SELECT p.no_hp, COUNT(*) AS pesanan
+        FROM pesanan AS p
+        LEFT JOIN penduduk AS d ON d.nik = p.nik
+        WHERE d.nik IS NULL
+        GROUP BY p.no_hp
+        HAVING COUNT(*) >= 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT p.no_hp, COUNT(*) AS pesanan FROM pesanan AS p LEFT JOIN penduduk AS d ON d.nik = p.nik WHERE
+            d.nik IS NULL GROUP BY p.no_hp HAVING COUNT(*) >= 2
+          message: Ada nomor yang dipakai dua kali karena salah ketik NIK, bukan memalsukan. Batasnya tiga kali.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai query tadi, kelompokkan menurut nomor HP, lalu saring yang berulang.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY p.no_hp` dan `HAVING COUNT(*) >= 3`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.no_hp, COUNT(*) AS pesanan
+          FROM pesanan AS p
+          LEFT JOIN penduduk AS d ON d.nik = p.nik
+          WHERE d.nik IS NULL
+          GROUP BY ____
+          HAVING COUNT(*) ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `WHERE` menyaring pesanan sebelum dihitung.
+          - `HAVING` menyaring kelompok nomor HP setelah dihitung.
+        insertSql: |-
+          SELECT p.no_hp, COUNT(*) AS pesanan
+          FROM pesanan AS p
+          LEFT JOIN penduduk AS d ON d.nik = p.nik
+          WHERE d.nik IS NULL
+          GROUP BY p.no_hp
+          HAVING COUNT(*) >= 3;
+    onComplete: Satu nomor mendominasi. Kartu SIM Indonesia wajib didaftarkan dengan NIK, jadi nomor ini punya pemilik.
+    suggestNote:
+      title: Nomor HP pemesan palsu
+      tags:
+        - bukti
+  - id: pemilik-nomor
+    title: Pemilik nomor itu
+    story:
+      file: story/langkah-4.md
+    objective: Siapa pemilik terdaftar dari nomor HP yang dipakai 3 kali atau lebih pada pesanan ber-NIK tidak
+      terdaftar? Tampilkan nama dan jumlah pesanannya.
+    concepts:
+      - left-join
+      - join
+      - "null"
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - pesanan
+      - penduduk
+      - kartu_sim
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS pesanan
+        FROM pesanan AS p
+        LEFT JOIN penduduk AS d ON d.nik = p.nik
+        JOIN kartu_sim AS s ON s.no_hp = p.no_hp
+        JOIN penduduk AS w ON w.nik = s.nik_pemilik
+        WHERE d.nik IS NULL
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS pesanan FROM pesanan AS p LEFT JOIN penduduk AS d ON d.nik = p.nik JOIN
+            kartu_sim AS s ON s.no_hp = p.no_hp JOIN penduduk AS w ON w.nik = s.nik_pemilik WHERE d.nik IS
+            NULL GROUP BY w.nik, w.nama HAVING COUNT(*) >= 2
+          message: Ketua RT yang salah ketik NIK dua kerabatnya ikut tampil. Batasnya tiga kali.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Tambahkan dua sambungan ke query tadi: nomor ke registrasi SIM, lalu pemiliknya ke penduduk."
+      - level: 2
+        kind: tables
+        body: "`JOIN kartu_sim AS s ON s.no_hp = p.no_hp`, lalu `JOIN penduduk AS w ON w.nik = s.nik_pemilik`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS pesanan
+          FROM pesanan AS p
+          LEFT JOIN penduduk AS d ON d.nik = p.nik
+          JOIN kartu_sim AS s ON s.no_hp = ____
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE d.nik IS NULL
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) >= 3;
+      - level: 4
+        kind: solution
+        body: |-
+          - Alias berbeda (`d` dan `w`) membuat satu sheet bisa dipakai dua kali tanpa tertukar.
+          - `GROUP BY w.nik, w.nama` melipat semua pesanan menjadi satu baris per pemilik nomor.
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS pesanan
+          FROM pesanan AS p
+          LEFT JOIN penduduk AS d ON d.nik = p.nik
+          JOIN kartu_sim AS s ON s.no_hp = p.no_hp
+          JOIN penduduk AS w ON w.nik = s.nik_pemilik
+          WHERE d.nik IS NULL
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) >= 3;
+    onComplete: Rudi Hermawan, penyewa jukung di Tirtamaya. Sembilan perahu atas nama orang yang tidak ada.
+    suggestNote:
+      title: Pemilik nomor pemesan palsu
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama pemilik nomor HP
+      answers:
+        - Rudi Hermawan
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Winarti Kusumastuti
+      note: Bu Winarti hanya memesan dua perahu untuk kerabat lansianya dan salah mengetik NIK mereka. Nomornya
+        muncul dua kali, bukan sembilan.
+    - name: Lia Purnomo
+      note: "Pesanannya valid: NIK-nya terdaftar dan ia hanya memesan satu perahu."
+    - name: Rahmat Nugraha
+      note: Pesanannya valid dan tidak ada hubungannya dengan nomor yang berulang.
+  defaultWrongNote: Orang ini bukan pemilik nomor HP yang dipakai berulang untuk memesan perahu dengan NIK karangan.
+  arrest:
+    scene: penangkapan-perahu-pasar-yang-dipesan-hantu
+    subtitle: Sembilan perahu terpesan, dan tidak satu pun pemesannya ada.
+    epilogue:
+      file: story/epilog.md

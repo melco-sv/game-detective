@@ -1,0 +1,415 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch19-sertifikat-higienis-yang-terlalu-rapi
+slug: sertifikat-higienis-yang-terlalu-rapi
+season: 7
+order: 19
+version: 1.0.0
+locale: id-ID
+title: Sertifikat Higienis yang Terlalu Rapi
+tagline: Enam sertifikat tidak pernah diterbitkan siapa pun.
+synopsis: Pedagang yang mau berjualan di Pasar Apung wajib punya sertifikat higienis. Dinas Kesehatan
+  menemukan enam kios dengan sertifikat yang nomornya tidak ada di arsip mereka.
+difficulty: pemula
+estimatedMinutes: 14
+concepts:
+  - like
+  - where
+  - left-join
+  - "null"
+  - group-by
+  - aggregate
+  - join
+  - having
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-03-12
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_kios.sql
+    - seed/03_sertifikat_resmi.sql
+    - seed/04_log_cetak.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: kios
+      label: Kios Pasar Apung
+      icon: dokumen
+      description: Dua puluh empat kios dan nomor sertifikat higienis yang mereka tunjukkan.
+      columns:
+        - name: id_kios
+          type: TEXT
+          key: PK
+          description: Nomor kios, mis. K-07
+        - name: nama_usaha
+          type: TEXT
+          description: Nama usaha
+        - name: nik_pemilik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemilik kios
+        - name: no_sertifikat
+          type: TEXT
+          description: Nomor sertifikat higienis, mis. SH-2027-0012
+    - name: sertifikat_resmi
+      label: Arsip Dinas Kesehatan
+      icon: buku
+      description: Sertifikat higienis yang diterbitkan Dinas sejak Januari 2027 (penerbitan 2025 ada di sistem lama).
+      columns:
+        - name: no_sertifikat
+          type: TEXT
+          key: PK
+          description: Nomor sertifikat
+        - name: tanggal_terbit
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: nik_pemohon
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemohon
+    - name: log_cetak
+      label: Log Percetakan
+      icon: kamera
+      description: Setiap sertifikat yang dicetak di Percetakan Sinar Baru.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor log
+        - name: no_sertifikat
+          type: TEXT
+          description: Nomor yang tercetak
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: nik_operator
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK operator mesin
+briefing:
+  file: story/briefing.md
+steps:
+  - id: sertifikat-baru
+    title: Sertifikat bertahun 2027
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan id_kios dan no_sertifikat untuk kios yang nomor sertifikatnya diawali 'SH-2027-'.
+    concepts:
+      - like
+      - where
+    relatedTables:
+      - kios
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT id_kios, no_sertifikat
+        FROM kios
+        WHERE no_sertifikat LIKE 'SH-2027-%';
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT id_kios, no_sertifikat FROM kios WHERE no_sertifikat LIKE 'SH-%'
+          message: Itu menangkap semua sertifikat, termasuk yang bertahun 2025.
+        - sql: SELECT id_kios, no_sertifikat FROM kios WHERE no_sertifikat LIKE 'SH-2027-'
+          message: Tanpa tanda % di belakang, LIKE mencari teks yang persis sama, bukan yang diawali.
+    hints:
+      - level: 1
+        kind: direction
+        body: Cari nomor yang dimulai dengan teks tertentu, apa pun sesudahnya.
+      - level: 2
+        kind: tables
+        body: "`LIKE 'SH-2027-%'` pada kolom `no_sertifikat` di sheet `kios`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id_kios, no_sertifikat
+          FROM kios
+          WHERE no_sertifikat LIKE '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - `%` mewakili sembarang teks, termasuk kosong.
+          - Menaruhnya di belakang berarti: awalnya harus `SH-2027-`, sisanya bebas.
+        insertSql: |-
+          SELECT id_kios, no_sertifikat
+          FROM kios
+          WHERE no_sertifikat LIKE 'SH-2027-%';
+    onComplete: Dua puluh kios memakai sertifikat baru. Belum ketahuan mana yang tidak pernah diterbitkan.
+    suggestNote:
+      title: Kios bersertifikat baru
+      tags:
+        - bukti
+  - id: tidak-ada-di-arsip
+    title: Tidak ada di arsip
+    story:
+      file: story/langkah-2.md
+    objective: Dari kios bersertifikat 'SH-2027-', tampilkan id_kios dan nomor sertifikat yang TIDAK ada di arsip
+      Dinas Kesehatan.
+    concepts:
+      - left-join
+      - "null"
+      - like
+    relatedTables:
+      - kios
+      - sertifikat_resmi
+    validator:
+      type: keyColumn
+      column: id_kios
+      compare: set
+      solution: |-
+        SELECT k.id_kios, k.no_sertifikat
+        FROM kios AS k
+        LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = k.no_sertifikat
+        WHERE k.no_sertifikat LIKE 'SH-2027-%'
+          AND r.no_sertifikat IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT k.id_kios, k.no_sertifikat FROM kios AS k JOIN sertifikat_resmi AS r ON r.no_sertifikat =
+            k.no_sertifikat WHERE k.no_sertifikat LIKE 'SH-2027-%'
+          message: JOIN biasa hanya menyisakan yang tercatat di arsip, kebalikan dari yang dicari. Pakai LEFT JOIN dan
+            IS NULL.
+        - sql: SELECT k.id_kios, k.no_sertifikat FROM kios AS k LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat =
+            k.no_sertifikat WHERE r.no_sertifikat IS NULL
+          message: Kios bersertifikat lama (2025) ikut tampil, padahal arsipnya ada di sistem lama dan bukan palsu.
+            Batasi ke nomor yang diawali SH-2027-.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pertahankan semua kios, lalu cari yang pasangannya di arsip kosong.
+      - level: 2
+        kind: tables
+        body: "`kios LEFT JOIN sertifikat_resmi` lewat nomor sertifikat, `WHERE r.no_sertifikat IS NULL`, ditambah
+          syarat `LIKE`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT k.id_kios, k.no_sertifikat
+          FROM kios AS k
+          LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = ____
+          WHERE k.no_sertifikat LIKE 'SH-2027-%'
+            AND r.no_sertifikat ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Pola `LEFT JOIN ... WHERE kolom_kanan IS NULL` mencari baris yang tidak punya pasangan.
+          - Syarat `LIKE` dan `IS NULL` digabung dengan `AND`.
+        insertSql: |-
+          SELECT k.id_kios, k.no_sertifikat
+          FROM kios AS k
+          LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = k.no_sertifikat
+          WHERE k.no_sertifikat LIKE 'SH-2027-%'
+            AND r.no_sertifikat IS NULL;
+    onComplete: Enam kios memakai sertifikat yang tidak pernah diterbitkan. Sekarang cari siapa yang mencetaknya.
+    suggestNote:
+      title: Sertifikat yang tidak ada di arsip
+      tags:
+        - bukti
+  - id: yang-mencetak
+    title: Siapa yang mencetak
+    story:
+      file: story/langkah-3.md
+    objective: Dari log_cetak, tampilkan nik_operator dan jumlah cetakan untuk nomor sertifikat yang TIDAK ada di
+      arsip Dinas.
+    concepts:
+      - left-join
+      - "null"
+      - group-by
+      - aggregate
+    relatedTables:
+      - log_cetak
+      - sertifikat_resmi
+    validator:
+      type: keyColumn
+      column: nik_operator
+      compare: set
+      solution: |-
+        SELECT l.nik_operator, COUNT(*) AS cetakan
+        FROM log_cetak AS l
+        LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat
+        WHERE r.no_sertifikat IS NULL
+        GROUP BY l.nik_operator;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT l.nik_operator, COUNT(*) AS cetakan FROM log_cetak AS l GROUP BY l.nik_operator
+          message: Itu menghitung semua cetakan, termasuk sertifikat asli. Saring yang tidak ada di arsip.
+        - sql: SELECT l.nik_operator, COUNT(*) AS cetakan FROM log_cetak AS l LEFT JOIN sertifikat_resmi AS r ON
+            r.no_sertifikat = l.no_sertifikat GROUP BY l.nik_operator
+          message: Semua cetakan masih terhitung. Tambahkan WHERE r.no_sertifikat IS NULL.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pola yang sama dengan langkah tadi, tapi dari sisi log cetak, lalu kelompokkan menurut operator.
+      - level: 2
+        kind: tables
+        body: "`log_cetak LEFT JOIN sertifikat_resmi`, `WHERE r.no_sertifikat IS NULL`, `GROUP BY l.nik_operator`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT l.nik_operator, COUNT(*) AS cetakan
+          FROM log_cetak AS l
+          LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = ____
+          WHERE r.no_sertifikat IS NULL
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Sumber datanya sekarang log cetak, jadi sheet kiri adalah `log_cetak`.
+          - `COUNT(*)` menghitung nomor palsu yang tercetak per operator.
+        insertSql: |-
+          SELECT l.nik_operator, COUNT(*) AS cetakan
+          FROM log_cetak AS l
+          LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat
+          WHERE r.no_sertifikat IS NULL
+          GROUP BY l.nik_operator;
+    onComplete: Dua operator mencetak nomor palsu. Yang satu hanya sekali.
+    suggestNote:
+      title: Operator yang mencetak nomor palsu
+      tags:
+        - bukti
+  - id: operator-palsu
+    title: Nama operatornya
+    story:
+      file: story/langkah-4.md
+    objective: Siapa operator yang mencetak 3 nomor palsu atau lebih? Tampilkan nama dan jumlah cetakannya.
+    concepts:
+      - left-join
+      - join
+      - "null"
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - log_cetak
+      - sertifikat_resmi
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS cetakan
+        FROM log_cetak AS l
+        LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat
+        JOIN penduduk AS w ON w.nik = l.nik_operator
+        WHERE r.no_sertifikat IS NULL
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS cetakan FROM log_cetak AS l LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat
+            = l.no_sertifikat JOIN penduduk AS w ON w.nik = l.nik_operator WHERE r.no_sertifikat IS NULL GROUP
+            BY w.nik, w.nama
+          message: Operator yang hanya mencetak satu nomor palsu ikut tampil. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan operator ke penduduk, lalu saring kelompok yang mencetak berkali-kali.
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk AS w ON w.nik = l.nik_operator` dan `HAVING COUNT(*) >= 3`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS cetakan
+          FROM log_cetak AS l
+          LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE r.no_sertifikat IS NULL
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) ____;
+      - level: 4
+        kind: solution
+        body: "- `HAVING` memisahkan kebiasaan dari kekeliruan sekali waktu."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS cetakan
+          FROM log_cetak AS l
+          LEFT JOIN sertifikat_resmi AS r ON r.no_sertifikat = l.no_sertifikat
+          JOIN penduduk AS w ON w.nik = l.nik_operator
+          WHERE r.no_sertifikat IS NULL
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) >= 3;
+    onComplete: Edi Sumarsono. Lima sertifikat palsu dari mesin yang sama.
+    suggestNote:
+      title: Pencetak sertifikat palsu
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama operator pencetak
+      answers:
+        - Edi Sumarsono
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Mira Anggraini
+      note: Mira mencetak satu nomor yang tidak terdaftar atas permintaan Edi saat ia sendiri sedang istirahat. Ia
+        tidak tahu nomor itu tidak ada di arsip.
+    - name: Dewi Puspitasari
+      note: Semua cetakan Dewi bernomor sah dan tercatat di arsip Dinas.
+    - name: Iwan Halim
+      note: Pemilik kios ini memakai sertifikat lama yang masih berlaku dan tercatat di arsip.
+  defaultWrongNote: Orang ini bukan operator yang mencetak beberapa nomor sertifikat yang tidak pernah diterbitkan.
+  arrest:
+    scene: penangkapan-sertifikat-higienis-yang-terlalu-rapi
+    subtitle: Cetakannya sempurna. Nomornya tidak pernah ada.
+    epilogue:
+      file: story/epilog.md

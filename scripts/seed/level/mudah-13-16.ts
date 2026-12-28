@@ -792,11 +792,11 @@ function bab16(): ChapterDef {
 
       Kamu menulis namamu di baris kedua. Lampion Pertama menyala tepat tengah malam.
 
-      Pukul satu kurang lima, telepon pos berdering. Bu Ratih mendengarkan, lalu meletakkan sebuah lencana kecil dan selembar surat tugas di depanmu. "Kamu datang ke sini hampir empat minggu lalu tanpa bisa menulis satu query pun," katanya. "Unit Rel kekurangan orang. Keretanya baru tiba, dan ada koper yang hilang. Kasus mereka lebih sulit daripada kasus kita."
+      Paginya, papan kasus di pos sudah dikosongkan. Yang tersisa cuma satu poster baru dari panitia kampung: *Pasar Apung Rawa Teratai, segera dibuka.*
 
-      Tegar sudah menyalakan motor. Bu Ratih mengantarmu sampai ke pintu.
+      "Akhirnya, cuma pasar," kata Tegar. "Kita bisa libur."
 
-      "Namamu sudah tertulis di sini," katanya. "Pulanglah kapan saja."
+      Bu Ratih memandangi poster itu agak lama, lalu menaruh sekotak paku baru di bawah papan.
     `,
   };
 }

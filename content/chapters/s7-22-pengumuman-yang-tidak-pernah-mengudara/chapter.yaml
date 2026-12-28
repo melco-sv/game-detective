@@ -1,0 +1,440 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch22-pengumuman-yang-tidak-pernah-mengudara
+slug: pengumuman-yang-tidak-pernah-mengudara
+season: 7
+order: 22
+version: 1.0.0
+locale: id-ID
+title: Pengumuman yang Tidak Pernah Mengudara
+tagline: Radio kampung mengumumkan semuanya, kecuali yang paling penting.
+synopsis: Pedagang yang mendaftar ke Pasar Apung mengaku tidak pernah mendengar tenggat pendaftaran. Radio
+  Rawa bersumpah sudah menyiarkannya, tapi sebagian jadwalnya ternyata kosong.
+difficulty: pemula
+estimatedMinutes: 15
+concepts:
+  - like
+  - where
+  - order-by
+  - left-join
+  - "null"
+  - join
+  - group-by
+  - having
+  - aggregate
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-03-24
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_jadwal.sql
+    - seed/03_siaran.sql
+    - seed/04_shift_pagi.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: jadwal
+      label: Jadwal Siaran
+      icon: buku
+      description: Acara yang dijadwalkan Radio Rawa, 10-19 Maret 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor jadwal
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: jam
+          type: TEXT
+          description: HH:MM
+        - name: judul
+          type: TEXT
+          description: Judul acara
+    - name: siaran
+      label: Catatan Siaran
+      icon: kamera
+      description: Acara yang benar-benar tercatat mengudara.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: id_jadwal
+          type: INTEGER
+          key: FK
+          references: jadwal.id
+          description: Jadwal yang disiarkan
+        - name: waktu_siar
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+    - name: shift_pagi
+      label: Shift Pagi
+      icon: orang
+      description: Petugas shift pagi Radio Rawa tiap hari.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor shift
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: peran
+          type: TEXT
+          description: "'penyiar' atau 'teknisi'"
+        - name: nik_petugas
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK petugas
+briefing:
+  file: story/briefing.md
+steps:
+  - id: jadwal-pengumuman
+    title: Jadwal pengumuman pasar
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan tanggal, jam, dan judul untuk acara yang judulnya diawali 'Pengumuman Pasar Apung', urut
+      dari tanggal TERBARU.
+    concepts:
+      - like
+      - where
+      - order-by
+    relatedTables:
+      - jadwal
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT tanggal, jam, judul
+        FROM jadwal
+        WHERE judul LIKE 'Pengumuman Pasar Apung%'
+        ORDER BY tanggal DESC;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT tanggal, jam, judul FROM jadwal WHERE judul LIKE 'Pengumuman Pasar Apung%'
+          message: Hasilnya sudah benar tapi belum urut dari yang terbaru. Tambahkan ORDER BY tanggal DESC.
+        - sql: SELECT tanggal, jam, judul FROM jadwal WHERE judul LIKE 'Pengumuman Pasar Apung%' ORDER BY tanggal
+          message: "Urutannya dari tanggal paling awal. Yang diminta dari yang terbaru: tambahkan DESC."
+    hints:
+      - level: 1
+        kind: direction
+        body: Cari judul yang diawali kalimat tertentu, lalu urutkan dari tanggal yang paling baru.
+      - level: 2
+        kind: tables
+        body: "`WHERE judul LIKE 'Pengumuman Pasar Apung%'` dan `ORDER BY tanggal DESC`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT tanggal, jam, judul
+          FROM jadwal
+          WHERE judul LIKE '____'
+          ORDER BY tanggal ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `%` di akhir berarti: boleh ada teks apa saja sesudah awalan itu.
+          - `DESC` membalik urutan menjadi dari yang terbesar (tanggal terbaru) ke yang terkecil.
+        insertSql: |-
+          SELECT tanggal, jam, judul
+          FROM jadwal
+          WHERE judul LIKE 'Pengumuman Pasar Apung%'
+          ORDER BY tanggal DESC;
+    onComplete: Sepuluh pengumuman dijadwalkan, satu per hari. Berapa yang benar-benar mengudara?
+    suggestNote:
+      title: Jadwal pengumuman Pasar Apung
+      tags:
+        - bukti
+  - id: tidak-mengudara
+    title: Dijadwalkan tapi tidak mengudara
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan tanggal dan judul untuk pengumuman Pasar Apung yang DIJADWALKAN tapi tidak punya catatan
+      siaran.
+    concepts:
+      - left-join
+      - "null"
+      - like
+    relatedTables:
+      - jadwal
+      - siaran
+    validator:
+      type: keyColumn
+      column: tanggal
+      compare: set
+      solution: |-
+        SELECT j.tanggal, j.judul
+        FROM jadwal AS j
+        LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+        WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+          AND s.id IS NULL;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT j.tanggal, j.judul FROM jadwal AS j LEFT JOIN siaran AS s ON s.id_jadwal = j.id WHERE j.judul LIKE
+            'Pengumuman Pasar Apung%'
+          message: Semua pengumuman masih tampil. Tambahkan s.id IS NULL untuk yang tidak punya catatan siaran.
+        - sql: SELECT j.tanggal, j.judul FROM jadwal AS j JOIN siaran AS s ON s.id_jadwal = j.id WHERE j.judul LIKE
+            'Pengumuman Pasar Apung%'
+          message: JOIN biasa hanya menyisakan yang MENGUDARA. Pakai LEFT JOIN dan IS NULL.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pertahankan semua jadwal pengumuman, lalu ambil yang pasangan siarannya kosong.
+      - level: 2
+        kind: tables
+        body: "`jadwal LEFT JOIN siaran` lewat `id_jadwal`, `WHERE s.id IS NULL`, ditambah syarat `LIKE`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT j.tanggal, j.judul
+          FROM jadwal AS j
+          LEFT JOIN siaran AS s ON s.id_jadwal = ____
+          WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+            AND s.id ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Pola `LEFT JOIN ... IS NULL` mencari yang tidak punya pasangan.
+          - Syarat `LIKE` membatasi ke pengumuman pasar saja.
+        insertSql: |-
+          SELECT j.tanggal, j.judul
+          FROM jadwal AS j
+          LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+          WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+            AND s.id IS NULL;
+    onComplete: "Lima pengumuman tidak pernah mengudara: tanggal 12, 13, 15, 16, dan 18 Maret."
+    suggestNote:
+      title: Pengumuman yang tidak mengudara
+      tags:
+        - bukti
+  - id: petugas-hari-itu
+    title: Siapa yang bertugas
+    story:
+      file: story/langkah-3.md
+    objective: Untuk setiap pengumuman yang tidak mengudara, tampilkan tanggal, nama petugas shift pagi hari itu,
+      dan perannya. Urutkan menurut tanggal, lalu peran.
+    concepts:
+      - left-join
+      - join
+      - "null"
+      - like
+      - order-by
+    relatedTables:
+      - jadwal
+      - siaran
+      - shift_pagi
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT j.tanggal, w.nama, o.peran
+        FROM jadwal AS j
+        LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+        JOIN shift_pagi AS o ON o.tanggal = j.tanggal
+        JOIN penduduk AS w ON w.nik = o.nik_petugas
+        WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+          AND s.id IS NULL
+        ORDER BY j.tanggal, o.peran;
+      options:
+        rowOrder: exact
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT j.tanggal, w.nama, o.peran FROM jadwal AS j LEFT JOIN siaran AS s ON s.id_jadwal = j.id JOIN
+            shift_pagi AS o ON o.tanggal = j.tanggal JOIN penduduk AS w ON w.nik = o.nik_petugas WHERE j.judul
+            LIKE 'Pengumuman Pasar Apung%' ORDER BY j.tanggal, o.peran
+          message: Pengumuman yang mengudara ikut menyumbang petugas. Pertahankan syarat s.id IS NULL.
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai query tadi, lalu sambungkan ke shift pagi lewat tanggal dan ke penduduk lewat NIK petugas.
+      - level: 2
+        kind: tables
+        body: "`JOIN shift_pagi AS o ON o.tanggal = j.tanggal`, `JOIN penduduk AS w ON w.nik = o.nik_petugas`, `ORDER
+          BY j.tanggal, o.peran`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT j.tanggal, w.nama, o.peran
+          FROM jadwal AS j
+          LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+          JOIN shift_pagi AS o ON o.tanggal = ____
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+            AND s.id IS NULL
+          ORDER BY j.tanggal, ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Dua sheet bisa disambungkan lewat tanggal, bukan hanya lewat nomor.
+          - `ORDER BY` dengan dua kolom mengurutkan menurut yang pertama, lalu yang kedua.
+        insertSql: |-
+          SELECT j.tanggal, w.nama, o.peran
+          FROM jadwal AS j
+          LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+          JOIN shift_pagi AS o ON o.tanggal = j.tanggal
+          JOIN penduduk AS w ON w.nik = o.nik_petugas
+          WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+            AND s.id IS NULL
+          ORDER BY j.tanggal, o.peran;
+    onComplete: Sepuluh baris, lima hari. Satu nama muncul di setiap hari. Satu nama lain di empat dari lima.
+    suggestNote:
+      title: Petugas shift pagi di hari yang kosong
+      tags:
+        - bukti
+  - id: selalu-ada
+    title: Selalu ada di hari yang kosong
+    story:
+      file: story/langkah-4.md
+    objective: Siapa petugas shift pagi yang bertugas di SEMUA hari pengumuman tidak mengudara? Tampilkan nama dan
+      jumlah harinya.
+    concepts:
+      - left-join
+      - join
+      - "null"
+      - like
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - jadwal
+      - siaran
+      - shift_pagi
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(DISTINCT j.tanggal) AS hari
+        FROM jadwal AS j
+        LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+        JOIN shift_pagi AS o ON o.tanggal = j.tanggal
+        JOIN penduduk AS w ON w.nik = o.nik_petugas
+        WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+          AND s.id IS NULL
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT j.tanggal) = 5;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(DISTINCT j.tanggal) AS hari FROM jadwal AS j LEFT JOIN siaran AS s ON s.id_jadwal =
+            j.id JOIN shift_pagi AS o ON o.tanggal = j.tanggal JOIN penduduk AS w ON w.nik = o.nik_petugas
+            WHERE j.judul LIKE 'Pengumuman Pasar Apung%' AND s.id IS NULL GROUP BY w.nik, w.nama HAVING
+            COUNT(DISTINCT j.tanggal) >= 4
+          message: Teknisi yang hadir empat dari lima hari ikut tampil. Harus kelimanya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan per petugas dan hitung hari berbedanya. Minta semuanya hadir.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY w.nik, w.nama` dan `HAVING COUNT(DISTINCT j.tanggal) = 5`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT j.tanggal) AS hari
+          FROM jadwal AS j
+          LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+          JOIN shift_pagi AS o ON o.tanggal = j.tanggal
+          JOIN penduduk AS w ON w.nik = o.nik_petugas
+          WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+            AND s.id IS NULL
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT j.tanggal) = ____;
+      - level: 4
+        kind: solution
+        body: "- Lima hari adalah semua hari yang pengumumannya hilang."
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT j.tanggal) AS hari
+          FROM jadwal AS j
+          LEFT JOIN siaran AS s ON s.id_jadwal = j.id
+          JOIN shift_pagi AS o ON o.tanggal = j.tanggal
+          JOIN penduduk AS w ON w.nik = o.nik_petugas
+          WHERE j.judul LIKE 'Pengumuman Pasar Apung%'
+            AND s.id IS NULL
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT j.tanggal) = 5;
+    onComplete: Yoyok Santosa, penyiar pagi. Pada lima hari itu, ia selalu ada di studio.
+    suggestNote:
+      title: Penyiar di semua hari yang kosong
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama petugas
+      answers:
+        - Yoyok Santosa
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Anik Rahayu
+      note: Anik teknisi di empat dari lima hari itu. Tapi pengumuman dibacakan penyiar, bukan teknisi.
+    - name: Dimas Aryo
+      note: Dimas bertugas di beberapa hari lain, bukan di hari-hari pengumuman yang hilang.
+    - name: Kartika Sari
+      note: Kartika tidak pernah bertugas sebagai penyiar pagi di lima hari itu.
+  defaultWrongNote: Orang ini tidak bertugas di shift pagi pada kelima hari pengumuman tidak mengudara.
+  arrest:
+    scene: penangkapan-pengumuman-yang-tidak-pernah-mengudara
+    subtitle: Ia melewatkan lima pengumuman. Pedagang yang terlambat tidak pernah tahu.
+    epilogue:
+      file: story/epilog.md

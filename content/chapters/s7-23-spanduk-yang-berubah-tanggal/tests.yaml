@@ -1,0 +1,71 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  pesanan-pasar:
+    pass:
+      - |-
+        SELECT no_pesanan, judul
+        FROM pesanan_cetak
+        WHERE judul LIKE '%Pasar Apung%';
+    fail:
+      - SELECT no_pesanan, judul FROM pesanan_cetak WHERE judul LIKE 'Pasar Apung%'
+      - SELECT no_pesanan, judul FROM pesanan_cetak
+    expectMistake:
+      - sql: SELECT no_pesanan, judul FROM pesanan_cetak WHERE judul LIKE 'Pasar Apung%'
+        mistake: 0
+      - sql: SELECT no_pesanan, judul FROM pesanan_cetak
+        mistake: 1
+  diubah-setelah-setuju:
+    pass:
+      - |-
+        SELECT r.id, r.no_pesanan, r.nik_pengubah
+        FROM riwayat_ubah AS r
+        JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+        WHERE r.waktu > p.waktu_setuju;
+    fail:
+      - SELECT r.id, r.no_pesanan, r.nik_pengubah FROM riwayat_ubah AS r JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan WHERE r.waktu < p.waktu_setuju
+      - SELECT r.id, r.no_pesanan, r.nik_pengubah FROM riwayat_ubah AS r
+    expectMistake:
+      - sql: SELECT r.id, r.no_pesanan, r.nik_pengubah FROM riwayat_ubah AS r JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan WHERE r.waktu < p.waktu_setuju
+        mistake: 0
+      - sql: SELECT r.id, r.no_pesanan, r.nik_pengubah FROM riwayat_ubah AS r
+        mistake: 1
+  bukan-panitia:
+    pass:
+      - |-
+        SELECT r.id, r.no_pesanan, r.nik_pengubah
+        FROM riwayat_ubah AS r
+        JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+        LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah
+        WHERE r.waktu > p.waktu_setuju
+          AND pn.nik IS NULL;
+    fail:
+      - SELECT r.id, r.no_pesanan, r.nik_pengubah FROM riwayat_ubah AS r JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah WHERE r.waktu > p.waktu_setuju
+    expectMistake:
+      - sql: SELECT r.id, r.no_pesanan, r.nik_pengubah FROM riwayat_ubah AS r JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah WHERE r.waktu > p.waktu_setuju
+        mistake: 0
+  pengubah-tanggal:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS perubahan
+        FROM riwayat_ubah AS r
+        JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan
+        LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah
+        JOIN penduduk AS w ON w.nik = r.nik_pengubah
+        WHERE r.waktu > p.waktu_setuju
+          AND pn.nik IS NULL
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 3;
+    fail:
+      - SELECT w.nama, COUNT(*) AS perubahan FROM riwayat_ubah AS r JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah JOIN penduduk AS w ON w.nik = r.nik_pengubah WHERE r.waktu > p.waktu_setuju AND pn.nik IS NULL GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS perubahan FROM riwayat_ubah AS r JOIN pesanan_cetak AS p ON p.no_pesanan = r.no_pesanan LEFT JOIN panitia AS pn ON pn.nik = r.nik_pengubah JOIN penduduk AS w ON w.nik = r.nik_pengubah WHERE r.waktu > p.waktu_setuju AND pn.nik IS NULL GROUP BY w.nik, w.nama
+        mistake: 0
+report:
+  pass:
+    - Gunadi Prasetyo
+    - "  GUNADI PRASETYO "
+  fail:
+    - Ucok Nasution
+    - Hesti Anggraeni
+    - Marjuki Santoso
+    - Gunadi

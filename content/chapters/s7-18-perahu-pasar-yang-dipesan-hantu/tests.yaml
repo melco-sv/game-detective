@@ -1,0 +1,71 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  pesanan-pembukaan:
+    pass:
+      - |-
+        SELECT id_perahu, nama, no_hp
+        FROM pesanan
+        WHERE tanggal_sewa = '2027-04-03'
+        ORDER BY id_perahu;
+    fail:
+      - SELECT id_perahu, nama, no_hp FROM pesanan WHERE tanggal_sewa = '2027-04-03'
+      - SELECT id_perahu, nama, no_hp FROM pesanan WHERE tanggal_sewa = '2027-04-03' ORDER BY id_perahu DESC
+    expectMistake:
+      - sql: SELECT id_perahu, nama, no_hp FROM pesanan WHERE tanggal_sewa = '2027-04-03'
+        mistake: 0
+      - sql: SELECT id_perahu, nama, no_hp FROM pesanan WHERE tanggal_sewa = '2027-04-03' ORDER BY id_perahu DESC
+        mistake: 1
+  nik-tidak-terdaftar:
+    pass:
+      - |-
+        SELECT p.id, p.nama
+        FROM pesanan AS p
+        LEFT JOIN penduduk AS d ON d.nik = p.nik
+        WHERE d.nik IS NULL;
+    fail:
+      - SELECT p.id, p.nama FROM pesanan AS p JOIN penduduk AS d ON d.nik = p.nik
+      - SELECT p.id, p.nama FROM pesanan AS p LEFT JOIN penduduk AS d ON d.nik = p.nik
+    expectMistake:
+      - sql: SELECT p.id, p.nama FROM pesanan AS p JOIN penduduk AS d ON d.nik = p.nik
+        mistake: 0
+      - sql: SELECT p.id, p.nama FROM pesanan AS p LEFT JOIN penduduk AS d ON d.nik = p.nik
+        mistake: 1
+  nomor-berulang:
+    pass:
+      - |-
+        SELECT p.no_hp, COUNT(*) AS pesanan
+        FROM pesanan AS p
+        LEFT JOIN penduduk AS d ON d.nik = p.nik
+        WHERE d.nik IS NULL
+        GROUP BY p.no_hp
+        HAVING COUNT(*) >= 3;
+    fail:
+      - SELECT p.no_hp, COUNT(*) AS pesanan FROM pesanan AS p LEFT JOIN penduduk AS d ON d.nik = p.nik WHERE d.nik IS NULL GROUP BY p.no_hp HAVING COUNT(*) >= 2
+    expectMistake:
+      - sql: SELECT p.no_hp, COUNT(*) AS pesanan FROM pesanan AS p LEFT JOIN penduduk AS d ON d.nik = p.nik WHERE d.nik IS NULL GROUP BY p.no_hp HAVING COUNT(*) >= 2
+        mistake: 0
+  pemilik-nomor:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS pesanan
+        FROM pesanan AS p
+        LEFT JOIN penduduk AS d ON d.nik = p.nik
+        JOIN kartu_sim AS s ON s.no_hp = p.no_hp
+        JOIN penduduk AS w ON w.nik = s.nik_pemilik
+        WHERE d.nik IS NULL
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) >= 3;
+    fail:
+      - SELECT w.nama, COUNT(*) AS pesanan FROM pesanan AS p LEFT JOIN penduduk AS d ON d.nik = p.nik JOIN kartu_sim AS s ON s.no_hp = p.no_hp JOIN penduduk AS w ON w.nik = s.nik_pemilik WHERE d.nik IS NULL GROUP BY w.nik, w.nama HAVING COUNT(*) >= 2
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS pesanan FROM pesanan AS p LEFT JOIN penduduk AS d ON d.nik = p.nik JOIN kartu_sim AS s ON s.no_hp = p.no_hp JOIN penduduk AS w ON w.nik = s.nik_pemilik WHERE d.nik IS NULL GROUP BY w.nik, w.nama HAVING COUNT(*) >= 2
+        mistake: 0
+report:
+  pass:
+    - Rudi Hermawan
+    - "  RUDI HERMAWAN "
+  fail:
+    - Winarti Kusumastuti
+    - Lia Purnomo
+    - Rahmat Nugraha
+    - Rudi

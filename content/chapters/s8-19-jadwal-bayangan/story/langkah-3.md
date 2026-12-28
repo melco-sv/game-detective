@@ -1,0 +1,1 @@
+"Semua jadwal punya pembuat," kata Bayu. "Hitung jadwal buatan tiap staf, dan berapa yang tidak berangkat. **CASE** akan menolong: beri 1 untuk yang tidak berangkat, 0 untuk yang berangkat, lalu jumlahkan."

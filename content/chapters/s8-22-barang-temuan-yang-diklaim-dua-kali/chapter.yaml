@@ -1,0 +1,387 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch22-barang-temuan-yang-diklaim-dua-kali
+slug: barang-temuan-yang-diklaim-dua-kali
+season: 8
+order: 22
+version: 1.0.0
+locale: id-ID
+title: Barang Temuan yang Diklaim Dua Kali
+tagline: Pemilik yang datang pertama pulang tanpa barangnya.
+synopsis: Beberapa penumpang melapor bahwa barang temuan yang mereka klaim lebih dulu justru diserahkan kepada
+  orang lain yang datang belakangan.
+difficulty: menengah
+estimatedMinutes: 26
+concepts:
+  - group-by
+  - having
+  - aggregate
+  - self-join
+  - join
+  - where
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-05-22
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_barang.sql
+    - seed/03_klaim.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: barang
+      label: Barang Temuan
+      icon: dokumen
+      description: Barang yang ditemukan di stasiun dan gerbong.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor barang
+        - name: deskripsi
+          type: TEXT
+          description: Ciri barang
+        - name: lokasi
+          type: TEXT
+          description: Tempat ditemukan
+        - name: tanggal_temu
+          type: TEXT
+          description: YYYY-MM-DD
+    - name: klaim
+      label: Klaim Barang
+      icon: buku
+      description: Setiap orang yang datang mengklaim barang temuan.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor klaim (naik menurut waktu klaim)
+        - name: id_barang
+          type: INTEGER
+          key: FK
+          references: barang.id
+          description: Barang yang diklaim
+        - name: nik_pengklaim
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pengklaim
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: diserahkan
+          type: TEXT
+          description: "'ya' bila barang diserahkan kepada pengklaim ini, selain itu 'tidak'"
+        - name: nik_petugas
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: Petugas yang memproses
+briefing:
+  file: story/briefing.md
+steps:
+  - id: klaim-ganda
+    title: Barang yang diklaim berkali-kali
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan id_barang dan jumlah klaim untuk barang yang diklaim lebih dari satu kali.
+    concepts:
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - klaim
+    validator:
+      type: keyColumn
+      column: id_barang
+      compare: set
+      solution: |-
+        SELECT id_barang, COUNT(*) AS klaim
+        FROM klaim
+        GROUP BY id_barang
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT id_barang, COUNT(*) AS klaim FROM klaim GROUP BY id_barang
+          message: Semua barang yang pernah diklaim tampil. Saring yang klaimnya lebih dari satu dengan HAVING.
+        - sql: SELECT id_barang, COUNT(*) AS klaim FROM klaim GROUP BY id_barang HAVING COUNT(*) > 2
+          message: "Tidak ada barang yang diklaim lebih dari dua kali. Yang dicari: lebih dari satu."
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan klaim per barang, lalu saring kelompok yang berisi lebih dari satu klaim.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY id_barang` dan `HAVING COUNT(*) > 1`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id_barang, COUNT(*) AS klaim
+          FROM klaim
+          GROUP BY ____
+          HAVING COUNT(*) ____;
+      - level: 4
+        kind: solution
+        body: "- Pola `GROUP BY ... HAVING COUNT(*) > 1` adalah cara baku mencari duplikat."
+        insertSql: |-
+          SELECT id_barang, COUNT(*) AS klaim
+          FROM klaim
+          GROUP BY id_barang
+          HAVING COUNT(*) > 1;
+    onComplete: 9 barang diklaim dua orang. Siapa yang datang duluan, dan siapa yang menang?
+    suggestNote:
+      title: Barang yang diklaim dua kali
+      tags:
+        - bukti
+  - id: pasangan-klaim
+    title: Mempertemukan dua klaim
+    story:
+      file: story/langkah-2.md
+    objective: Tampilkan id klaim pertama (klaim_pertama), id klaim kedua (klaim_kedua), dan id_barang untuk
+      setiap pasangan klaim pada barang yang sama.
+    concepts:
+      - self-join
+      - join
+    relatedTables:
+      - klaim
+    validator:
+      type: keyColumn
+      column: klaim_kedua
+      compare: set
+      solution: |-
+        SELECT a.id AS klaim_pertama, b.id AS klaim_kedua, a.id_barang
+        FROM klaim AS a
+        JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT a.id AS klaim_pertama, b.id AS klaim_kedua, a.id_barang FROM klaim AS a JOIN klaim AS b ON
+            b.id_barang = a.id_barang AND b.id <> a.id
+          message: Setiap pasangan tampil dua kali, sekali dari tiap arah. Pakai b.id > a.id.
+    hints:
+      - level: 1
+        kind: direction
+        body: Sambungkan sheet klaim dengan dirinya sendiri pada barang yang sama, dan hanya pasangan yang urutannya
+          benar.
+      - level: 2
+        kind: tables
+        body: "`FROM klaim AS a JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT a.id AS klaim_pertama, b.id AS klaim_kedua, a.id_barang
+          FROM klaim AS a
+          JOIN klaim AS b ON b.id_barang = ____ AND b.id ____ a.id;
+      - level: 4
+        kind: solution
+        body: "- Nomor klaim naik menurut waktu, jadi `b.id > a.id` berarti `b` datang belakangan."
+        insertSql: |-
+          SELECT a.id AS klaim_pertama, b.id AS klaim_kedua, a.id_barang
+          FROM klaim AS a
+          JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id;
+    onComplete: Sembilan pasangan. Pada kebanyakan, yang datang belakangan membawa pulang barangnya.
+    suggestNote:
+      title: Pasangan klaim pada barang yang sama
+      tags:
+        - bukti
+  - id: yang-menang-belakangan
+    title: Menang walau belakangan
+    story:
+      file: story/langkah-3.md
+    objective: Dari pasangan klaim, ambil yang klaim PERTAMA-nya 'tidak' diserahkan dan klaim KEDUA-nya 'ya'.
+      Tampilkan id_barang, nama pemenang (pemenang), dan nama pengklaim pertama (pengklaim_awal).
+    concepts:
+      - self-join
+      - join
+      - where
+    relatedTables:
+      - klaim
+      - penduduk
+    validator:
+      type: keyColumn
+      column: id_barang
+      compare: set
+      solution: |-
+        SELECT a.id_barang, pw.nama AS pemenang, pa.nama AS pengklaim_awal
+        FROM klaim AS a
+        JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id
+        JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim
+        JOIN penduduk AS pa ON pa.nik = a.nik_pengklaim
+        WHERE a.diserahkan = 'tidak' AND b.diserahkan = 'ya';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT a.id_barang, pw.nama AS pemenang, pa.nama AS pengklaim_awal FROM klaim AS a JOIN klaim AS b ON
+            b.id_barang = a.id_barang AND b.id > a.id JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim JOIN
+            penduduk AS pa ON pa.nik = a.nik_pengklaim
+          message: "Pasangan yang ditangani dengan benar ikut tampil. Tambahkan syarat: klaim pertama 'tidak', klaim
+            kedua 'ya'."
+    hints:
+      - level: 1
+        kind: direction
+        body: Pakai pasangan klaim, sambungkan kedua pihak ke nama mereka, dan saring hasil serahnya.
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk AS pw` untuk klaim kedua, `JOIN penduduk AS pa` untuk klaim pertama, lalu `WHERE
+          a.diserahkan = 'tidak' AND b.diserahkan = 'ya'`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT a.id_barang, pw.nama AS pemenang, pa.nama AS pengklaim_awal
+          FROM klaim AS a
+          JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id
+          JOIN penduduk AS pw ON pw.nik = ____
+          JOIN penduduk AS pa ON pa.nik = ____
+          WHERE a.diserahkan = 'tidak' AND b.diserahkan = '____';
+      - level: 4
+        kind: solution
+        body: "- Satu sheet (`penduduk`) dipakai dua kali dengan alias berbeda: satu untuk tiap pihak."
+        insertSql: |-
+          SELECT a.id_barang, pw.nama AS pemenang, pa.nama AS pengklaim_awal
+          FROM klaim AS a
+          JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id
+          JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim
+          JOIN penduduk AS pa ON pa.nik = a.nik_pengklaim
+          WHERE a.diserahkan = 'tidak' AND b.diserahkan = 'ya';
+    onComplete: Delapan barang jatuh ke pengklaim kedua. Beberapa nama muncul berulang kali.
+    suggestNote:
+      title: Pemenang yang datang belakangan
+      tags:
+        - bukti
+  - id: pemenang-berulang
+    title: Selalu menang belakangan
+    story:
+      file: story/langkah-4.md
+    objective: Siapa yang menjadi pemenang belakangan sebanyak 3 kali atau lebih? Tampilkan nama dan jumlah barangnya.
+    concepts:
+      - self-join
+      - join
+      - where
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - klaim
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT pw.nama, COUNT(*) AS barang
+        FROM klaim AS a
+        JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id
+        JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim
+        WHERE a.diserahkan = 'tidak' AND b.diserahkan = 'ya'
+        GROUP BY pw.nik, pw.nama
+        HAVING COUNT(*) >= 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT pw.nama, COUNT(*) AS barang FROM klaim AS a JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id
+            > a.id JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim WHERE a.diserahkan = 'tidak' AND
+            b.diserahkan = 'ya' GROUP BY pw.nik, pw.nama
+          message: Pemenang yang hanya dua kali ikut tampil. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan pemenang belakangan per orang, lalu saring yang berkali-kali.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY pw.nik, pw.nama` dan `HAVING COUNT(*) >= 3`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT pw.nama, COUNT(*) AS barang
+          FROM klaim AS a
+          JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id
+          JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim
+          WHERE a.diserahkan = 'tidak' AND b.diserahkan = 'ya'
+          GROUP BY pw.nik, pw.nama
+          HAVING COUNT(*) ____;
+      - level: 4
+        kind: solution
+        body: "- Hanya pemenang yang perlu dikelompokkan, jadi pengklaim awal tidak perlu disambungkan ke penduduk."
+        insertSql: |-
+          SELECT pw.nama, COUNT(*) AS barang
+          FROM klaim AS a
+          JOIN klaim AS b ON b.id_barang = a.id_barang AND b.id > a.id
+          JOIN penduduk AS pw ON pw.nik = b.nik_pengklaim
+          WHERE a.diserahkan = 'tidak' AND b.diserahkan = 'ya'
+          GROUP BY pw.nik, pw.nama
+          HAVING COUNT(*) >= 3;
+    onComplete: Kevin Hartanto. Enam barang, enam kali datang belakangan.
+    suggestNote:
+      title: Pemenang klaim yang berulang
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama pengklaim
+      answers:
+        - Kevin Hartanto
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Susanti Wibowo
+      note: Bu Susanti menang belakangan dua kali, tapi dua pengklaim pertama itu tidak membawa kartu identitas yang
+        cocok dengan nama di barang.
+    - name: Reni Ariyanti
+      note: Reni hanya memproses klaim sesuai berkas yang diajukan. Ia tidak mengajukan klaim sendiri.
+    - name: Oki Sumantri
+      note: Oki memproses sebagian klaim yang sama, tapi ia bukan pengklaim.
+  defaultWrongNote: Orang ini bukan pengklaim yang berulang kali menang meski datang belakangan.
+  arrest:
+    scene: penangkapan-barang-temuan-yang-diklaim-dua-kali
+    subtitle: Ia selalu datang setelah pemilik aslinya, dan selalu pulang membawa barangnya.
+    epilogue:
+      file: story/epilog.md

@@ -50,6 +50,8 @@ export interface StepDef {
   note: string;
 }
 export interface ChapterDef {
+  /** Nomor bab bila tidak mengikuti urutan array (mis. Bab 17 saat Bab 13-16 ditulis di berkas lain). */
+  order?: number;
   slug: string;
   title: string;
   tagline: string;
@@ -98,6 +100,11 @@ export const hm = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)
 export const hari = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 /** 'YYYY-MM-DD HH:MM' dari tanggal + menit (boleh negatif atau lewat 24 jam). */
 export const dt = (iso: string, min: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + min * 60000).toISOString().slice(0, 16).replace("T", " ");
+/** Rapatkan jam apa pun ke jam buka loket (08:00-20:00) tanpa mengubah tanggal maupun urutannya. */
+export const jamLoket = (waktu: string) => {
+  const menit = Number(waktu.slice(11, 13)) * 60 + Number(waktu.slice(14, 16));
+  return dt(waktu.slice(0, 10), 480 + Math.floor(menit / 2));
+};
 /** 'YYYY-MM-DD HH:MM:SS' dari tanggal + detik. */
 export const dts = (iso: string, sec: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + sec * 1000).toISOString().slice(0, 19).replace("T", " ");
 
@@ -206,7 +213,13 @@ function seedSql(t: TableDef): string {
 }
 
 export function writeLevel(level: LevelDef, verbose: boolean): void {
-  level.chapters.forEach((c, i) => writeChapter(level, c, i + 1, verbose));
+  const seen = new Set<number>();
+  level.chapters.forEach((c, i) => {
+    const order = c.order ?? i + 1;
+    if (seen.has(order)) throw new Error(`[${c.slug}] nomor bab ${order} dipakai dua kali di level yang sama`);
+    seen.add(order);
+    writeChapter(level, c, order, verbose);
+  });
 }
 
 function writeChapter(level: LevelDef, c: ChapterDef, order: number, verbose: boolean): void {

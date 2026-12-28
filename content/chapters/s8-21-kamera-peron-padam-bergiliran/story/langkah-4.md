@@ -1,0 +1,1 @@
+Bu Meutia menatap angka delapan di layar. "Lima dari delapan bisa jadwal bersama. Delapan dari delapan tidak. Bandingkan dengan jumlah seluruh padam, jangan ketik angkanya langsung. **Subquery** bisa menghitungnya untukmu."

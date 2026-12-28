@@ -10,4 +10,10 @@ Dua ratus lampion kertas tergantung di sepanjang halte yang sudah mati sejak Bay
 
 Malam itu keretanya berhenti. Bukan sebelas menit, tapi dua jam lebih. Mereka naik bergiliran, mendengarkan lonceng kapal dibunyikan, lalu duduk di kursi kulit yang menghadap meriam. Pak Gunawan mencatat keterlambatannya dengan tulisan paling rapi yang pernah ia buat.
 
-Menjelang subuh, di peron tiga Gerbang Timur, Bu Meutia menyerahkan sebuah tiket kepadamu, sekali jalan. "Unit Forensik Digital di Menara Angin meminta orang terbaik saya," katanya. "Saya bilang saya tidak punya orang terbaik." Ia tersenyum tipis. "Saya bilang saya punya *kamu*."
+Menjelang subuh, kalian kembali ke Gerbang Timur. Di peron lima, seorang tukang cat masih bekerja di bawah lampu sorot. Dindingnya setengah biru muda.
+
+"*Camar Biru*," kata Bu Meutia. "Kereta pesisir yang baru. Penjualan tiketnya dibuka pagi ini."
+
+"Kereta baru, tiket baru, belum ada berkasnya," kata Bayu. "Apa yang bisa salah?"
+
+Bu Meutia tidak menjawab. Ia menuang kopi untuk tiga orang.
