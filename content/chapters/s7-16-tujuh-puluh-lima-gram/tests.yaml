@@ -1,0 +1,86 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  lebih-ringan:
+    pass:
+      - |-
+        SELECT waktu, tempat, berat_gram
+        FROM timbang
+        WHERE berat_gram < (
+          SELECT MAX(berat_gram) FROM timbang
+        );
+    fail:
+      - SELECT waktu, tempat, berat_gram FROM timbang WHERE berat_gram = (SELECT MAX(berat_gram) FROM timbang)
+      - SELECT waktu, tempat, berat_gram FROM timbang
+    expectMistake:
+      - sql: SELECT waktu, tempat, berat_gram FROM timbang WHERE berat_gram = (SELECT MAX(berat_gram) FROM timbang)
+        mistake: 0
+      - sql: SELECT waktu, tempat, berat_gram FROM timbang
+        mistake: 1
+  pemegang-kunci:
+    pass:
+      - |-
+        SELECT w.nama, k.keperluan, k.lama_menit
+        FROM pinjam_kunci AS k
+        JOIN penduduk AS w ON w.nik = k.nik
+        WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+          AND k.lama_menit >= 10;
+    fail:
+      - SELECT w.nama, k.keperluan, k.lama_menit FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+      - SELECT w.nama, k.keperluan, k.lama_menit FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE k.lama_menit >= 10
+    expectMistake:
+      - sql: SELECT w.nama, k.keperluan, k.lama_menit FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+        mistake: 0
+      - sql: SELECT w.nama, k.keperluan, k.lama_menit FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE k.lama_menit >= 10
+        mistake: 1
+  tanpa-tugas:
+    pass:
+      - |-
+        SELECT w.nama, k.keperluan
+        FROM pinjam_kunci AS k
+        JOIN penduduk AS w ON w.nik = k.nik
+        WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+          AND k.lama_menit >= 10
+          AND k.nik NOT IN (
+            SELECT nik FROM jadwal_tugas
+          );
+      - SELECT w.nama, k.keperluan FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik LEFT JOIN jadwal_tugas AS j ON j.nik = k.nik WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30' AND k.lama_menit >= 10 AND j.nik IS NULL
+    fail:
+      - SELECT w.nama, k.keperluan FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30' AND k.lama_menit >= 10 AND k.nik IN (SELECT nik FROM jadwal_tugas)
+    expectMistake:
+      - sql: SELECT w.nama, k.keperluan FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30' AND k.lama_menit >= 10 AND k.nik IN (SELECT nik FROM jadwal_tugas)
+        mistake: 0
+  daftar-yang-lain:
+    pass:
+      - |-
+        SELECT w.nama, k.keperluan
+        FROM pinjam_kunci AS k
+        JOIN penduduk AS w ON w.nik = k.nik
+        WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+          AND k.lama_menit >= 10
+          AND k.nik NOT IN (
+            SELECT nik FROM jadwal_tugas
+          )
+          AND k.nik IN (
+            SELECT nik FROM pinjam_arsip
+            WHERE dokumen LIKE 'Daftar Warga%'
+          );
+    fail:
+      - SELECT w.nama, a.dokumen FROM pinjam_arsip AS a JOIN penduduk AS w ON w.nik = a.nik WHERE a.dokumen LIKE 'Daftar Warga%'
+      - SELECT w.nama, k.keperluan FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30' AND k.lama_menit >= 10 AND k.nik IN (SELECT nik FROM pinjam_arsip WHERE dokumen LIKE 'Daftar Warga%')
+    expectMistake:
+      - sql: SELECT w.nama, a.dokumen FROM pinjam_arsip AS a JOIN penduduk AS w ON w.nik = a.nik WHERE a.dokumen LIKE 'Daftar Warga%'
+        mistake: 0
+      - sql: SELECT w.nama, k.keperluan FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30' AND k.lama_menit >= 10 AND k.nik IN (SELECT nik FROM pinjam_arsip WHERE dokumen LIKE 'Daftar Warga%')
+        mistake: 1
+report:
+  pass:
+    - Suparman Wiryo
+    - "  SUPARMAN WIRYO "
+  fail:
+    - Lasmi Handayani
+    - Darto Suwignyo
+    - Wening Astuti
+    - Sulastri Ningtyas
+    - Dodi Firmansyah
+    - Hengky Wuisan
+    - Suparman

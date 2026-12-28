@@ -1,0 +1,482 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch16-tujuh-puluh-lima-gram
+slug: tujuh-puluh-lima-gram
+season: 7
+order: 16
+version: 1.0.0
+locale: id-ID
+title: Tujuh Puluh Lima Gram
+tagline: Selisih sekecil itu cukup untuk menyembunyikan satu nama.
+synopsis: Lampion Pertama kembali, tapi daftar nama di dalamnya sudah diambil, bahkan sebelum lampionnya
+  dicuri. Hanya orang dalam yang bisa melakukannya. Semua yang kamu pelajari di Rawa Teratai dipakai malam
+  ini.
+difficulty: pemula
+estimatedMinutes: 18
+concepts:
+  - subquery
+  - aggregate
+  - where
+  - join
+  - between
+  - in
+  - like
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-02-03
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_timbang.sql
+    - seed/03_pinjam_kunci.sql
+    - seed/04_jadwal_tugas.sql
+    - seed/05_pinjam_arsip.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: timbang
+      label: Penimbangan Lampion
+      icon: dokumen
+      description: Setiap kali Lampion Pertama ditimbang hari ini.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: tempat
+          type: TEXT
+          description: Tempat penimbangan
+        - name: keperluan
+          type: TEXT
+          description: Alasan ditimbang
+        - name: berat_gram
+          type: INTEGER
+          description: Berat dalam gram
+    - name: pinjam_kunci
+      label: Kunci Ruang Pusaka
+      icon: buku
+      description: Peminjam kunci Ruang Pusaka hari ini. Kuncinya hanya satu.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pinjaman
+        - name: waktu_ambil
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK peminjam
+        - name: lama_menit
+          type: INTEGER
+          description: Berapa menit kunci dipegang
+        - name: keperluan
+          type: TEXT
+          description: Keperluan
+    - name: jadwal_tugas
+      label: Jadwal Tugas Syukuran
+      icon: orang
+      description: Warga yang mendapat tugas hari ini.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+        - name: tugas
+          type: TEXT
+          description: Tugasnya
+    - name: pinjam_arsip
+      label: Buku Pinjam Arsip
+      icon: buku
+      description: Dokumen yang dipinjam dari arsip kelurahan.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pinjaman
+        - name: dokumen
+          type: TEXT
+          description: Judul dokumen
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK peminjam
+        - name: tanggal_pinjam
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: tanggal_kembali
+          type: TEXT
+          description: YYYY-MM-DD. NULL bila belum kembali.
+briefing:
+  file: story/briefing.md
+steps:
+  - id: lebih-ringan
+    title: Kapan jadi lebih ringan
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan waktu, tempat, dan berat_gram dari penimbangan yang beratnya KURANG DARI berat terbesar.
+      Cari berat terbesarnya dengan subquery.
+    concepts:
+      - subquery
+      - aggregate
+      - where
+    relatedTables:
+      - timbang
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT waktu, tempat, berat_gram
+        FROM timbang
+        WHERE berat_gram < (
+          SELECT MAX(berat_gram) FROM timbang
+        );
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT waktu, tempat, berat_gram FROM timbang WHERE berat_gram = (SELECT MAX(berat_gram) FROM timbang)
+          message: Itu saat beratnya masih utuh. Cari yang KURANG DARI angka itu.
+        - sql: SELECT waktu, tempat, berat_gram FROM timbang
+          message: Semua penimbangan tampil. Bandingkan dengan berat terbesarnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Dua pertanyaan dalam satu: berapa berat terbesarnya, dan mana yang kurang dari itu?"
+      - level: 2
+        kind: tables
+        body: "`WHERE berat_gram < (SELECT MAX(berat_gram) FROM timbang)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT waktu, tempat, berat_gram
+          FROM timbang
+          WHERE berat_gram ____ (
+            SELECT ____ FROM timbang
+          );
+      - level: 4
+        kind: solution
+        body: |-
+          - Query di dalam kurung dikerjakan lebih dulu dan menghasilkan satu angka.
+          - Angka itu lalu dipakai seperti angka biasa di `WHERE`.
+        insertSql: |-
+          SELECT waktu, tempat, berat_gram
+          FROM timbang
+          WHERE berat_gram < (
+            SELECT MAX(berat_gram) FROM timbang
+          );
+    onComplete: Pukul 13.35 masih utuh. Pukul 14.30, di depan semua peserta lomba tebak berat, sudah kurang tujuh
+      puluh lima gram.
+    suggestNote:
+      title: Saat lampion menjadi lebih ringan
+      tags:
+        - bukti
+  - id: pemegang-kunci
+    title: Dua belas sekrup
+    story:
+      file: story/langkah-2.md
+    objective: Siapa yang mengambil kunci antara '2027-02-03 13:35' dan '2027-02-03 14:30' dan memegangnya SEPULUH
+      MENIT ATAU LEBIH? Tampilkan nama, keperluan, dan lama_menit.
+    concepts:
+      - join
+      - between
+      - where
+    relatedTables:
+      - pinjam_kunci
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, k.keperluan, k.lama_menit
+        FROM pinjam_kunci AS k
+        JOIN penduduk AS w ON w.nik = k.nik
+        WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+          AND k.lama_menit >= 10;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, k.keperluan, k.lama_menit FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE
+            k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+          message: Bu Sulastri hanya tiga menit di sana, mengambil taplak. Itu tidak cukup untuk dua belas sekrup.
+        - sql: SELECT w.nama, k.keperluan, k.lama_menit FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE
+            k.lama_menit >= 10
+          message: Itu sepanjang hari. Batasi ke waktu peti ada di Ruang Pusaka.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Dua syarat: rentang waktunya, dan lamanya. Namanya ada di sheet lain."
+      - level: 2
+        kind: tables
+        body: "`pinjam_kunci JOIN penduduk` lewat `nik`, lalu `BETWEEN` dan `lama_menit >= 10`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, k.keperluan, k.lama_menit
+          FROM pinjam_kunci AS k
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE k.waktu_ambil BETWEEN '____' AND '____'
+            AND k.lama_menit ____;
+      - level: 4
+        kind: solution
+        body: "- `>=` berarti lebih besar atau sama dengan, jadi tepat sepuluh menit pun ikut."
+        insertSql: |-
+          SELECT w.nama, k.keperluan, k.lama_menit
+          FROM pinjam_kunci AS k
+          JOIN penduduk AS w ON w.nik = k.nik
+          WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+            AND k.lama_menit >= 10;
+    onComplete: Empat orang. Tidak satu pun orang asing.
+    suggestNote:
+      title: Pemegang kunci Ruang Pusaka
+      tags:
+        - bukti
+  - id: tanpa-tugas
+    title: Tidak ada di jadwal
+    story:
+      file: story/langkah-3.md
+    objective: Dari keempat orang itu, tampilkan nama dan keperluan yang NIK-nya TIDAK ADA di sheet jadwal_tugas.
+    concepts:
+      - join
+      - subquery
+      - in
+      - between
+    relatedTables:
+      - pinjam_kunci
+      - jadwal_tugas
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, k.keperluan
+        FROM pinjam_kunci AS k
+        JOIN penduduk AS w ON w.nik = k.nik
+        WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+          AND k.lama_menit >= 10
+          AND k.nik NOT IN (
+            SELECT nik FROM jadwal_tugas
+          );
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, k.keperluan FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE k.waktu_ambil
+            BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30' AND k.lama_menit >= 10 AND k.nik IN (SELECT nik
+            FROM jadwal_tugas)
+          message: Itu yang BERTUGAS. Tambahkan NOT di depan IN.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kamu pernah memakai IN dengan query di dalamnya. Sekarang kebalikannya.
+      - level: 2
+        kind: tables
+        body: "`k.nik NOT IN (SELECT nik FROM jadwal_tugas)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, k.keperluan
+          FROM pinjam_kunci AS k
+          JOIN penduduk AS w ON w.nik = k.nik
+          WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+            AND k.lama_menit >= 10
+            AND k.nik ____ (
+              SELECT ____ FROM jadwal_tugas
+            );
+      - level: 4
+        kind: solution
+        body: |-
+          - `NOT IN (SELECT ...)` membuang semua yang ada di daftar itu.
+          - `LEFT JOIN` dengan `IS NULL` memberi hasil yang sama.
+        insertSql: |-
+          SELECT w.nama, k.keperluan
+          FROM pinjam_kunci AS k
+          JOIN penduduk AS w ON w.nik = k.nik
+          WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+            AND k.lama_menit >= 10
+            AND k.nik NOT IN (
+              SELECT nik FROM jadwal_tugas
+            );
+    onComplete: Dua nama. Tidak seorang pun di pos mau mengucapkannya.
+    suggestNote:
+      title: Pemegang kunci tanpa tugas
+      tags:
+        - bukti
+  - id: daftar-yang-lain
+    title: Daftar yang lain
+    story:
+      file: story/langkah-4.md
+    objective: Dari kedua orang itu, siapa yang pernah meminjam dokumen yang judulnya diawali 'Daftar Warga'?
+      Tampilkan nama dan keperluannya mengambil kunci.
+    concepts:
+      - join
+      - subquery
+      - in
+      - like
+      - between
+    relatedTables:
+      - pinjam_kunci
+      - jadwal_tugas
+      - pinjam_arsip
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, k.keperluan
+        FROM pinjam_kunci AS k
+        JOIN penduduk AS w ON w.nik = k.nik
+        WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+          AND k.lama_menit >= 10
+          AND k.nik NOT IN (
+            SELECT nik FROM jadwal_tugas
+          )
+          AND k.nik IN (
+            SELECT nik FROM pinjam_arsip
+            WHERE dokumen LIKE 'Daftar Warga%'
+          );
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, a.dokumen FROM pinjam_arsip AS a JOIN penduduk AS w ON w.nik = a.nik WHERE a.dokumen LIKE
+            'Daftar Warga%'
+          message: Itu semua peminjam Daftar Warga. Pertahankan syarat kunci dan jadwalnya.
+        - sql: SELECT w.nama, k.keperluan FROM pinjam_kunci AS k JOIN penduduk AS w ON w.nik = k.nik WHERE k.waktu_ambil
+            BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30' AND k.lama_menit >= 10 AND k.nik IN (SELECT nik
+            FROM pinjam_arsip WHERE dokumen LIKE 'Daftar Warga%')
+          message: Pak Darto juga pernah meminjam Daftar Warga, tapi ia memang bertugas. Tambahkan lagi syarat
+            jadwalnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu daftar untuk membuang, satu daftar untuk mencari.
+      - level: 2
+        kind: tables
+        body: Tambahkan `AND k.nik IN (SELECT nik FROM pinjam_arsip WHERE dokumen LIKE 'Daftar Warga%')`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, k.keperluan
+          FROM pinjam_kunci AS k
+          JOIN penduduk AS w ON w.nik = k.nik
+          WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+            AND k.lama_menit >= 10
+            AND k.nik NOT IN (
+              SELECT nik FROM jadwal_tugas
+            )
+            AND k.nik ____ (
+              SELECT nik FROM pinjam_arsip
+              WHERE dokumen LIKE '____'
+            );
+      - level: 4
+        kind: solution
+        body: "- `NOT IN` dan `IN` boleh dipakai bersama dalam satu `WHERE`."
+        insertSql: |-
+          SELECT w.nama, k.keperluan
+          FROM pinjam_kunci AS k
+          JOIN penduduk AS w ON w.nik = k.nik
+          WHERE k.waktu_ambil BETWEEN '2027-02-03 13:35' AND '2027-02-03 14:30'
+            AND k.lama_menit >= 10
+            AND k.nik NOT IN (
+              SELECT nik FROM jadwal_tugas
+            )
+            AND k.nik IN (
+              SELECT nik FROM pinjam_arsip
+              WHERE dokumen LIKE 'Daftar Warga%'
+            );
+    onComplete: Satu nama. Bu Ratih memejamkan mata sebentar, lalu mengambil senternya.
+    suggestNote:
+      title: Orang yang mencari daftar nama
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama yang mengambil daftar
+      answers:
+        - Suparman Wiryo
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Lasmi Handayani
+      note: Bu Lasmi memotret lampion untuk majalah dinding sekolah. Yang ia pinjam dari arsip buku sejarah, bukan
+        daftar nama.
+    - name: Darto Suwignyo
+      note: Pak Darto memang bertugas menaruh peti itu. Namanya ada di jadwal.
+    - name: Wening Astuti
+      note: Wening bertugas merawat lampion, dan dialah yang membuka ruang rahasia itu di depan kalian.
+    - name: Sulastri Ningtyas
+      note: Bu Sulastri hanya tiga menit mengambil taplak. Dua belas sekrup butuh lebih lama.
+    - name: Dodi Firmansyah
+      note: Waktu Dodi mengambil lampionnya, beratnya sudah berkurang.
+    - name: Hengky Wuisan
+      note: Lampion itu sudah kosong jauh sebelum sampai ke tangan Hengky.
+  defaultWrongNote: Orang ini tidak memegang kunci cukup lama, atau memang bertugas di sana, atau tidak pernah
+    mencari Daftar Warga.
+  arrest:
+    scene: penangkapan-tujuh-puluh-lima-gram
+    subtitle: Ia tidak mencuri apa pun yang berharga, kecuali untuk dirinya sendiri.
+    epilogue:
+      file: story/epilog.md

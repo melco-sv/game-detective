@@ -1,0 +1,814 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch16-gerbong-nomor-tiga
+slug: gerbong-nomor-tiga
+season: 8
+order: 16
+version: 1.0.0
+locale: id-ID
+title: Gerbong Nomor Tiga
+tagline: Delapan orang tahu rencananya. Satu orang untung kalau semuanya terbakar.
+synopsis: "Malam ini kelima belas benda berangkat dalam satu gerbong. Polis asuransi, dua buku kas, perusahaan
+  induk, dan log pintu disatukan menjadi papan skor: satu poin untuk setiap bukti."
+difficulty: menengah
+estimatedMinutes: 38
+concepts:
+  - correlated-subquery
+  - subquery
+  - join
+  - aggregate
+  - cte
+  - set-ops
+  - group-by
+  - self-join
+  - "null"
+  - having
+  - date-time
+  - left-join
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-04-30
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_panitia.sql
+    - seed/03_tersangka.sql
+    - seed/04_perusahaan.sql
+    - seed/05_polis.sql
+    - seed/06_transfer.sql
+    - seed/07_kas_tunai.sql
+    - seed/08_latihan.sql
+    - seed/09_pintu_gerbong.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: panitia
+      label: Panitia
+      icon: orang
+      description: Delapan orang yang mengetahui seluruh rencana.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+        - name: jabatan
+          type: TEXT
+          description: Jabatan di panitia
+    - name: tersangka
+      label: Tiga Tersangka Terakhir
+      icon: orang
+      description: Pelaku tiga kasus sebelumnya.
+      columns:
+        - name: bab
+          type: INTEGER
+          key: PK
+          description: Nomor kasus
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK
+        - name: peran
+          type: TEXT
+          description: Peran
+    - name: perusahaan
+      label: Perusahaan
+      icon: dokumen
+      description: Perusahaan yang terkait acara ini.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor perusahaan
+        - name: nama
+          type: TEXT
+          description: Nama perusahaan
+        - name: nik_direktur
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK direktur
+        - name: induk_id
+          type: INTEGER
+          key: FK
+          references: perusahaan.id
+          description: Perusahaan induknya. NULL bila tidak punya induk.
+    - name: polis
+      label: Polis Asuransi
+      icon: dokumen
+      description: Setiap revisi polis asuransi gerbong.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor revisi
+        - name: gerbong
+          type: TEXT
+          description: Kode gerbong
+        - name: tanggal
+          type: TEXT
+          description: Tanggal berlaku (YYYY-MM-DD)
+        - name: nilai_juta
+          type: INTEGER
+          description: Nilai pertanggungan (juta rupiah)
+        - name: penerima_id
+          type: INTEGER
+          key: FK
+          references: perusahaan.id
+          description: Yang dibayar bila gerbongnya hilang
+    - name: transfer
+      label: Transfer Bank
+      icon: bank
+      description: Pembayaran lewat bank, April 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor transfer
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: perusahaan_id
+          type: INTEGER
+          key: FK
+          references: perusahaan.id
+          description: Perusahaan pembayar
+        - name: nik_penerima
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penerima
+        - name: jumlah
+          type: INTEGER
+          description: Rupiah
+    - name: kas_tunai
+      label: Kuitansi Tunai
+      icon: bank
+      description: Pembayaran tunai, April 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor kuitansi
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: perusahaan_id
+          type: INTEGER
+          key: FK
+          references: perusahaan.id
+          description: Perusahaan pembayar
+        - name: nik_penerima
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK penerima
+        - name: jumlah
+          type: INTEGER
+          description: Rupiah
+    - name: latihan
+      label: Malam Latihan
+      icon: peta
+      description: Lima malam kereta ditahan di Halte Karang Sari.
+      columns:
+        - name: tanggal
+          type: TEXT
+          key: PK
+          description: YYYY-MM-DD
+        - name: lama_menit
+          type: INTEGER
+          description: Lama berhenti (menit)
+    - name: pintu_gerbong
+      label: Log Pintu Gerbong
+      icon: kamera
+      description: Pintu gerbong kaca yang dibuka dengan kartu, 10–29 April 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor log
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: gerbong
+          type: TEXT
+          description: "'G-1', 'G-2', atau 'G-3'"
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemegang kartu
+briefing:
+  file: story/briefing.md
+steps:
+  - id: polis-terakhir
+    title: Polis terakhir
+    story:
+      file: story/langkah-1.md
+    objective: Untuk tiap gerbong, tampilkan kode gerbong, nilai_juta, dan nama perusahaan penerima dari revisi
+      polis yang TERAKHIR.
+    concepts:
+      - correlated-subquery
+      - subquery
+      - join
+      - aggregate
+    relatedTables:
+      - polis
+      - perusahaan
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT p.gerbong, p.nilai_juta, c.nama AS penerima
+        FROM polis AS p
+        JOIN perusahaan AS c ON c.id = p.penerima_id
+        WHERE p.tanggal = (
+          SELECT MAX(x.tanggal)
+          FROM polis AS x
+          WHERE x.gerbong = p.gerbong
+        );
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT p.gerbong, p.nilai_juta, c.nama AS penerima FROM polis AS p JOIN perusahaan AS c ON c.id =
+            p.penerima_id WHERE p.tanggal = (SELECT MAX(tanggal) FROM polis)
+          message: Itu satu revisi terakhir dari semua gerbong. Batasi subquery-nya ke gerbong yang sama.
+        - sql: SELECT p.gerbong, p.nilai_juta, c.nama AS penerima FROM polis AS p JOIN perusahaan AS c ON c.id =
+            p.penerima_id WHERE p.nilai_juta = (SELECT MAX(x.nilai_juta) FROM polis AS x WHERE x.gerbong =
+            p.gerbong)
+          message: Nilai terbesar belum tentu yang terakhir. Bandingkan tanggalnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Untuk tiap revisi, tanyakan: adakah revisi yang lebih baru untuk gerbong ini?"
+      - level: 2
+        kind: tables
+        body: Subquery `MAX(x.tanggal)` dengan `x.gerbong = p.gerbong`, seperti pemenang lot di kasus lelang.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.gerbong, p.nilai_juta, c.nama AS penerima
+          FROM polis AS p
+          JOIN perusahaan AS c ON c.id = ____
+          WHERE p.tanggal = (
+            SELECT ____
+            FROM polis AS x
+            WHERE x.gerbong = ____
+          );
+      - level: 4
+        kind: solution
+        body: "- Pola ini berguna setiap kali kamu butuh catatan terakhir untuk tiap sesuatu."
+        insertSql: |-
+          SELECT p.gerbong, p.nilai_juta, c.nama AS penerima
+          FROM polis AS p
+          JOIN perusahaan AS c ON c.id = p.penerima_id
+          WHERE p.tanggal = (
+            SELECT MAX(x.tanggal)
+            FROM polis AS x
+            WHERE x.gerbong = p.gerbong
+          );
+    onComplete: Dua gerbong pertama wajar. Gerbong tiga bernilai empat puluh delapan miliar, dan yang dibayar
+      bukan museum.
+    suggestNote:
+      title: Polis terakhir tiap gerbong
+      tags:
+        - bukti
+  - id: dua-buku-kas
+    title: Dua buku kas
+    story:
+      file: story/langkah-2.md
+    objective: Gabungkan transfer dan kas_tunai. Untuk tiap perusahaan yang pernah membayar orang di sheet
+      tersangka, tampilkan nama perusahaan, jumlah tersangka BERBEDA yang dibayar, dan total uangnya.
+    concepts:
+      - cte
+      - set-ops
+      - join
+      - group-by
+      - aggregate
+    relatedTables:
+      - transfer
+      - kas_tunai
+      - tersangka
+      - perusahaan
+    validator:
+      type: resultEquals
+      solution: |-
+        WITH bayar AS (
+          SELECT perusahaan_id, nik_penerima, jumlah FROM transfer
+          UNION ALL
+          SELECT perusahaan_id, nik_penerima, jumlah FROM kas_tunai
+        )
+        SELECT c.nama, COUNT(DISTINCT b.nik_penerima) AS orang, SUM(b.jumlah) AS total
+        FROM bayar AS b
+        JOIN tersangka AS t ON t.nik = b.nik_penerima
+        JOIN perusahaan AS c ON c.id = b.perusahaan_id
+        GROUP BY c.id, c.nama;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: WITH bayar AS (SELECT perusahaan_id, nik_penerima, jumlah FROM transfer UNION SELECT perusahaan_id,
+            nik_penerima, jumlah FROM kas_tunai) SELECT c.nama, COUNT(DISTINCT b.nik_penerima) AS orang,
+            SUM(b.jumlah) AS total FROM bayar AS b JOIN tersangka AS t ON t.nik = b.nik_penerima JOIN
+            perusahaan AS c ON c.id = b.perusahaan_id GROUP BY c.id, c.nama
+          message: "Totalnya terlalu kecil: UNION membuang pembayaran yang kembar. Pakai UNION ALL."
+        - sql: SELECT c.nama, COUNT(DISTINCT b.nik_penerima) AS orang, SUM(b.jumlah) AS total FROM transfer AS b JOIN
+            tersangka AS t ON t.nik = b.nik_penerima JOIN perusahaan AS c ON c.id = b.perusahaan_id GROUP BY
+            c.id, c.nama
+          message: Itu baru yang lewat bank. Gabungkan dengan kas_tunai.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tumpuk kedua buku menjadi satu daftar, lalu perlakukan seperti satu sheet.
+      - level: 2
+        kind: tables
+        body: "`WITH bayar AS (SELECT ... FROM transfer UNION ALL SELECT ... FROM kas_tunai)`, lalu `JOIN tersangka`
+          dan `perusahaan`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH bayar AS (
+            SELECT perusahaan_id, nik_penerima, jumlah FROM transfer
+            ____
+            SELECT perusahaan_id, nik_penerima, jumlah FROM kas_tunai
+          )
+          SELECT c.nama, ____ AS orang, SUM(b.jumlah) AS total
+          FROM bayar AS b
+          JOIN tersangka AS t ON t.nik = ____
+          JOIN perusahaan AS c ON c.id = b.perusahaan_id
+          GROUP BY c.id, c.nama;
+      - level: 4
+        kind: solution
+        body: |-
+          - `UNION ALL` menumpuk baris tanpa membuang yang kembar.
+          - Kolom di kedua `SELECT` harus sama banyak dan sama urutannya.
+        insertSql: |-
+          WITH bayar AS (
+            SELECT perusahaan_id, nik_penerima, jumlah FROM transfer
+            UNION ALL
+            SELECT perusahaan_id, nik_penerima, jumlah FROM kas_tunai
+          )
+          SELECT c.nama, COUNT(DISTINCT b.nik_penerima) AS orang, SUM(b.jumlah) AS total
+          FROM bayar AS b
+          JOIN tersangka AS t ON t.nik = b.nik_penerima
+          JOIN perusahaan AS c ON c.id = b.perusahaan_id
+          GROUP BY c.id, c.nama;
+    onComplete: Lima perusahaan. Yang membayar ketiganya hanya koperasi, dan itu uang makan.
+    suggestNote:
+      title: Pembayar para tersangka
+      tags:
+        - bukti
+  - id: perusahaan-induk
+    title: Perusahaan induk
+    story:
+      file: story/langkah-3.md
+    objective: Ulangi langkah 2 untuk perusahaan INDUK. Perusahaan yang tidak punya induk dihitung sebagai dirinya
+      sendiri. Tampilkan nama induk dan total uangnya, hanya yang membayar KETIGA tersangka.
+    concepts:
+      - cte
+      - set-ops
+      - self-join
+      - "null"
+      - join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - transfer
+      - kas_tunai
+      - tersangka
+      - perusahaan
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH bayar AS (
+          SELECT perusahaan_id, nik_penerima, jumlah FROM transfer
+          UNION ALL
+          SELECT perusahaan_id, nik_penerima, jumlah FROM kas_tunai
+        )
+        SELECT i.nama, SUM(b.jumlah) AS total
+        FROM bayar AS b
+        JOIN tersangka AS t ON t.nik = b.nik_penerima
+        JOIN perusahaan AS c ON c.id = b.perusahaan_id
+        JOIN perusahaan AS i ON i.id = COALESCE(c.induk_id, c.id)
+        GROUP BY i.id, i.nama
+        HAVING COUNT(DISTINCT b.nik_penerima) = 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: WITH bayar AS (SELECT perusahaan_id, nik_penerima, jumlah FROM transfer UNION ALL SELECT perusahaan_id,
+            nik_penerima, jumlah FROM kas_tunai) SELECT i.nama, SUM(b.jumlah) AS total FROM bayar AS b JOIN
+            tersangka AS t ON t.nik = b.nik_penerima JOIN perusahaan AS c ON c.id = b.perusahaan_id JOIN
+            perusahaan AS i ON i.id = c.induk_id GROUP BY i.id, i.nama HAVING COUNT(DISTINCT b.nik_penerima) =
+            3
+          message: Perusahaan yang tidak punya induk ikut hilang, padahal koperasi pun harus diperiksa. Pakai
+            COALESCE(c.induk_id, c.id).
+        - sql: WITH bayar AS (SELECT perusahaan_id, nik_penerima, jumlah FROM transfer UNION ALL SELECT perusahaan_id,
+            nik_penerima, jumlah FROM kas_tunai) SELECT c.nama, SUM(b.jumlah) AS total FROM bayar AS b JOIN
+            tersangka AS t ON t.nik = b.nik_penerima JOIN perusahaan AS c ON c.id = b.perusahaan_id GROUP BY
+            c.id, c.nama HAVING COUNT(DISTINCT b.nik_penerima) = 3
+          message: Itu perusahaan pembayarnya langsung. Sambungkan perusahaan sekali lagi untuk mendapatkan induknya.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Sheet perusahaan dipakai dua kali: sebagai pembayar, dan sebagai induknya."
+      - level: 2
+        kind: tables
+        body: "`JOIN perusahaan AS c` lewat pembayar, `JOIN perusahaan AS i ON i.id = COALESCE(c.induk_id, c.id)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH bayar AS (
+            SELECT perusahaan_id, nik_penerima, jumlah FROM transfer
+            UNION ALL
+            SELECT perusahaan_id, nik_penerima, jumlah FROM kas_tunai
+          )
+          SELECT i.nama, SUM(b.jumlah) AS total
+          FROM bayar AS b
+          JOIN tersangka AS t ON t.nik = b.nik_penerima
+          JOIN perusahaan AS c ON c.id = ____
+          JOIN perusahaan AS i ON i.id = ____
+          GROUP BY i.id, i.nama
+          HAVING ____ = 3;
+      - level: 4
+        kind: solution
+        body: |-
+          - `COALESCE(c.induk_id, c.id)` berarti: pakai induknya, kalau tidak ada pakai dirinya sendiri.
+          - Setelah dikelompokkan per induk, tiga dompet kecil menjadi satu.
+        insertSql: |-
+          WITH bayar AS (
+            SELECT perusahaan_id, nik_penerima, jumlah FROM transfer
+            UNION ALL
+            SELECT perusahaan_id, nik_penerima, jumlah FROM kas_tunai
+          )
+          SELECT i.nama, SUM(b.jumlah) AS total
+          FROM bayar AS b
+          JOIN tersangka AS t ON t.nik = b.nik_penerima
+          JOIN perusahaan AS c ON c.id = b.perusahaan_id
+          JOIN perusahaan AS i ON i.id = COALESCE(c.induk_id, c.id)
+          GROUP BY i.id, i.nama
+          HAVING COUNT(DISTINCT b.nik_penerima) = 3;
+    onComplete: "Dua nama: koperasi, dan satu perusahaan yang baru saja kamu lihat di polis gerbong tiga."
+    suggestNote:
+      title: Induk yang membayar ketiganya
+      tags:
+        - bukti
+  - id: malam-latihan
+    title: Pelatihnya
+    story:
+      file: story/langkah-4.md
+    objective: Siapa yang membuka pintu gerbong 'G-3' pada SEMUA tanggal di sheet latihan? Tampilkan nama dan
+      jumlah tanggalnya.
+    concepts:
+      - join
+      - date-time
+      - group-by
+      - having
+      - aggregate
+      - subquery
+    relatedTables:
+      - pintu_gerbong
+      - latihan
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(DISTINCT l.tanggal) AS malam
+        FROM pintu_gerbong AS g
+        JOIN latihan AS l ON l.tanggal = date(g.waktu)
+        JOIN penduduk AS w ON w.nik = g.nik
+        WHERE g.gerbong = 'G-3'
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(DISTINCT l.tanggal) = (SELECT COUNT(*) FROM latihan);
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(DISTINCT l.tanggal) AS malam FROM pintu_gerbong AS g JOIN latihan AS l ON l.tanggal
+            = date(g.waktu) JOIN penduduk AS w ON w.nik = g.nik GROUP BY w.nik, w.nama HAVING COUNT(DISTINCT
+            l.tanggal) = (SELECT COUNT(*) FROM latihan)
+          message: Pintu gerbong lain ikut terhitung, jadi satpamnya terseret. Batasi ke G-3.
+        - sql: SELECT w.nama, COUNT(DISTINCT l.tanggal) AS malam FROM pintu_gerbong AS g JOIN latihan AS l ON l.tanggal
+            = date(g.waktu) JOIN penduduk AS w ON w.nik = g.nik WHERE g.gerbong = 'G-3' GROUP BY w.nik, w.nama
+          message: Yang hanya hadir di sebagian malam ikut tampil. Ambil yang hadir di semuanya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Cocokkan tanggal pintunya dengan malam latihan, lalu cari yang hadir di semuanya.
+      - level: 2
+        kind: tables
+        body: "`JOIN latihan ON l.tanggal = date(g.waktu)`, lalu `HAVING` jumlah tanggalnya sama dengan jumlah
+          latihan."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT l.tanggal) AS malam
+          FROM pintu_gerbong AS g
+          JOIN latihan AS l ON l.tanggal = ____
+          JOIN penduduk AS w ON w.nik = g.nik
+          WHERE g.gerbong = '____'
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT l.tanggal) = (____);
+      - level: 4
+        kind: solution
+        body: "- Hadir di semua tanggal berarti hitungan tanggalnya sama dengan jumlah baris di `latihan`."
+        insertSql: |-
+          SELECT w.nama, COUNT(DISTINCT l.tanggal) AS malam
+          FROM pintu_gerbong AS g
+          JOIN latihan AS l ON l.tanggal = date(g.waktu)
+          JOIN penduduk AS w ON w.nik = g.nik
+          WHERE g.gerbong = 'G-3'
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(DISTINCT l.tanggal) = (SELECT COUNT(*) FROM latihan);
+    onComplete: Bu Ratih memeriksa suhu setiap malam, latihan atau tidak. Yang satu lagi membawa stopwatch.
+    suggestNote:
+      title: Pengunjung gerbong tiga tiap latihan
+      tags:
+        - bukti
+  - id: papan-skor
+    title: Papan skor
+    story:
+      file: story/langkah-5.md
+    objective: "Beri satu poin untuk tiap bukti: (1) direktur perusahaan penerima polis terakhir G-3, (2) direktur
+      perusahaan induk yang membayar ketiga tersangka, (3) membuka G-3 di semua malam latihan. Tampilkan nama
+      SEMUA panitia dan poinnya, termasuk yang 0."
+    concepts:
+      - cte
+      - set-ops
+      - left-join
+      - self-join
+      - "null"
+      - correlated-subquery
+      - subquery
+      - date-time
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - panitia
+      - penduduk
+      - polis
+      - perusahaan
+      - transfer
+      - kas_tunai
+      - tersangka
+      - pintu_gerbong
+      - latihan
+    validator:
+      type: resultEquals
+      solution: |-
+        WITH bayar AS (
+          SELECT perusahaan_id, nik_penerima FROM transfer
+          UNION ALL
+          SELECT perusahaan_id, nik_penerima FROM kas_tunai
+        ),
+        bukti AS (
+          SELECT c.nik_direktur AS nik
+          FROM polis AS p
+          JOIN perusahaan AS c ON c.id = p.penerima_id
+          WHERE p.gerbong = 'G-3'
+            AND p.tanggal = (SELECT MAX(tanggal) FROM polis WHERE gerbong = 'G-3')
+          UNION ALL
+          SELECT i.nik_direktur
+          FROM bayar AS b
+          JOIN tersangka AS t ON t.nik = b.nik_penerima
+          JOIN perusahaan AS c ON c.id = b.perusahaan_id
+          JOIN perusahaan AS i ON i.id = COALESCE(c.induk_id, c.id)
+          GROUP BY i.id, i.nik_direktur
+          HAVING COUNT(DISTINCT b.nik_penerima) = 3
+          UNION ALL
+          SELECT g.nik
+          FROM pintu_gerbong AS g
+          JOIN latihan AS l ON l.tanggal = date(g.waktu)
+          WHERE g.gerbong = 'G-3'
+          GROUP BY g.nik
+          HAVING COUNT(DISTINCT l.tanggal) = (SELECT COUNT(*) FROM latihan)
+        )
+        SELECT w.nama, COUNT(k.nik) AS poin
+        FROM panitia AS a
+        JOIN penduduk AS w ON w.nik = a.nik
+        LEFT JOIN bukti AS k ON k.nik = a.nik
+        GROUP BY w.nik, w.nama;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: WITH bayar AS (SELECT perusahaan_id, nik_penerima FROM transfer UNION ALL SELECT perusahaan_id,
+            nik_penerima FROM kas_tunai), bukti AS (SELECT c.nik_direktur AS nik FROM polis AS p JOIN
+            perusahaan AS c ON c.id = p.penerima_id WHERE p.gerbong = 'G-3' AND p.tanggal = (SELECT
+            MAX(tanggal) FROM polis WHERE gerbong = 'G-3') UNION ALL SELECT i.nik_direktur FROM bayar AS b
+            JOIN tersangka AS t ON t.nik = b.nik_penerima JOIN perusahaan AS c ON c.id = b.perusahaan_id JOIN
+            perusahaan AS i ON i.id = COALESCE(c.induk_id, c.id) GROUP BY i.id, i.nik_direktur HAVING
+            COUNT(DISTINCT b.nik_penerima) = 3 UNION ALL SELECT g.nik FROM pintu_gerbong AS g JOIN latihan AS
+            l ON l.tanggal = date(g.waktu) WHERE g.gerbong = 'G-3' GROUP BY g.nik HAVING COUNT(DISTINCT
+            l.tanggal) = (SELECT COUNT(*) FROM latihan)) SELECT w.nama, COUNT(*) AS poin FROM panitia AS a
+            JOIN penduduk AS w ON w.nik = a.nik LEFT JOIN bukti AS k ON k.nik = a.nik GROUP BY w.nik, w.nama
+          message: "Orang tanpa bukti pun mendapat satu poin, karena COUNT(*) menghitung barisnya. Hitung kolom dari
+            bukti: COUNT(k.nik)."
+        - sql: WITH bayar AS (SELECT perusahaan_id, nik_penerima FROM transfer UNION ALL SELECT perusahaan_id,
+            nik_penerima FROM kas_tunai), bukti AS (SELECT c.nik_direktur AS nik FROM polis AS p JOIN
+            perusahaan AS c ON c.id = p.penerima_id WHERE p.gerbong = 'G-3' AND p.tanggal = (SELECT
+            MAX(tanggal) FROM polis WHERE gerbong = 'G-3') UNION ALL SELECT i.nik_direktur FROM bayar AS b
+            JOIN tersangka AS t ON t.nik = b.nik_penerima JOIN perusahaan AS c ON c.id = b.perusahaan_id JOIN
+            perusahaan AS i ON i.id = COALESCE(c.induk_id, c.id) GROUP BY i.id, i.nik_direktur HAVING
+            COUNT(DISTINCT b.nik_penerima) = 3 UNION ALL SELECT g.nik FROM pintu_gerbong AS g JOIN latihan AS
+            l ON l.tanggal = date(g.waktu) WHERE g.gerbong = 'G-3' GROUP BY g.nik HAVING COUNT(DISTINCT
+            l.tanggal) = (SELECT COUNT(*) FROM latihan)) SELECT w.nama, COUNT(k.nik) AS poin FROM panitia AS a
+            JOIN penduduk AS w ON w.nik = a.nik JOIN bukti AS k ON k.nik = a.nik GROUP BY w.nik, w.nama
+          message: Yang poinnya nol hilang dari papan. Pakai LEFT JOIN ke bukti supaya kedelapan nama tetap tampil.
+        - sql: WITH bayar AS (SELECT perusahaan_id, nik_penerima FROM transfer UNION ALL SELECT perusahaan_id,
+            nik_penerima FROM kas_tunai), bukti AS (SELECT c.nik_direktur AS nik FROM polis AS p JOIN
+            perusahaan AS c ON c.id = p.penerima_id WHERE p.gerbong = 'G-3' AND p.tanggal = (SELECT
+            MAX(tanggal) FROM polis WHERE gerbong = 'G-3') UNION SELECT i.nik_direktur FROM bayar AS b JOIN
+            tersangka AS t ON t.nik = b.nik_penerima JOIN perusahaan AS c ON c.id = b.perusahaan_id JOIN
+            perusahaan AS i ON i.id = COALESCE(c.induk_id, c.id) GROUP BY i.id, i.nik_direktur HAVING
+            COUNT(DISTINCT b.nik_penerima) = 3 UNION SELECT g.nik FROM pintu_gerbong AS g JOIN latihan AS l ON
+            l.tanggal = date(g.waktu) WHERE g.gerbong = 'G-3' GROUP BY g.nik HAVING COUNT(DISTINCT l.tanggal)
+            = (SELECT COUNT(*) FROM latihan)) SELECT w.nama, COUNT(k.nik) AS poin FROM panitia AS a JOIN
+            penduduk AS w ON w.nik = a.nik LEFT JOIN bukti AS k ON k.nik = a.nik GROUP BY w.nik, w.nama
+          message: Orang yang muncul di beberapa bukti hanya mendapat satu poin, karena UNION membuang baris yang
+            kembar. Pakai UNION ALL.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kumpulkan NIK dari tiga langkah sebelumnya ke satu daftar bukti. Satu baris, satu poin.
+      - level: 2
+        kind: tables
+        body: CTE `bukti` berisi tiga `SELECT` yang ditumpuk `UNION ALL`, lalu `panitia LEFT JOIN bukti` dan
+          `COUNT(k.nik)`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH bayar AS (
+            SELECT perusahaan_id, nik_penerima FROM transfer
+            UNION ALL
+            SELECT perusahaan_id, nik_penerima FROM kas_tunai
+          ),
+          bukti AS (
+            SELECT c.nik_direktur AS nik
+            FROM polis AS p
+            JOIN perusahaan AS c ON c.id = p.penerima_id
+            WHERE p.gerbong = 'G-3'
+              AND p.tanggal = (SELECT MAX(tanggal) FROM polis WHERE gerbong = 'G-3')
+            ____
+            SELECT i.nik_direktur
+            FROM bayar AS b
+            JOIN tersangka AS t ON t.nik = b.nik_penerima
+            JOIN perusahaan AS c ON c.id = b.perusahaan_id
+            JOIN perusahaan AS i ON i.id = COALESCE(c.induk_id, c.id)
+            GROUP BY i.id, i.nik_direktur
+            HAVING COUNT(DISTINCT b.nik_penerima) = 3
+            ____
+            SELECT g.nik
+            FROM pintu_gerbong AS g
+            JOIN latihan AS l ON l.tanggal = date(g.waktu)
+            WHERE g.gerbong = 'G-3'
+            GROUP BY g.nik
+            HAVING COUNT(DISTINCT l.tanggal) = (SELECT COUNT(*) FROM latihan)
+          )
+          SELECT w.nama, COUNT(____) AS poin
+          FROM panitia AS a
+          JOIN penduduk AS w ON w.nik = a.nik
+          ____ bukti AS k ON k.nik = a.nik
+          GROUP BY w.nik, w.nama;
+      - level: 4
+        kind: solution
+        body: |-
+          - Orang yang muncul tiga kali di `bukti` mendapat tiga poin.
+          - `LEFT JOIN` menjaga nama yang tidak punya bukti, dan `COUNT(kolom)` memberinya nol.
+        insertSql: |-
+          WITH bayar AS (
+            SELECT perusahaan_id, nik_penerima FROM transfer
+            UNION ALL
+            SELECT perusahaan_id, nik_penerima FROM kas_tunai
+          ),
+          bukti AS (
+            SELECT c.nik_direktur AS nik
+            FROM polis AS p
+            JOIN perusahaan AS c ON c.id = p.penerima_id
+            WHERE p.gerbong = 'G-3'
+              AND p.tanggal = (SELECT MAX(tanggal) FROM polis WHERE gerbong = 'G-3')
+            UNION ALL
+            SELECT i.nik_direktur
+            FROM bayar AS b
+            JOIN tersangka AS t ON t.nik = b.nik_penerima
+            JOIN perusahaan AS c ON c.id = b.perusahaan_id
+            JOIN perusahaan AS i ON i.id = COALESCE(c.induk_id, c.id)
+            GROUP BY i.id, i.nik_direktur
+            HAVING COUNT(DISTINCT b.nik_penerima) = 3
+            UNION ALL
+            SELECT g.nik
+            FROM pintu_gerbong AS g
+            JOIN latihan AS l ON l.tanggal = date(g.waktu)
+            WHERE g.gerbong = 'G-3'
+            GROUP BY g.nik
+            HAVING COUNT(DISTINCT l.tanggal) = (SELECT COUNT(*) FROM latihan)
+          )
+          SELECT w.nama, COUNT(k.nik) AS poin
+          FROM panitia AS a
+          JOIN penduduk AS w ON w.nik = a.nik
+          LEFT JOIN bukti AS k ON k.nik = a.nik
+          GROUP BY w.nik, w.nama;
+    onComplete: Lima nama tanpa poin. Dua nama dengan satu poin. Satu nama dengan tiga.
+    suggestNote:
+      title: Papan skor panitia
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama dalang malam penutup
+      answers:
+        - Indrajit Pranoto
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Theodora Wenas
+      note: Bu Theodora menolak membatalkan acara karena keras kepala, bukan karena jahat. Perusahaannya hanya
+        membayar gaji resmi, dan tidak ke ketiga tersangka.
+    - name: Ratih Paramita
+      note: Bu Ratih membuka gerbong tiga setiap malam untuk memeriksa suhu, latihan atau tidak. Kalau
+        benda-bendanya hilang, museumnya tidak dibayar sepeser pun.
+    - name: Agustina Rumbiak
+      note: Koperasi yang dipimpin Bu Agustina memberi uang makan kepada semua pekerja, termasuk ketiga tersangka.
+    - name: Lukas Fernandez
+      note: Lukas berjaga di gerbong tiga hampir setiap malam latihan, tapi satu malam ia di gerbong satu.
+    - name: Gunawan Sasongko
+      note: Pak Gunawan disuruh tetap di kabin setiap kali kereta berhenti. Bukunya justru yang membongkar semuanya.
+    - name: Meidy Tumbelaka
+      note: Bu Meidy hanya mencocokkan inventaris di siang hari. Tidak ada satu bukti pun yang menunjuk kepadanya.
+    - name: Faisal Anshari
+      note: Pak Faisal hanya mengantar wartawan ke gerbong satu dan dua. Poinnya nol.
+  defaultWrongNote: Orang ini bukan anggota panitia dengan poin bukti terbanyak.
+  arrest:
+    scene: penangkapan-gerbong-nomor-tiga
+    subtitle: "Ia selalu bertanya: bagaimana kalau terjadi kebakaran?"
+    epilogue:
+      file: story/epilog.md

@@ -1,0 +1,416 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch14-harga-sekilo-kuningan
+slug: harga-sekilo-kuningan
+season: 7
+order: 14
+version: 1.0.0
+locale: id-ID
+title: Harga Sekilo Kuningan
+tagline: Rongsokan dibayar menurut beratnya. Kecuali yang satu ini.
+synopsis: Enam lapak loak, enam pemilik yang menggeleng. Salah satunya membeli Lampion Pertama dan mencatatnya
+  sebagai rongsokan. Nama barang bisa dikarang, tapi harga per kilonya tidak.
+difficulty: pemula
+estimatedMinutes: 14
+concepts:
+  - select
+  - where
+  - group-by
+  - aggregate
+  - join
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-02-03
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_lapak.sql
+    - seed/03_beli.sql
+    - seed/04_jual.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: lapak
+      label: Lapak Loak
+      icon: peta
+      description: Enam lapak loak di pasar malam.
+      columns:
+        - name: nomor
+          type: INTEGER
+          key: PK
+          description: Nomor lapak
+        - name: nama_lapak
+          type: TEXT
+          description: Nama lapak
+        - name: nik_pemilik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemilik
+    - name: beli
+      label: Buku Beli
+      icon: buku
+      description: Barang yang dibeli tiap lapak hari ini.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: lapak
+          type: INTEGER
+          key: FK
+          references: lapak.nomor
+          description: Nomor lapak yang membeli
+        - name: barang
+          type: TEXT
+          description: Nama barang menurut pemilik lapak
+        - name: bahan
+          type: TEXT
+          description: "'besi', 'aluminium', 'tembaga', atau 'kuningan'"
+        - name: berat_kg
+          type: REAL
+          description: Berat dalam kilogram
+        - name: harga
+          type: INTEGER
+          description: Rupiah yang dibayar lapak
+    - name: jual
+      label: Buku Jual
+      icon: bank
+      description: Barang yang sudah dijual lagi.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor penjualan
+        - name: beli_id
+          type: INTEGER
+          key: FK
+          references: beli.id
+          description: Barang yang dijual (nomor di Buku Beli)
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: harga_jual
+          type: INTEGER
+          description: Rupiah yang diterima lapak
+        - name: pembeli
+          type: TEXT
+          description: "'pengunjung', 'daring', atau nomor lapak lain"
+briefing:
+  file: story/briefing.md
+steps:
+  - id: harga-per-kilo
+    title: Harga sekilonya
+    story:
+      file: story/langkah-1.md
+    objective: "Untuk semua pembelian berbahan 'kuningan', tampilkan id, lapak, dan harga per kilo: harga dibagi
+      berat_kg, dibulatkan dengan ROUND."
+    concepts:
+      - select
+      - where
+    relatedTables:
+      - beli
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT id, lapak, ROUND(harga / berat_kg) AS per_kilo
+        FROM beli
+        WHERE bahan = 'kuningan';
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT id, lapak, harga / berat_kg AS per_kilo FROM beli WHERE bahan = 'kuningan'
+          message: "Hitungannya sudah benar. Tinggal dibulatkan: ROUND(harga / berat_kg)."
+        - sql: SELECT id, lapak, harga AS per_kilo FROM beli WHERE bahan = 'kuningan'
+          message: Itu harga barangnya, bukan harga per kilo. Bagi dengan berat_kg.
+        - sql: SELECT id, lapak, ROUND(harga * berat_kg) AS per_kilo FROM beli WHERE bahan = 'kuningan'
+          message: Itu dikali. Harga per kilo didapat dengan membagi.
+    hints:
+      - level: 1
+        kind: direction
+        body: Harga dibagi berat. Tulis pembagian itu di tempat biasanya kamu menulis nama kolom.
+      - level: 2
+        kind: tables
+        body: "Sheet `beli`: `ROUND(harga / berat_kg)`, dengan `WHERE bahan = 'kuningan'`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id, lapak, ____ AS per_kilo
+          FROM beli
+          WHERE bahan = 'kuningan';
+      - level: 4
+        kind: solution
+        body: |-
+          - Di `SELECT` kamu boleh menulis hitungan, bukan hanya nama kolom.
+          - `ROUND(angka)` membulatkan ke bilangan bulat terdekat.
+          - `AS per_kilo` memberi nama pada hasil hitungannya.
+        insertSql: |-
+          SELECT id, lapak, ROUND(harga / berat_kg) AS per_kilo
+          FROM beli
+          WHERE bahan = 'kuningan';
+    onComplete: Kebanyakan sekitar enam puluh ribu sekilo. Beberapa angka lain membuat Tegar bersiul.
+    suggestNote:
+      title: Harga kuningan per kilo
+      tags:
+        - bukti
+  - id: termurah-termahal
+    title: Termurah dan termahal
+    story:
+      file: story/langkah-2.md
+    objective: "Untuk tiap lapak, tampilkan harga per kilo TERMURAH dan TERMAHAL yang pernah ia bayar untuk
+      'kuningan', keduanya dibulatkan. Kolom: lapak, termurah, termahal."
+    concepts:
+      - group-by
+      - aggregate
+    relatedTables:
+      - beli
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT lapak,
+               ROUND(MIN(harga / berat_kg)) AS termurah,
+               ROUND(MAX(harga / berat_kg)) AS termahal
+        FROM beli
+        WHERE bahan = 'kuningan'
+        GROUP BY lapak;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT lapak, MIN(harga) AS termurah, MAX(harga) AS termahal FROM beli WHERE bahan = 'kuningan' GROUP BY
+            lapak
+          message: Itu harga barangnya. Bagi dulu dengan berat_kg di dalam MIN dan MAX.
+        - sql: SELECT lapak, ROUND(MIN(harga / berat_kg)) AS termurah, ROUND(MAX(harga / berat_kg)) AS termahal FROM
+            beli GROUP BY lapak
+          message: Besi dan aluminium ikut terhitung. Saring bahannya dulu.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu baris per lapak, dengan dua angka ekstrem dari hitungan tadi.
+      - level: 2
+        kind: tables
+        body: "`MIN(...)` dan `MAX(...)` boleh diisi hitungan, lalu `GROUP BY lapak`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT lapak,
+                 ROUND(____) AS termurah,
+                 ROUND(____) AS termahal
+          FROM beli
+          WHERE bahan = 'kuningan'
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `MIN` dan `MAX` bekerja seperti `SUM`: satu hasil per kelompok.
+          - Hitungannya dikerjakan untuk tiap baris dulu, baru dicari yang terkecil dan terbesar.
+        insertSql: |-
+          SELECT lapak,
+                 ROUND(MIN(harga / berat_kg)) AS termurah,
+                 ROUND(MAX(harga / berat_kg)) AS termahal
+          FROM beli
+          WHERE bahan = 'kuningan'
+          GROUP BY lapak;
+    onComplete: Tiga lapak tidak pernah membayar lebih dari tujuh puluh ribu. Tiga lainnya pernah, dan jauh sekali.
+    suggestNote:
+      title: Rentang harga tiap lapak
+      tags:
+        - bukti
+  - id: terlalu-mahal
+    title: Rongsokan yang terlalu mahal
+    story:
+      file: story/langkah-3.md
+    objective: Tampilkan id, waktu, lapak, dan berat_kg pembelian 'kuningan' yang harga PER KILO-nya lebih dari 100000.
+    concepts:
+      - where
+    relatedTables:
+      - beli
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT id, waktu, lapak, berat_kg
+        FROM beli
+        WHERE bahan = 'kuningan'
+          AND harga / berat_kg > 100000;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT id, waktu, lapak, berat_kg FROM beli WHERE bahan = 'kuningan' AND harga > 100000
+          message: Barang yang berat ikut tampil walaupun harganya wajar. Yang dibandingkan harga per kilonya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Hitungan boleh ditulis di WHERE juga, bukan hanya di SELECT.
+      - level: 2
+        kind: tables
+        body: "`WHERE bahan = 'kuningan' AND harga / berat_kg > 100000`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id, waktu, lapak, berat_kg
+          FROM beli
+          WHERE bahan = 'kuningan'
+            AND ____ > 100000;
+      - level: 4
+        kind: solution
+        body: "- Di `WHERE`, hitungan dikerjakan untuk tiap baris, lalu hasilnya dibandingkan."
+        insertSql: |-
+          SELECT id, waktu, lapak, berat_kg
+          FROM beli
+          WHERE bahan = 'kuningan'
+            AND harga / berat_kg > 100000;
+    onComplete: Tiga barang. Yang satu dibeli pagi hari, jauh sebelum lampionnya hilang.
+    suggestNote:
+      title: Pembelian yang terlalu mahal
+      tags:
+        - bukti
+  - id: untung-berlipat
+    title: Untung berlipat
+    story:
+      file: story/langkah-4.md
+    objective: Siapa pemilik lapak yang menjual barang dengan harga_jual LEBIH DARI 5 KALI harga belinya?
+      Tampilkan nama pemilik dan untungnya (harga_jual dikurangi harga).
+    concepts:
+      - join
+      - where
+    relatedTables:
+      - jual
+      - beli
+      - lapak
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, j.harga_jual - b.harga AS untung
+        FROM jual AS j
+        JOIN beli AS b ON b.id = j.beli_id
+        JOIN lapak AS l ON l.nomor = b.lapak
+        JOIN penduduk AS w ON w.nik = l.nik_pemilik
+        WHERE j.harga_jual > 5 * b.harga;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, j.harga_jual - b.harga AS untung FROM jual AS j JOIN beli AS b ON b.id = j.beli_id JOIN
+            lapak AS l ON l.nomor = b.lapak JOIN penduduk AS w ON w.nik = l.nik_pemilik WHERE j.harga_jual -
+            b.harga > 500000
+          message: "Lonceng dan gong memang untung besar dalam rupiah. Yang dicari untung berlipat: bandingkan dengan 5
+            kali harga belinya."
+    hints:
+      - level: 1
+        kind: direction
+        body: Harga beli ada di satu sheet, harga jual di sheet lain. Sambungkan, lalu bandingkan.
+      - level: 2
+        kind: tables
+        body: "`jual` ke `beli` lewat `beli_id`, `beli` ke `lapak`, `lapak` ke `penduduk`. Syaratnya `harga_jual > 5 *
+          harga`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, ____ AS untung
+          FROM jual AS j
+          JOIN beli AS b ON b.id = ____
+          JOIN lapak AS l ON l.nomor = b.lapak
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE j.harga_jual > ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Setelah `JOIN`, kolom dari dua sheet bisa dihitung bersama.
+          - `5 * b.harga` dihitung ulang untuk tiap barang.
+        insertSql: |-
+          SELECT w.nama, j.harga_jual - b.harga AS untung
+          FROM jual AS j
+          JOIN beli AS b ON b.id = j.beli_id
+          JOIN lapak AS l ON l.nomor = b.lapak
+          JOIN penduduk AS w ON w.nik = l.nik_pemilik
+          WHERE j.harga_jual > 5 * b.harga;
+    onComplete: Dibeli sembilan ratus ribu, dijual tujuh setengah juta, empat puluh menit kemudian.
+    suggestNote:
+      title: Pemilik lapak dengan untung berlipat
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Rosalina Tambunan
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Haris Munandar
+      note: Pak Haris membeli lonceng kapal pagi hari, lengkap dengan suratnya. Lampionnya belum hilang waktu itu.
+    - name: Tobias Rumlus
+      note: Tobias membeli gong dari kelompok gamelan yang bubar, dan menjualnya dengan untung biasa.
+    - name: Ningrum Sekarwati
+      note: Bu Ningrum hanya menjual lampion toko ke lapak sebelah. Ia tidak tahu untuk apa.
+    - name: Ujang Komarudin
+      note: Mang Ujang tidak pernah membayar kuningan lebih dari tujuh puluh ribu sekilo.
+  defaultWrongNote: Orang ini tidak menjual kuningan dengan harga lebih dari lima kali harga belinya.
+  arrest:
+    scene: penangkapan-harga-sekilo-kuningan
+    subtitle: Ia mencatatnya sebagai rongsokan, lalu menjualnya sebagai pusaka.
+    epilogue:
+      file: story/epilog.md

@@ -1,0 +1,20 @@
+-- Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+INSERT INTO penduduk (nik, nama, jenis_kelamin, tanggal_lahir, pekerjaan, alamat, kelurahan) VALUES
+  ('9971011503660005', 'Ujang Komarudin', 'L', '1966-03-15', 'Pedagang loak', 'Jl. Tirta Kencana No. 10', 'Rawa Teratai'),
+  ('9971021208810018', 'Anton Setiawan', 'L', '1981-08-12', 'Sopir', 'Jl. Cempaka No. 21', 'Tirtamaya'),
+  ('9971021905710002', 'Haris Munandar', 'L', '1971-05-19', 'Pedagang loak', 'Jl. Sendang No. 49', 'Tirtamaya'),
+  ('9971031011760016', 'Bambang Susanto', 'L', '1976-11-10', 'Sopir', 'Jl. Melati No. 30', 'Banyu Asri'),
+  ('9971031710990014', 'Rahmat Hartono', 'L', '1999-10-17', 'Karyawan swasta', 'Jl. Tirta Kencana No. 50', 'Banyu Asri'),
+  ('9971034807920004', 'Ningrum Sekarwati', 'P', '1992-07-08', 'Pedagang lampu', 'Jl. Nangka No. 67', 'Banyu Asri'),
+  ('9971044502020011', 'Vina Manurung', 'P', '2002-02-05', 'Penjahit', 'Jl. Nangka No. 2', 'Sendang Mulyo'),
+  ('9971046111800006', 'Eni Suhaeni', 'P', '1980-11-21', 'Pedagang loak', 'Jl. Delima No. 23', 'Sendang Mulyo'),
+  ('9971050604770008', 'Hadi Saputra', 'L', '1977-04-06', 'Perawat', 'Jl. Delima No. 59', 'Kali Jernih'),
+  ('9971052502940010', 'Anton Rahman', 'L', '1994-02-25', 'Guru', 'Jl. Seroja No. 53', 'Kali Jernih'),
+  ('9971055807870013', 'Maria Nugraha', 'P', '1987-07-18', 'Guru', 'Jl. Melati No. 37', 'Kali Jernih'),
+  ('9971064209740017', 'Citra Siregar', 'P', '1974-09-02', 'Karyawan swasta', 'Jl. Anggrek No. 59', 'Niagaraya'),
+  ('9971065211870012', 'Rina Rahman', 'P', '1987-11-12', 'Karyawan swasta', 'Jl. Cempaka No. 4', 'Niagaraya'),
+  ('9971070603650015', 'Marthen Siregar', 'L', '1965-03-06', 'Wiraswasta', 'Jl. Kenanga No. 48', 'Candrawati'),
+  ('9971074811610007', 'Yuni Utomo', 'P', '1961-11-08', 'Karyawan swasta', 'Jl. Delima No. 11', 'Candrawati'),
+  ('9971082712830003', 'Tobias Rumlus', 'L', '1983-12-27', 'Pedagang loak', 'Jl. Kenanga No. 80', 'Gerbang Timur'),
+  ('9971086402040009', 'Eka Simanjuntak', 'P', '2004-02-24', 'Penjahit', 'Jl. Pahlawan No. 7', 'Gerbang Timur'),
+  ('9971094309760001', 'Rosalina Tambunan', 'P', '1976-09-03', 'Pedagang loak', 'Jl. Mawar No. 24', 'Pelabuhan Lama');

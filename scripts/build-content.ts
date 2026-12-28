@@ -95,6 +95,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const CONTENT_DIR = path.join(ROOT, "content", "chapters");
 const POLICY_PATH = path.join(ROOT, "content", "policy.yaml");
 const SEASONS_PATH = path.join(ROOT, "content", "seasons.yaml");
+const PORTRAIT_ORDER_PATH = path.join(ROOT, "content", "portrait-order.yaml");
 const OUT_DIR = path.join(ROOT, "public", "generated", "chapters");
 
 const CHECK_ONLY = process.argv.includes("--check");
@@ -685,8 +686,9 @@ async function compileStep(
  * Potret ilustrasi pelaku tiap slot untuk Animasi Penangkapan. Jenis kelamin
  * & umur dibaca dari `penduduk` (nama jawaban pertama) supaya potret selalu
  * cocok dengan data: nama perempuan -> potret perempuan, dan sebaliknya.
- * `usedLooks` dibagi lintas bab (dibangun urut) sehingga tidak ada dua
- * pelaku berwajah mirip; wajah bab lama tidak berubah saat bab baru ditambah.
+ * `usedLooks` dibagi lintas bab (dibangun menurut `loadPortraitOrder`)
+ * sehingga tidak ada dua pelaku berwajah mirip; wajah bab lama tidak berubah
+ * saat bab baru ditambah.
  */
 function resolveSuspectPortraits(
   db: DatabaseSync,
@@ -1481,6 +1483,36 @@ function loadSeasons(): SeasonSummary[] {
   return [...seasons].sort((a, b) => a.season - b.season);
 }
 
+/**
+ * Urutan bab saat wajah pelaku dibagikan: bab yang sudah tercatat di
+ * portrait-order.yaml selalu di depan, bab baru di belakang. Urutan folder
+ * saja tidak cukup, karena bab baru di level Mudah (s7) terletak sebelum bab
+ * lama di level Sedang (s8) dan akan merebut wajah yang sudah terbit.
+ */
+function loadPortraitOrder(dirs: string[]): { order: string[]; hasNew: boolean } {
+  const known = existsSync(PORTRAIT_ORDER_PATH)
+    ? (parseYaml(readFileSync(PORTRAIT_ORDER_PATH, "utf-8")) as string[])
+    : [];
+  const added = dirs.filter((d) => !known.includes(d));
+  return {
+    order: [...known.filter((d) => dirs.includes(d)), ...added],
+    hasNew: added.length > 0,
+  };
+}
+
+function writePortraitOrder(order: string[]): void {
+  writeFileSync(
+    PORTRAIT_ORDER_PATH,
+    [
+      "# Urutan bab saat wajah pelaku dibagikan, ditulis otomatis oleh content:build.",
+      "# Bab baru ditambahkan di akhir. Jangan menghapus atau menukar baris: wajah",
+      "# pelaku di bab yang sudah terbit akan ikut berubah.",
+      ...order.map((d) => `- ${d}`),
+      "",
+    ].join("\n"),
+  );
+}
+
 // ─────────────────────────── main ───────────────────────────
 
 async function main(): Promise<void> {
@@ -1510,17 +1542,21 @@ async function main(): Promise<void> {
     return;
   }
 
-  const built: Awaited<ReturnType<typeof buildOneChapter>>[] = [];
+  type Built = Awaited<ReturnType<typeof buildOneChapter>>;
+  const portraits = loadPortraitOrder(dirs);
+  const results = new Map<string, Built>();
   const usedLooks: PortraitTraits[] = [];
-  for (const dir of dirs) {
+  for (const dir of portraits.order) {
     console.log(`content:build — membangun ${dir}...`);
     const result = await buildOneChapter(dir, policy, usedLooks, seasonNumbers);
-    built.push(result);
+    results.set(dir, result);
     console.log(
       `content:build — ${result.manifest.id} OK (${result.manifest.steps.length} step)`,
     );
   }
 
+  // Katalog tetap mengikuti urutan folder, bukan urutan pembagian wajah.
+  const built = dirs.map((dir) => results.get(dir) as Built);
   const summaries = built.map((b) => b.summary);
   resolveDefaultUnlocks(summaries);
 
@@ -1559,6 +1595,7 @@ async function main(): Promise<void> {
     path.join(OUT_DIR, "seasons.json"),
     JSON.stringify(seasons, null, 2),
   );
+  if (portraits.hasNew) writePortraitOrder(portraits.order);
 
   console.log(
     `content:build — selesai. ${built.length} chapter ditulis ke public/generated/chapters/.`,

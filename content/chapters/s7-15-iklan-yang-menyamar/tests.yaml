@@ -1,0 +1,80 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  empat-itu-a:
+    pass:
+      - |-
+        SELECT id, REPLACE(judul, '4', 'a') AS terbaca
+        FROM iklan
+        WHERE judul LIKE '%4%';
+    fail:
+      - SELECT id, REPLACE(judul, 'a', '4') AS terbaca FROM iklan WHERE judul LIKE '%4%'
+      - SELECT id, judul AS terbaca FROM iklan WHERE judul LIKE '%4%'
+      - SELECT id, REPLACE(judul, '4', 'a') AS terbaca FROM iklan
+    expectMistake:
+      - sql: SELECT id, REPLACE(judul, 'a', '4') AS terbaca FROM iklan WHERE judul LIKE '%4%'
+        mistake: 0
+      - sql: SELECT id, judul AS terbaca FROM iklan WHERE judul LIKE '%4%'
+        mistake: 1
+      - sql: SELECT id, REPLACE(judul, '4', 'a') AS terbaca FROM iklan
+        mistake: 2
+  tiga-angka:
+    pass:
+      - |-
+        SELECT id, harga,
+               REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') AS terbaca
+        FROM iklan
+        WHERE REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+          AND judul NOT LIKE '%kuningan%';
+      - SELECT id, harga, REPLACE(REPLACE(REPLACE(judul, '0', 'o'), '1', 'i'), '4', 'a') AS terbaca FROM iklan WHERE terbaca LIKE '%kuningan%' AND judul NOT LIKE '%kuningan%'
+    fail:
+      - SELECT id, harga, REPLACE(judul, '4', 'a') AS terbaca FROM iklan WHERE REPLACE(judul, '4', 'a') LIKE '%kuningan%' AND judul NOT LIKE '%kuningan%'
+      - SELECT id, harga, REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') AS terbaca FROM iklan WHERE REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+    expectMistake:
+      - sql: SELECT id, harga, REPLACE(judul, '4', 'a') AS terbaca FROM iklan WHERE REPLACE(judul, '4', 'a') LIKE '%kuningan%' AND judul NOT LIKE '%kuningan%'
+        mistake: 0
+      - sql: SELECT id, harga, REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') AS terbaca FROM iklan WHERE REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+        mistake: 1
+  kode-loker:
+    pass:
+      - |-
+        SELECT i.id, l.nik_pembuka
+        FROM iklan AS i
+        JOIN loker AS l ON l.kode = 'DRM-' || i.id
+        WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+          AND i.judul NOT LIKE '%kuningan%';
+    fail:
+      - SELECT i.id, l.nik_pembuka FROM iklan AS i JOIN loker AS l ON l.kode = i.id WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%' AND i.judul NOT LIKE '%kuningan%'
+      - SELECT i.id, l.nik_pembuka FROM iklan AS i JOIN loker AS l ON l.kode = 'DRM-' || i.id
+    expectMistake:
+      - sql: SELECT i.id, l.nik_pembuka FROM iklan AS i JOIN loker AS l ON l.kode = i.id WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%' AND i.judul NOT LIKE '%kuningan%'
+        mistake: 0
+      - sql: SELECT i.id, l.nik_pembuka FROM iklan AS i JOIN loker AS l ON l.kode = 'DRM-' || i.id
+        mistake: 1
+  pelanggan-tetap:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS loker
+        FROM iklan AS i
+        JOIN loker AS l ON l.kode = 'DRM-' || i.id
+        JOIN penduduk AS w ON w.nik = l.nik_pembuka
+        WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+          AND i.judul NOT LIKE '%kuningan%'
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    fail:
+      - SELECT w.nama, COUNT(*) AS loker FROM iklan AS i JOIN loker AS l ON l.kode = 'DRM-' || i.id JOIN penduduk AS w ON w.nik = l.nik_pembuka WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%' AND i.judul NOT LIKE '%kuningan%' GROUP BY w.nik, w.nama
+      - SELECT w.nama, COUNT(*) AS loker FROM iklan AS i JOIN loker AS l ON l.kode = 'DRM-' || i.id JOIN penduduk AS w ON w.nik = l.nik_pembuka WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%' GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS loker FROM iklan AS i JOIN loker AS l ON l.kode = 'DRM-' || i.id JOIN penduduk AS w ON w.nik = l.nik_pembuka WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%' AND i.judul NOT LIKE '%kuningan%' GROUP BY w.nik, w.nama
+        mistake: 0
+      - sql: SELECT w.nama, COUNT(*) AS loker FROM iklan AS i JOIN loker AS l ON l.kode = 'DRM-' || i.id JOIN penduduk AS w ON w.nik = l.nik_pembuka WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%' GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+        mistake: 1
+report:
+  pass:
+    - Hengky Wuisan
+    - "  HENGKY WUISAN "
+  fail:
+    - Tarjo Winarno
+    - Meylani Kosasih
+    - Rosalina Tambunan
+    - Hengky

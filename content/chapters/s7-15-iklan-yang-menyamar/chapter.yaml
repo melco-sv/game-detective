@@ -1,0 +1,403 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch15-iklan-yang-menyamar
+slug: iklan-yang-menyamar
+season: 7
+order: 15
+version: 1.0.0
+locale: id-ID
+title: Iklan yang Menyamar
+tagline: L4mp10n kun0. Ditulis begitu supaya tidak ada yang menemukannya.
+synopsis: Lampion Pertama dijual lewat iklan yang judulnya memakai angka. Terjemahkan sandinya dengan REPLACE,
+  lalu cocokkan nomor iklannya dengan loker di dermaga.
+difficulty: pemula
+estimatedMinutes: 15
+concepts:
+  - string-fn
+  - like
+  - join
+  - group-by
+  - having
+  - aggregate
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-02-03
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_iklan.sql
+    - seed/03_loker.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: iklan
+      label: Arsip LapakKita
+      icon: dokumen
+      description: Iklan barang bekas di sekitar Rawa Teratai, 21 Januari – 3 Februari 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor iklan
+        - name: waktu
+          type: TEXT
+          description: Waktu tayang (YYYY-MM-DD HH:MM)
+        - name: judul
+          type: TEXT
+          description: Judul iklan, apa adanya
+        - name: harga
+          type: INTEGER
+          description: Rupiah
+    - name: loker
+      label: Loker Dermaga
+      icon: kamera
+      description: Barang yang terjual dititipkan di loker dermaga, dibuka pembeli dengan kartu identitas.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: kode
+          type: TEXT
+          description: "Kode loker: 'DRM-' diikuti nomor iklan, mis. DRM-415"
+        - name: waktu_buka
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: nik_pembuka
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pada kartu yang dipakai
+briefing:
+  file: story/briefing.md
+steps:
+  - id: empat-itu-a
+    title: Empat itu a
+    story:
+      file: story/langkah-1.md
+    objective: Untuk iklan yang judulnya memuat angka 4, tampilkan id dan judul yang semua angka '4'-nya sudah
+      diganti menjadi 'a'.
+    concepts:
+      - string-fn
+      - like
+    relatedTables:
+      - iklan
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT id, REPLACE(judul, '4', 'a') AS terbaca
+        FROM iklan
+        WHERE judul LIKE '%4%';
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT id, REPLACE(judul, 'a', '4') AS terbaca FROM iklan WHERE judul LIKE '%4%'
+          message: "Terbalik: yang dicari ditulis lebih dulu, penggantinya belakangan."
+        - sql: SELECT id, judul AS terbaca FROM iklan WHERE judul LIKE '%4%'
+          message: Judulnya belum diterjemahkan. Bungkus dengan REPLACE.
+        - sql: SELECT id, REPLACE(judul, '4', 'a') AS terbaca FROM iklan
+          message: Semua iklan tampil. Ambil hanya yang judulnya memuat angka 4.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Ada dua pekerjaan: memilih judul yang memuat angka 4, dan mengganti angka itu."
+      - level: 2
+        kind: tables
+        body: "`REPLACE(judul, '4', 'a')` di `SELECT`, `judul LIKE '%4%'` di `WHERE`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id, REPLACE(judul, '____', '____') AS terbaca
+          FROM iklan
+          WHERE judul LIKE '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - `REPLACE` punya tiga isi: teksnya, yang dicari, penggantinya.
+          - Angka di dalam teks ditulis dengan petik: `'4'`.
+        insertSql: |-
+          SELECT id, REPLACE(judul, '4', 'a') AS terbaca
+          FROM iklan
+          WHERE judul LIKE '%4%';
+    onComplete: "*Ponsel 6a GB*, *Televisi a2 inci*. Tidak semua angka itu sandi. Tapi beberapa judul mulai terbaca."
+    suggestNote:
+      title: Judul iklan yang memuat angka
+      tags:
+        - bukti
+  - id: tiga-angka
+    title: Tiga angka sekaligus
+    story:
+      file: story/langkah-2.md
+    objective: "Terjemahkan judulnya: 4 menjadi a, 1 menjadi i, 0 menjadi o. Tampilkan id, harga, dan judul
+      terjemahannya, hanya untuk iklan yang terjemahannya memuat 'kuningan' tetapi judul ASLINYA tidak."
+    concepts:
+      - string-fn
+      - like
+    relatedTables:
+      - iklan
+    validator:
+      type: keyColumn
+      column: id
+      compare: set
+      solution: |-
+        SELECT id, harga,
+               REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') AS terbaca
+        FROM iklan
+        WHERE REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+          AND judul NOT LIKE '%kuningan%';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT id, harga, REPLACE(judul, '4', 'a') AS terbaca FROM iklan WHERE REPLACE(judul, '4', 'a') LIKE
+            '%kuningan%' AND judul NOT LIKE '%kuningan%'
+          message: "Masih ada angka yang belum diterjemahkan, jadi kata kuningan belum terbaca. Tumpuk tiga REPLACE: 4
+            jadi a, 1 jadi i, 0 jadi o."
+        - sql: SELECT id, harga, REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') AS terbaca FROM iklan
+            WHERE REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+          message: Iklan kuningan yang ditulis terang-terangan ikut tampil. Buang yang judul aslinya sudah memuat
+            kuningan.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Tiga penggantian yang ditumpuk, lalu dua syarat: terbaca kuningan, tapi tidak tertulis kuningan."
+      - level: 2
+        kind: tables
+        body: "`REPLACE(REPLACE(REPLACE(judul, ...), ...), ...) LIKE '%kuningan%' AND judul NOT LIKE '%kuningan%'`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT id, harga,
+                 REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') AS terbaca
+          FROM iklan
+          WHERE REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '____', '____'), '____', '____') LIKE '%kuningan%'
+            AND judul ____ '%kuningan%';
+      - level: 4
+        kind: solution
+        body: |-
+          - Yang paling dalam dikerjakan lebih dulu, hasilnya diteruskan ke luar.
+          - Membandingkan judul terjemahan dengan judul asli menemukan iklan yang sengaja disamarkan.
+        insertSql: |-
+          SELECT id, harga,
+                 REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') AS terbaca
+          FROM iklan
+          WHERE REPLACE(REPLACE(REPLACE(judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+            AND judul NOT LIKE '%kuningan%';
+    onComplete: Lima iklan kuningan yang tidak ingin ditemukan. Salah satunya seharga tujuh setengah juta.
+    suggestNote:
+      title: Iklan kuningan yang disamarkan
+      tags:
+        - bukti
+  - id: kode-loker
+    title: Kode loker
+    story:
+      file: story/langkah-3.md
+    objective: Untuk kelima iklan itu, tampilkan id iklan dan nik_pembuka lokernya. Kode loker = 'DRM-' ditempel
+      dengan id iklan.
+    concepts:
+      - join
+      - string-fn
+      - like
+    relatedTables:
+      - iklan
+      - loker
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT i.id, l.nik_pembuka
+        FROM iklan AS i
+        JOIN loker AS l ON l.kode = 'DRM-' || i.id
+        WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+          AND i.judul NOT LIKE '%kuningan%';
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT i.id, l.nik_pembuka FROM iklan AS i JOIN loker AS l ON l.kode = i.id WHERE
+            REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%' AND i.judul NOT
+            LIKE '%kuningan%'
+          message: "Tidak ada yang cocok: kode loker diawali 'DRM-'. Tempelkan awalan itu ke i.id dengan ||."
+        - sql: SELECT i.id, l.nik_pembuka FROM iklan AS i JOIN loker AS l ON l.kode = 'DRM-' || i.id
+          message: Semua barang yang terjual ikut tampil. Pertahankan kedua syarat dari langkah sebelumnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Buat dulu kode lokernya dari nomor iklan, lalu pakai sebagai jembatan.
+      - level: 2
+        kind: tables
+        body: "`JOIN loker AS l ON l.kode = 'DRM-' || i.id`, dengan syarat yang sama seperti langkah 2."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT i.id, l.nik_pembuka
+          FROM iklan AS i
+          JOIN loker AS l ON l.kode = ____
+          WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+            AND i.judul NOT LIKE '%kuningan%';
+      - level: 4
+        kind: solution
+        body: |-
+          - `'DRM-' || 415` menghasilkan `'DRM-415'`.
+          - Jembatan `JOIN` boleh berupa hasil hitungan atau teks tempelan.
+        insertSql: |-
+          SELECT i.id, l.nik_pembuka
+          FROM iklan AS i
+          JOIN loker AS l ON l.kode = 'DRM-' || i.id
+          WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+            AND i.judul NOT LIKE '%kuningan%';
+    onComplete: Lima loker, tapi NIK-nya tidak lima.
+    suggestNote:
+      title: Loker iklan yang disamarkan
+      tags:
+        - bukti
+  - id: pelanggan-tetap
+    title: Pelanggan tetap
+    story:
+      file: story/langkah-4.md
+    objective: Siapa yang membuka LEBIH DARI SATU loker dari iklan kuningan yang disamarkan itu? Tampilkan nama
+      dan jumlah lokernya.
+    concepts:
+      - join
+      - string-fn
+      - like
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - iklan
+      - loker
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS loker
+        FROM iklan AS i
+        JOIN loker AS l ON l.kode = 'DRM-' || i.id
+        JOIN penduduk AS w ON w.nik = l.nik_pembuka
+        WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+          AND i.judul NOT LIKE '%kuningan%'
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS loker FROM iklan AS i JOIN loker AS l ON l.kode = 'DRM-' || i.id JOIN penduduk
+            AS w ON w.nik = l.nik_pembuka WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0',
+            'o') LIKE '%kuningan%' AND i.judul NOT LIKE '%kuningan%' GROUP BY w.nik, w.nama
+          message: Seorang tukang ledeng yang membeli satu keran bekas ikut tampil. Saring dengan HAVING.
+        - sql: SELECT w.nama, COUNT(*) AS loker FROM iklan AS i JOIN loker AS l ON l.kode = 'DRM-' || i.id JOIN penduduk
+            AS w ON w.nik = l.nik_pembuka WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0',
+            'o') LIKE '%kuningan%' GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+          message: Pembeli kuningan biasa ikut terhitung. Buang iklan yang judul aslinya sudah memuat kuningan.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Lanjutkan query tadi: tambahkan namanya, kelompokkan, lalu saring."
+      - level: 2
+        kind: tables
+        body: "`JOIN penduduk` lewat `nik_pembuka`, `GROUP BY` orangnya, `HAVING COUNT(*) > 1`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS loker
+          FROM iklan AS i
+          JOIN loker AS l ON l.kode = 'DRM-' || i.id
+          JOIN penduduk AS w ON w.nik = ____
+          WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+            AND i.judul NOT LIKE '%kuningan%'
+          GROUP BY ____
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: "- `HAVING` menyaring kelompok, seperti di kasus parkir."
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS loker
+          FROM iklan AS i
+          JOIN loker AS l ON l.kode = 'DRM-' || i.id
+          JOIN penduduk AS w ON w.nik = l.nik_pembuka
+          WHERE REPLACE(REPLACE(REPLACE(i.judul, '4', 'a'), '1', 'i'), '0', 'o') LIKE '%kuningan%'
+            AND i.judul NOT LIKE '%kuningan%'
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) > 1;
+    onComplete: Empat loker, satu orang, dan salah satunya dibuka empat puluh menit yang lalu.
+    suggestNote:
+      title: Pembeli kuningan yang disamarkan
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Hengky Wuisan
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Tarjo Winarno
+      note: Pak Tarjo tukang ledeng. Ia hanya membeli satu keran bekas dari iklan yang disamarkan itu.
+    - name: Meylani Kosasih
+      note: Bu Meylani membeli gagang pintu dan gantungan dapur dari iklan yang ditulis terang-terangan.
+    - name: Rosalina Tambunan
+      note: Rosalina penjualnya, dan ia sudah mengaku. Cari orang yang membeli.
+  defaultWrongNote: Orang ini tidak berulang kali membeli dari iklan kuningan yang disamarkan.
+  arrest:
+    scene: penangkapan-iklan-yang-menyamar
+    subtitle: "Ia bersembunyi di balik tiga angka: empat, satu, dan nol."
+    epilogue:
+      file: story/epilog.md

@@ -667,11 +667,15 @@ function bab12(): ChapterDef {
 
       Rawa Teratai milik semua orang yang tinggal di tepinya, dan akan selalu begitu.
 
-      Sore harinya Bu Ratih memanggilmu ke pos. "Kamu datang ke sini hampir empat minggu lalu tanpa bisa menulis satu query pun."
+      Di bawah cap lilinnya masih ada satu kalimat kecil yang belum pernah diperhatikan siapa pun. *Nama-nama kami tersimpan di dalam Lampion Pertama. Bukalah kalau rawa ini sudah aman.*
 
-      "Sekarang?" tanya Tegar.
+      "Lampion Pertama ada di lemari kaca Balai Kota," kata Tegar. "Saya lewat di depannya setiap bulan. Tidak ada yang tahu isinya."
 
-      "Sekarang ia bukan anak magang lagi." Bu Ratih menyerahkan sebuah lencana kecil, lalu selembar surat tugas. "Unit Rel kekurangan orang. Ada koper hilang di kereta malam ini. Kalau kamu mau kasus yang lebih sulit, berangkatlah sekarang."
+      Siang itu juga Balai Kota setuju memulangkannya. Mak Sri akan membukanya tengah malam nanti, di depan seluruh kampung.
+
+      "Malam ini tidak ada kasus," kata Bu Ratih sambil menggulung lengan baju untuk membantu dapur umum. "Malam ini kita syukuran."
+
+      Tegar buru-buru mengetuk meja kayu tiga kali.
     `,
   };
 }

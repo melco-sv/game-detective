@@ -1,0 +1,562 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch13-tiket-habis-gerbong-kosong
+slug: tiket-habis-gerbong-kosong
+season: 8
+order: 13
+version: 1.0.0
+locale: id-ID
+title: Tiket Habis, Gerbong Kosong
+tagline: Tiketnya gratis. Siapa yang untung kalau tidak ada yang datang?
+synopsis: "Museum Bahari naik kereta: tiga gerbong kaca, lima belas benda, gratis untuk semua orang. Semua
+  sesinya habis dipesan, dan gerbongnya kosong."
+difficulty: menengah
+estimatedMinutes: 26
+concepts:
+  - left-join
+  - "null"
+  - group-by
+  - aggregate
+  - having
+  - cte
+  - join
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Gerbang Timur
+  date: 2027-04-19
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_sesi.sql
+    - seed/03_pemilik_nomor.sql
+    - seed/04_akun.sql
+    - seed/05_pesanan.sql
+    - seed/06_pindai.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: sesi
+      label: Jadwal Sesi
+      icon: peta
+      description: Sesi kunjungan Museum Berjalan. Sesi 9 adalah perjalanan malam penutup.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor sesi
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: jam
+          type: TEXT
+          description: Jam mulai (HH:MM)
+        - name: stasiun
+          type: TEXT
+          description: Stasiun
+        - name: kapasitas
+          type: INTEGER
+          description: Jumlah kursi
+    - name: pemilik_nomor
+      label: Pemilik Nomor HP
+      icon: telepon
+      description: Data operator seluler.
+      columns:
+        - name: nomor_hp
+          type: TEXT
+          key: PK
+          description: Nomor HP
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemilik
+    - name: akun
+      label: Akun Pemesan
+      icon: orang
+      description: Akun di situs pemesanan tiket.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor akun
+        - name: nama_akun
+          type: TEXT
+          description: Nama akun (bebas)
+        - name: nomor_hp
+          type: TEXT
+          key: FK
+          references: pemilik_nomor.nomor_hp
+          description: Nomor HP yang didaftarkan
+        - name: dibuat
+          type: TEXT
+          description: Tanggal dibuat (YYYY-MM-DD)
+    - name: pesanan
+      label: Pesanan Tiket
+      icon: dokumen
+      description: Pesanan kursi, paling banyak enam kursi sekali pesan.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pesanan
+        - name: sesi_id
+          type: INTEGER
+          key: FK
+          references: sesi.id
+          description: Sesi
+        - name: akun_id
+          type: INTEGER
+          key: FK
+          references: akun.id
+          description: Akun pemesan
+        - name: kursi
+          type: INTEGER
+          description: Jumlah kursi
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+    - name: pindai
+      label: Pindai Masuk
+      icon: kamera
+      description: Tiket yang dipindai di pintu gerbong. Pesanan yang tidak dipakai tidak punya catatan.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor pindai
+        - name: pesanan_id
+          type: INTEGER
+          key: FK
+          references: pesanan.id
+          description: Pesanan
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: masuk
+          type: INTEGER
+          description: Jumlah orang yang masuk
+briefing:
+  file: story/briefing.md
+steps:
+  - id: dipesan-dan-datang
+    title: Dipesan dan didatangi
+    story:
+      file: story/langkah-1.md
+    objective: Untuk tiap sesi, tampilkan id sesi, jumlah kursi yang dipesan, dan jumlah orang yang masuk. Sesi
+      yang belum punya pemindaian harus menampilkan 0, bukan kosong.
+    concepts:
+      - left-join
+      - "null"
+      - group-by
+      - aggregate
+    relatedTables:
+      - sesi
+      - pesanan
+      - pindai
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT s.id, SUM(p.kursi) AS dipesan, COALESCE(SUM(d.masuk), 0) AS datang
+        FROM sesi AS s
+        JOIN pesanan AS p ON p.sesi_id = s.id
+        LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+        GROUP BY s.id;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT s.id, SUM(p.kursi) AS dipesan, COALESCE(SUM(d.masuk), 0) AS datang FROM sesi AS s JOIN pesanan AS
+            p ON p.sesi_id = s.id JOIN pindai AS d ON d.pesanan_id = p.id GROUP BY s.id
+          message: Pesanan yang tidak dipakai ikut hilang, padahal justru itu yang dicari. Pakai LEFT JOIN ke pindai.
+        - sql: SELECT s.id, SUM(p.kursi) AS dipesan, SUM(d.masuk) AS datang FROM sesi AS s JOIN pesanan AS p ON
+            p.sesi_id = s.id LEFT JOIN pindai AS d ON d.pesanan_id = p.id GROUP BY s.id
+          message: Sesi yang belum berlangsung masih kosong (NULL). Bungkus jumlahnya dengan COALESCE(..., 0).
+    hints:
+      - level: 1
+        kind: direction
+        body: Semua pesanan harus tetap terhitung, dipakai atau tidak.
+      - level: 2
+        kind: tables
+        body: "`pesanan LEFT JOIN pindai`, `SUM` keduanya per sesi, dan `COALESCE(SUM(d.masuk), 0)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT s.id, SUM(p.kursi) AS dipesan, ____ AS datang
+          FROM sesi AS s
+          JOIN pesanan AS p ON p.sesi_id = s.id
+          ____ pindai AS d ON d.pesanan_id = p.id
+          GROUP BY s.id;
+      - level: 4
+        kind: solution
+        body: |-
+          - `COALESCE(a, b)` memakai `a`, kecuali `a` kosong; kalau kosong, pakai `b`.
+          - Tiap pesanan punya paling banyak satu pemindaian, jadi jumlah kursinya tidak terhitung dua kali.
+        insertSql: |-
+          SELECT s.id, SUM(p.kursi) AS dipesan, COALESCE(SUM(d.masuk), 0) AS datang
+          FROM sesi AS s
+          JOIN pesanan AS p ON p.sesi_id = s.id
+          LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+          GROUP BY s.id;
+    onComplete: Keenam sesi akhir pekan kemarin penuh di atas kertas, dan tidak satu pun terisi setengahnya.
+    suggestNote:
+      title: Kursi dipesan dibanding orang datang
+      tags:
+        - bukti
+  - id: tak-pernah-datang
+    title: Rajin memesan, tak pernah datang
+    story:
+      file: story/langkah-2.md
+    objective: Dari sesi 1 sampai 6, tampilkan akun_id yang memesan di 3 SESI BERBEDA atau lebih tetapi tidak
+      punya satu pun pemindaian. Tampilkan juga jumlah sesinya.
+    concepts:
+      - left-join
+      - "null"
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - pesanan
+      - pindai
+    validator:
+      type: keyColumn
+      column: akun_id
+      compare: set
+      solution: |-
+        SELECT p.akun_id, COUNT(DISTINCT p.sesi_id) AS sesi
+        FROM pesanan AS p
+        LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+        WHERE p.sesi_id BETWEEN 1 AND 6
+        GROUP BY p.akun_id
+        HAVING COUNT(DISTINCT p.sesi_id) >= 3
+           AND COUNT(d.id) = 0;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT p.akun_id, COUNT(DISTINCT p.sesi_id) AS sesi FROM pesanan AS p LEFT JOIN pindai AS d ON
+            d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 AND d.id IS NULL GROUP BY p.akun_id HAVING
+            COUNT(DISTINCT p.sesi_id) >= 3
+          message: "Orang yang pernah datang sekali ikut tertuduh, karena pesanan lainnya kosong. Hitung pemindaiannya
+            per akun: COUNT(d.id) harus 0."
+        - sql: SELECT p.akun_id, COUNT(DISTINCT p.sesi_id) AS sesi FROM pesanan AS p LEFT JOIN pindai AS d ON
+            d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT
+            p.sesi_id) >= 3
+          message: Itu semua yang rajin memesan, termasuk yang benar-benar datang. Tambahkan syarat pemindaiannya nol.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan per akun, lalu ajukan dua syarat ke setiap kelompok.
+      - level: 2
+        kind: tables
+        body: "`LEFT JOIN pindai`, `GROUP BY p.akun_id`, `HAVING` jumlah sesi >= 3 `AND COUNT(d.id) = 0`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.akun_id, COUNT(DISTINCT p.sesi_id) AS sesi
+          FROM pesanan AS p
+          LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+          WHERE p.sesi_id BETWEEN 1 AND 6
+          GROUP BY ____
+          HAVING COUNT(DISTINCT p.sesi_id) >= ____
+             AND ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Di hasil `LEFT JOIN`, pesanan yang hangus punya `d.id` kosong.
+          - `COUNT(d.id)` melewati yang kosong, jadi nol berarti tidak pernah datang sama sekali.
+        insertSql: |-
+          SELECT p.akun_id, COUNT(DISTINCT p.sesi_id) AS sesi
+          FROM pesanan AS p
+          LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+          WHERE p.sesi_id BETWEEN 1 AND 6
+          GROUP BY p.akun_id
+          HAVING COUNT(DISTINCT p.sesi_id) >= 3
+             AND COUNT(d.id) = 0;
+    onComplete: Dua puluh satu akun yang belum pernah dilihat orangnya.
+    suggestNote:
+      title: Akun yang tidak pernah datang
+      tags:
+        - bukti
+  - id: satu-nomor
+    title: Satu nomor, banyak akun
+    story:
+      file: story/langkah-3.md
+    objective: Dari akun-akun di langkah 2, tampilkan nomor_hp yang dipakai LEBIH DARI SATU akun, beserta jumlah
+      akunnya.
+    concepts:
+      - cte
+      - join
+      - left-join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - pesanan
+      - pindai
+      - akun
+    validator:
+      type: keyColumn
+      column: nomor_hp
+      compare: set
+      solution: |-
+        WITH hantu AS (
+          SELECT p.akun_id
+          FROM pesanan AS p
+          LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+          WHERE p.sesi_id BETWEEN 1 AND 6
+          GROUP BY p.akun_id
+          HAVING COUNT(DISTINCT p.sesi_id) >= 3
+             AND COUNT(d.id) = 0
+        )
+        SELECT a.nomor_hp, COUNT(*) AS akun
+        FROM hantu AS h
+        JOIN akun AS a ON a.id = h.akun_id
+        GROUP BY a.nomor_hp
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nomor_hp, COUNT(*) AS akun FROM akun GROUP BY nomor_hp HAVING COUNT(*) > 1
+          message: Itu semua nomor yang punya banyak akun, termasuk calo yang tiketnya dipakai. Batasi ke akun dari
+            langkah 2.
+        - sql: WITH hantu AS (SELECT p.akun_id FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE
+            p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3 AND COUNT(d.id)
+            = 0) SELECT a.nomor_hp, COUNT(*) AS akun FROM hantu AS h JOIN akun AS a ON a.id = h.akun_id GROUP
+            BY a.nomor_hp
+          message: Seorang pelupa dengan satu akun ikut tampil. Saring yang lebih dari satu akun.
+    hints:
+      - level: 1
+        kind: direction
+        body: Hasil langkah 2 menjadi sebuah daftar. Sambungkan ke nomor HP-nya, lalu hitung.
+      - level: 2
+        kind: tables
+        body: "`WITH hantu AS (langkah 2, cukup akun_id)`, `JOIN akun`, `GROUP BY nomor_hp`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH hantu AS (
+            SELECT p.akun_id
+            FROM pesanan AS p
+            LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+            WHERE p.sesi_id BETWEEN 1 AND 6
+            GROUP BY p.akun_id
+            HAVING COUNT(DISTINCT p.sesi_id) >= 3
+               AND COUNT(d.id) = 0
+          )
+          SELECT a.nomor_hp, COUNT(*) AS akun
+          FROM hantu AS h
+          JOIN akun AS a ON a.id = ____
+          GROUP BY ____
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: "- Di dalam CTE cukup sisakan kolom yang dibutuhkan, yaitu `akun_id`."
+        insertSql: |-
+          WITH hantu AS (
+            SELECT p.akun_id
+            FROM pesanan AS p
+            LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+            WHERE p.sesi_id BETWEEN 1 AND 6
+            GROUP BY p.akun_id
+            HAVING COUNT(DISTINCT p.sesi_id) >= 3
+               AND COUNT(d.id) = 0
+          )
+          SELECT a.nomor_hp, COUNT(*) AS akun
+          FROM hantu AS h
+          JOIN akun AS a ON a.id = h.akun_id
+          GROUP BY a.nomor_hp
+          HAVING COUNT(*) > 1;
+    onComplete: Tiga nomor. Satu dipakai sepasang kakek-nenek. Dua lainnya dipakai delapan belas orang yang tidak
+      pernah ada.
+    suggestNote:
+      title: Nomor HP dengan banyak akun
+      tags:
+        - bukti
+  - id: sesi-penutup
+    title: Sesi penutup
+    story:
+      file: story/langkah-4.md
+    objective: Untuk sesi 9, siapa pemilik nomor yang akun-akunnya (dari langkah 2) memesan LEBIH DARI 6 kursi
+      seluruhnya? Tampilkan nama pemilik dan jumlah kursinya.
+    concepts:
+      - cte
+      - join
+      - left-join
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - pesanan
+      - pindai
+      - akun
+      - pemilik_nomor
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH hantu AS (
+          SELECT p.akun_id
+          FROM pesanan AS p
+          LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+          WHERE p.sesi_id BETWEEN 1 AND 6
+          GROUP BY p.akun_id
+          HAVING COUNT(DISTINCT p.sesi_id) >= 3
+             AND COUNT(d.id) = 0
+        )
+        SELECT w.nama, SUM(p.kursi) AS kursi
+        FROM hantu AS h
+        JOIN akun AS a ON a.id = h.akun_id
+        JOIN pemilik_nomor AS n ON n.nomor_hp = a.nomor_hp
+        JOIN penduduk AS w ON w.nik = n.nik
+        JOIN pesanan AS p ON p.akun_id = h.akun_id
+        WHERE p.sesi_id = 9
+        GROUP BY w.nik, w.nama
+        HAVING SUM(p.kursi) > 6;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: WITH hantu AS (SELECT p.akun_id FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE
+            p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3 AND COUNT(d.id)
+            = 0) SELECT w.nama, SUM(p.kursi) AS kursi FROM hantu AS h JOIN akun AS a ON a.id = h.akun_id JOIN
+            pemilik_nomor AS n ON n.nomor_hp = a.nomor_hp JOIN penduduk AS w ON w.nik = n.nik JOIN pesanan AS
+            p ON p.akun_id = h.akun_id GROUP BY w.nik, w.nama HAVING SUM(p.kursi) > 6
+          message: Kursi dari semua sesi ikut terjumlah. Batasi ke sesi 9.
+        - sql: WITH hantu AS (SELECT p.akun_id FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE
+            p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3 AND COUNT(d.id)
+            = 0) SELECT w.nama, SUM(p.kursi) AS kursi FROM hantu AS h JOIN akun AS a ON a.id = h.akun_id JOIN
+            pemilik_nomor AS n ON n.nomor_hp = a.nomor_hp JOIN penduduk AS w ON w.nik = n.nik JOIN pesanan AS
+            p ON p.akun_id = h.akun_id WHERE p.sesi_id = 9 GROUP BY w.nik, w.nama
+          message: Ada yang hanya memesan dua kursi, dan itu masih wajar. Saring yang melewati batas enam.
+    hints:
+      - level: 1
+        kind: direction
+        body: Dari akun ke nomor, dari nomor ke orang, lalu jumlahkan kursinya untuk sesi 9.
+      - level: 2
+        kind: tables
+        body: "`hantu` disambung ke `akun`, `pemilik_nomor`, `penduduk`, dan sekali lagi ke `pesanan`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH hantu AS (
+            SELECT p.akun_id
+            FROM pesanan AS p
+            LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+            WHERE p.sesi_id BETWEEN 1 AND 6
+            GROUP BY p.akun_id
+            HAVING COUNT(DISTINCT p.sesi_id) >= 3
+               AND COUNT(d.id) = 0
+          )
+          SELECT w.nama, SUM(p.kursi) AS kursi
+          FROM hantu AS h
+          JOIN akun AS a ON a.id = h.akun_id
+          JOIN pemilik_nomor AS n ON n.nomor_hp = ____
+          JOIN penduduk AS w ON w.nik = ____
+          JOIN pesanan AS p ON p.akun_id = ____
+          WHERE p.sesi_id = 9
+          GROUP BY w.nik, w.nama
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: >-
+          - `GROUP BY` orangnya menyatukan akun dari dua nomor yang berbeda.
+
+          - `pesanan` dipakai dua kali: di dalam CTE untuk mencari akunnya, di luar untuk menjumlahkan kursi
+          sesi 9.
+        insertSql: |-
+          WITH hantu AS (
+            SELECT p.akun_id
+            FROM pesanan AS p
+            LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+            WHERE p.sesi_id BETWEEN 1 AND 6
+            GROUP BY p.akun_id
+            HAVING COUNT(DISTINCT p.sesi_id) >= 3
+               AND COUNT(d.id) = 0
+          )
+          SELECT w.nama, SUM(p.kursi) AS kursi
+          FROM hantu AS h
+          JOIN akun AS a ON a.id = h.akun_id
+          JOIN pemilik_nomor AS n ON n.nomor_hp = a.nomor_hp
+          JOIN penduduk AS w ON w.nik = n.nik
+          JOIN pesanan AS p ON p.akun_id = h.akun_id
+          WHERE p.sesi_id = 9
+          GROUP BY w.nik, w.nama
+          HAVING SUM(p.kursi) > 6;
+    onComplete: Seratus delapan dari seratus dua puluh kursi, lewat delapan belas akun dan dua ponsel.
+    suggestNote:
+      title: Pemborong sesi penutup
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Nadia Kusumawardani
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Darmawan Sitompul
+      note: Darmawan memang calo, dan petugas stasiun sudah menunggunya. Tapi tiketnya ia jual lagi, dan pembelinya
+        benar-benar datang.
+    - name: Yustina Kelen
+      note: Bu Yustina memesan empat sesi untuk murid-muridnya. Bus sekolahnya mogok tiga kali.
+    - name: Sarjono Kartodirjo
+      note: Pak Sarjono dan istrinya sakit bergantian. Mereka hanya memesan satu kursi setiap kali.
+    - name: Putut Wicaksana
+      note: Putut memesan tiga kali dan lupa tiga kali. Di sesi penutup ia hanya memesan dua kursi.
+  defaultWrongNote: Orang ini tidak memborong sesi penutup lewat akun-akun yang tidak pernah datang.
+  arrest:
+    scene: penangkapan-tiket-habis-gerbong-kosong
+    subtitle: Ia mengisi seluruh gerbong dengan orang yang tidak ada.
+    epilogue:
+      file: story/epilog.md

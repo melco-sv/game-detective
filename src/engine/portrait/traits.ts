@@ -117,6 +117,11 @@ export function portraitDistance(a: PortraitTraits, b: PortraitTraits): number {
 /** Dua pelaku harus berbeda minimal di sekian ciri terlihat (rambut, kumis/jenggot, kacamata, baju, …). */
 export const MIN_PORTRAIT_DISTANCE = 2;
 
+/** Laki-laki berambut sebahu tanpa kumis atau jenggot mudah disangka perempuan. */
+function looksAmbiguous(t: PortraitTraits): boolean {
+  return t.gender === "L" && t.hair === "gondrong" && t.facialHair === "tanpa";
+}
+
 /**
  * Cari wajah untuk `name` yang cukup berbeda dari semua pelaku di `used`
  * (lintas bab), lalu tambahkan ke `used`. Pelaku yang lebih baru yang
@@ -131,6 +136,7 @@ export function assignUniquePortrait(
 ): PortraitTraits {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const traits = portraitTraits(name, gender, age, attempt);
+    if (looksAmbiguous(traits)) continue;
     if (used.every((u) => portraitDistance(u, traits) >= MIN_PORTRAIT_DISTANCE)) {
       used.push(traits);
       return traits;

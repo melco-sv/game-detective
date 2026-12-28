@@ -1,0 +1,379 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s7-ch13-tiga-saksi-satu-kemeja
+slug: tiga-saksi-satu-kemeja
+season: 7
+order: 13
+version: 1.0.0
+locale: id-ID
+title: Tiga Saksi, Satu Kemeja
+tagline: Merah, kata yang satu. Oranye, kata yang lain.
+synopsis: Lampion tertua kampung hilang di tengah syukuran, di depan semua orang. Saksinya tiga, dan mereka
+  tidak sepakat. Gabungkan kesaksian mereka dengan OR, NOT, dan tanda kurung.
+difficulty: pemula
+estimatedMinutes: 13
+concepts:
+  - where
+  - in
+  - between
+  - like
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Rawa Teratai
+  date: 2027-02-03
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Ratih Kumala
+    role: Kepala Pos, DID Rawa Teratai
+  - id: analis
+    name: Tegar
+    role: Analis pos; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_tamu_syukuran.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: tamu_syukuran
+      label: Catatan Gerbang
+      icon: orang
+      description: Tamu syukuran yang dicatat relawan di gerbang, sampai pukul 15.18.
+      columns:
+        - name: nomor
+          type: INTEGER
+          key: PK
+          description: Nomor tamu
+        - name: nama
+          type: TEXT
+          description: Nama tamu
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK tamu
+        - name: asal
+          type: TEXT
+          description: Kelurahan tempat tinggal
+        - name: baju
+          type: TEXT
+          description: Warna baju
+        - name: alas_kaki
+          type: TEXT
+          description: "'sepatu', 'sandal', atau 'bakiak'"
+        - name: datang
+          type: TEXT
+          description: Jam datang (HH:MM)
+        - name: pulang
+          type: TEXT
+          description: Jam pulang (HH:MM). NULL bila masih di dalam.
+        - name: bawaan_pulang
+          type: TEXT
+          description: Barang yang dibawa saat pulang. NULL bila tidak ada.
+briefing:
+  file: story/briefing.md
+steps:
+  - id: merah-atau-oranye
+    title: Merah atau oranye
+    story:
+      file: story/langkah-1.md
+    objective: Tampilkan nama, nik, dan baju tamu yang bajunya 'merah' ATAU 'oranye'.
+    concepts:
+      - where
+    relatedTables:
+      - tamu_syukuran
+    validator:
+      type: keyColumn
+      column: nik
+      compare: set
+      solution: |-
+        SELECT nama, nik, baju
+        FROM tamu_syukuran
+        WHERE baju = 'merah'
+           OR baju = 'oranye';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nama, nik, baju FROM tamu_syukuran WHERE baju = 'merah' AND baju = 'oranye'
+          message: Hasilnya kosong. Tidak ada baju yang merah sekaligus oranye, jadi pakai OR, bukan AND. Kalau sudah
+            OR, periksa ejaan warnanya.
+        - sql: SELECT nama, nik, baju FROM tamu_syukuran WHERE baju = 'merah'
+          message: Itu baru kesaksian Bu Mirna. Tambahkan baju oranye dengan OR.
+    hints:
+      - level: 1
+        kind: direction
+        body: Dua syarat, dan cukup salah satunya yang benar.
+      - level: 2
+        kind: tables
+        body: Sheet `tamu_syukuran`, kolom `baju`. Tulis dua syarat lengkap yang disambung `OR`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nama, nik, baju
+          FROM tamu_syukuran
+          WHERE baju = 'merah'
+             ____ baju = 'oranye';
+      - level: 4
+        kind: solution
+        body: |-
+          - `AND` berarti kedua syarat harus benar; `OR` berarti cukup salah satu.
+          - Kolomnya ditulis dua kali: `baju = 'merah' OR baju = 'oranye'`.
+        insertSql: |-
+          SELECT nama, nik, baju
+          FROM tamu_syukuran
+          WHERE baju = 'merah'
+             OR baju = 'oranye';
+    onComplete: Dua puluh lima orang. Masih terlalu banyak, tapi orangnya pasti ada di antara mereka.
+    suggestNote:
+      title: Tamu berbaju merah atau oranye
+      tags:
+        - bukti
+  - id: bukan-orang-sini
+    title: Bukan orang sini
+    story:
+      file: story/langkah-2.md
+    objective: Dari tamu berbaju merah atau oranye, tampilkan nama, nik, dan asal yang asalnya BUKAN 'Rawa Teratai'.
+    concepts:
+      - where
+    relatedTables:
+      - tamu_syukuran
+    validator:
+      type: keyColumn
+      column: nik
+      compare: set
+      solution: |-
+        SELECT nama, nik, asal
+        FROM tamu_syukuran
+        WHERE (baju = 'merah' OR baju = 'oranye')
+          AND asal <> 'Rawa Teratai';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nama, nik, asal FROM tamu_syukuran WHERE baju = 'merah' OR baju = 'oranye' AND asal <> 'Rawa
+            Teratai'
+          message: Warga kampung berbaju merah masih ikut. Beri tanda kurung di sekeliling bagian OR.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kelompokkan dulu kedua warna itu, baru tambahkan syarat asalnya.
+      - level: 2
+        kind: tables
+        body: Tanda kurung untuk bagian `OR`, lalu `AND asal <> 'Rawa Teratai'`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nama, nik, asal
+          FROM tamu_syukuran
+          WHERE ____
+            AND asal ____ 'Rawa Teratai';
+      - level: 4
+        kind: solution
+        body: |-
+          - `<>` berarti tidak sama dengan.
+          - Tanda kurung membuat bagian `OR` dikerjakan lebih dulu, seperti di matematika.
+        insertSql: |-
+          SELECT nama, nik, asal
+          FROM tamu_syukuran
+          WHERE (baju = 'merah' OR baju = 'oranye')
+            AND asal <> 'Rawa Teratai';
+    onComplete: Tinggal sebelas. Tegar sudah menyilang empat belas tetangganya sendiri.
+    suggestNote:
+      title: Tamu dari luar kampung
+      tags:
+        - bukti
+  - id: bukan-sandal
+    title: Sepatu yang berbunyi
+    story:
+      file: story/langkah-3.md
+    objective: "Tambahkan dua syarat: alas_kaki BUKAN 'sandal' dan BUKAN 'bakiak', dan pulang antara '14:30' dan
+      '15:00'. Tampilkan nama, nik, alas_kaki, dan pulang."
+    concepts:
+      - where
+      - in
+      - between
+    relatedTables:
+      - tamu_syukuran
+    validator:
+      type: keyColumn
+      column: nik
+      compare: set
+      solution: |-
+        SELECT nama, nik, alas_kaki, pulang
+        FROM tamu_syukuran
+        WHERE (baju = 'merah' OR baju = 'oranye')
+          AND asal <> 'Rawa Teratai'
+          AND alas_kaki NOT IN ('sandal', 'bakiak')
+          AND pulang BETWEEN '14:30' AND '15:00';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nama, nik, alas_kaki, pulang FROM tamu_syukuran WHERE (baju = 'merah' OR baju = 'oranye') AND asal
+            <> 'Rawa Teratai' AND (alas_kaki <> 'sandal' OR alas_kaki <> 'bakiak') AND pulang BETWEEN '14:30'
+            AND '15:00'
+          message: Sandal pun lolos, karena sandal memang bukan bakiak. Dua kata BUKAN digabung dengan AND, atau pakai
+            NOT IN.
+        - sql: SELECT nama, nik, alas_kaki, pulang FROM tamu_syukuran WHERE (baju = 'merah' OR baju = 'oranye') AND asal
+            <> 'Rawa Teratai' AND alas_kaki NOT IN ('sandal', 'bakiak')
+          message: Yang pulang terlalu awal, terlalu sore, atau belum pulang masih ikut. Batasi jam pulangnya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Kamu sudah kenal IN. Kebalikannya tinggal ditambah satu kata.
+      - level: 2
+        kind: tables
+        body: "`NOT IN ('sandal', 'bakiak')` untuk alas kaki, `BETWEEN` untuk jam pulang."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nama, nik, alas_kaki, pulang
+          FROM tamu_syukuran
+          WHERE (baju = 'merah' OR baju = 'oranye')
+            AND asal <> 'Rawa Teratai'
+            AND alas_kaki ____ ('sandal', 'bakiak')
+            AND pulang ____ '14:30' AND '15:00';
+      - level: 4
+        kind: solution
+        body: |-
+          - `NOT IN (...)` berarti tidak ada di daftar itu.
+          - Tamu yang belum pulang jamnya NULL, jadi otomatis tidak ikut `BETWEEN`.
+        insertSql: |-
+          SELECT nama, nik, alas_kaki, pulang
+          FROM tamu_syukuran
+          WHERE (baju = 'merah' OR baju = 'oranye')
+            AND asal <> 'Rawa Teratai'
+            AND alas_kaki NOT IN ('sandal', 'bakiak')
+            AND pulang BETWEEN '14:30' AND '15:00';
+    onComplete: "Tiga orang: seorang penari, seorang wartawan, dan seorang penjual balon."
+    suggestNote:
+      title: Tiga tamu yang cocok
+      tags:
+        - bukti
+  - id: bukan-tas
+    title: Seperti orang pindahan
+    story:
+      file: story/langkah-4.md
+    objective: Dari ketiga orang itu, siapa yang bawaan_pulang-nya TIDAK diawali kata 'tas'? Tampilkan nama dan
+      bawaan_pulang.
+    concepts:
+      - where
+      - in
+      - between
+      - like
+    relatedTables:
+      - tamu_syukuran
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT nama, bawaan_pulang
+        FROM tamu_syukuran
+        WHERE (baju = 'merah' OR baju = 'oranye')
+          AND asal <> 'Rawa Teratai'
+          AND alas_kaki NOT IN ('sandal', 'bakiak')
+          AND pulang BETWEEN '14:30' AND '15:00'
+          AND bawaan_pulang NOT LIKE 'tas%';
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT nama, bawaan_pulang FROM tamu_syukuran WHERE (baju = 'merah' OR baju = 'oranye') AND asal <> 'Rawa
+            Teratai' AND alas_kaki NOT IN ('sandal', 'bakiak') AND pulang BETWEEN '14:30' AND '15:00' AND
+            bawaan_pulang LIKE 'tas%'
+          message: Itu yang MEMBAWA tas. Balikkan syaratnya dengan NOT LIKE.
+        - sql: SELECT nama, bawaan_pulang FROM tamu_syukuran WHERE bawaan_pulang NOT LIKE 'tas%' AND pulang BETWEEN
+            '14:30' AND '15:00'
+          message: Banyak orang pulang membawa bungkusan. Pertahankan syarat baju, asal, dan alas kakinya.
+    hints:
+      - level: 1
+        kind: direction
+        body: Satu syarat lagi. LIKE pun punya kebalikan.
+      - level: 2
+        kind: tables
+        body: "`bawaan_pulang NOT LIKE 'tas%'`, ditambahkan ke query sebelumnya."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT nama, bawaan_pulang
+          FROM tamu_syukuran
+          WHERE (baju = 'merah' OR baju = 'oranye')
+            AND asal <> 'Rawa Teratai'
+            AND alas_kaki NOT IN ('sandal', 'bakiak')
+            AND pulang BETWEEN '14:30' AND '15:00'
+            AND bawaan_pulang ____ '____';
+      - level: 4
+        kind: solution
+        body: |-
+          - `NOT LIKE 'tas%'` berarti teksnya tidak diawali kata tas.
+          - Lima syarat kecil bisa menyaring puluhan orang menjadi satu.
+        insertSql: |-
+          SELECT nama, bawaan_pulang
+          FROM tamu_syukuran
+          WHERE (baju = 'merah' OR baju = 'oranye')
+            AND asal <> 'Rawa Teratai'
+            AND alas_kaki NOT IN ('sandal', 'bakiak')
+            AND pulang BETWEEN '14:30' AND '15:00'
+            AND bawaan_pulang NOT LIKE 'tas%';
+    onComplete: Satu orang, dengan taplak meja kita di tangannya.
+    suggestNote:
+      title: Tamu yang pulang membawa bungkusan
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Dodi Firmansyah
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Sekar Ayuningtyas
+      note: Sekar menari di pembukaan. Yang ia bawa pulang tas kostumnya sendiri.
+    - name: Rio Pangemanan
+      note: Rio wartawan yang meliput sidang. Tasnya berisi kamera.
+    - name: Salma Kurniasih
+      note: Salma memang membawa bungkusan kain, tapi bajunya hijau. Ia pedagang kain.
+  defaultWrongNote: "Orang ini tidak cocok dengan ketiga kesaksian: baju, asal, alas kaki, jam pulang, dan bungkusannya."
+  arrest:
+    scene: penangkapan-tiga-saksi-satu-kemeja
+    subtitle: Tiga saksi yang tidak sepakat, dan ketiganya jujur.
+    epilogue:
+      file: story/epilog.md

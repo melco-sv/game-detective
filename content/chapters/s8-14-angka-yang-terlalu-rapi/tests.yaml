@@ -1,0 +1,81 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  persen-lulus:
+    pass:
+      - |-
+        SELECT p.komponen,
+               ROUND(100.0 * SUM(CASE WHEN p.nilai >= k.minimal THEN 1 ELSE 0 END) / COUNT(*), 1) AS persen_lulus
+        FROM periksa AS p
+        JOIN komponen AS k ON k.nama = p.komponen
+        GROUP BY p.komponen;
+      - SELECT p.komponen, ROUND(AVG(p.nilai >= k.minimal) * 100, 1) FROM periksa AS p JOIN komponen AS k ON k.nama = p.komponen GROUP BY p.komponen
+    fail:
+      - SELECT p.komponen, ROUND(SUM(CASE WHEN p.nilai >= k.minimal THEN 1 ELSE 0 END) / COUNT(*) * 100, 1) AS persen_lulus FROM periksa AS p JOIN komponen AS k ON k.nama = p.komponen GROUP BY p.komponen
+      - SELECT p.komponen, SUM(CASE WHEN p.nilai >= k.minimal THEN 1 ELSE 0 END) AS persen_lulus FROM periksa AS p JOIN komponen AS k ON k.nama = p.komponen GROUP BY p.komponen
+    expectMistake:
+      - sql: SELECT p.komponen, ROUND(SUM(CASE WHEN p.nilai >= k.minimal THEN 1 ELSE 0 END) / COUNT(*) * 100, 1) AS persen_lulus FROM periksa AS p JOIN komponen AS k ON k.nama = p.komponen GROUP BY p.komponen
+        mistake: 0
+      - sql: SELECT p.komponen, SUM(CASE WHEN p.nilai >= k.minimal THEN 1 ELSE 0 END) AS persen_lulus FROM periksa AS p JOIN komponen AS k ON k.nama = p.komponen GROUP BY p.komponen
+        mistake: 1
+  angka-berulang:
+    pass:
+      - |-
+        SELECT w.nama,
+               ROUND(100.0 * COUNT(DISTINCT p.nilai) / COUNT(*), 1) AS persen_beragam
+        FROM periksa AS p
+        JOIN penduduk AS w ON w.nik = p.nik
+        GROUP BY w.nik, w.nama;
+    fail:
+      - SELECT w.nama, COUNT(DISTINCT p.nilai) AS persen_beragam FROM periksa AS p JOIN penduduk AS w ON w.nik = p.nik GROUP BY w.nik, w.nama
+      - SELECT w.nama, COUNT(DISTINCT p.nilai) / COUNT(*) AS persen_beragam FROM periksa AS p JOIN penduduk AS w ON w.nik = p.nik GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(DISTINCT p.nilai) AS persen_beragam FROM periksa AS p JOIN penduduk AS w ON w.nik = p.nik GROUP BY w.nik, w.nama
+        mistake: 0
+      - sql: SELECT w.nama, COUNT(DISTINCT p.nilai) / COUNT(*) AS persen_beragam FROM periksa AS p JOIN penduduk AS w ON w.nik = p.nik GROUP BY w.nik, w.nama
+        mistake: 1
+  ronde-kilat:
+    pass:
+      - |-
+        SELECT kode_ronde,
+               (unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))) / 60 AS menit
+        FROM periksa
+        GROUP BY kode_ronde
+        HAVING (unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))) / 60 < 3;
+    fail:
+      - SELECT kode_ronde, (unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))) / 60 AS menit FROM periksa GROUP BY kode_ronde
+      - SELECT kode_ronde, unixepoch(MAX(waktu)) - unixepoch(MIN(waktu)) AS menit FROM periksa GROUP BY kode_ronde HAVING unixepoch(MAX(waktu)) - unixepoch(MIN(waktu)) < 3
+    expectMistake:
+      - sql: SELECT kode_ronde, (unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))) / 60 AS menit FROM periksa GROUP BY kode_ronde
+        mistake: 0
+      - sql: SELECT kode_ronde, unixepoch(MAX(waktu)) - unixepoch(MIN(waktu)) AS menit FROM periksa GROUP BY kode_ronde HAVING unixepoch(MAX(waktu)) - unixepoch(MIN(waktu)) < 3
+        mistake: 1
+  kata-sensor:
+    pass:
+      - |-
+        SELECT w.nama, COUNT(*) AS kali
+        FROM periksa AS p
+        JOIN sensor_kopling AS s
+          ON s.gerbong = p.gerbong
+         AND s.tanggal = date(p.waktu)
+        JOIN penduduk AS w ON w.nik = p.nik
+        WHERE p.komponen = 'kopling'
+          AND p.nilai - s.nilai >= 10
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    fail:
+      - SELECT w.nama, COUNT(*) AS kali FROM periksa AS p JOIN sensor_kopling AS s ON s.gerbong = p.gerbong JOIN penduduk AS w ON w.nik = p.nik WHERE p.komponen = 'kopling' AND p.nilai - s.nilai >= 10 GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+      - SELECT w.nama, COUNT(*) AS kali FROM periksa AS p JOIN sensor_kopling AS s ON s.gerbong = p.gerbong AND s.tanggal = date(p.waktu) JOIN penduduk AS w ON w.nik = p.nik WHERE p.komponen = 'kopling' AND p.nilai - s.nilai >= 10 GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS kali FROM periksa AS p JOIN sensor_kopling AS s ON s.gerbong = p.gerbong JOIN penduduk AS w ON w.nik = p.nik WHERE p.komponen = 'kopling' AND p.nilai - s.nilai >= 10 GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+        mistake: 0
+      - sql: SELECT w.nama, COUNT(*) AS kali FROM periksa AS p JOIN sensor_kopling AS s ON s.gerbong = p.gerbong AND s.tanggal = date(p.waktu) JOIN penduduk AS w ON w.nik = p.nik WHERE p.komponen = 'kopling' AND p.nilai - s.nilai >= 10 GROUP BY w.nik, w.nama
+        mistake: 1
+report:
+  pass:
+    - Ronald Pasaribu
+    - "  RONALD PASARIBU "
+  fail:
+    - Martha Kilikily
+    - Agus Salimun
+    - Fitriana Djafar
+    - Ronald

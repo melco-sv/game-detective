@@ -1,0 +1,458 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch14-angka-yang-terlalu-rapi
+slug: angka-yang-terlalu-rapi
+season: 8
+order: 14
+version: 1.0.0
+locale: id-ID
+title: Angka yang Terlalu Rapi
+tagline: Alat ukur tidak pernah seragam. Kecuali kalau tidak pernah dipakai.
+synopsis: Buku pemeriksaan kereta tidak punya cela, tapi masinisnya mendengar bunyi yang salah. Hitung persen,
+  ukur keragaman angkanya, lalu bandingkan dengan sensor yang tidak pernah dibaca siapa pun.
+difficulty: menengah
+estimatedMinutes: 27
+concepts:
+  - join
+  - case
+  - group-by
+  - aggregate
+  - distinct
+  - date-time
+  - having
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Kali Jernih
+  date: 2027-04-23
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_komponen.sql
+    - seed/03_periksa.sql
+    - seed/04_sensor_kopling.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: komponen
+      label: Batas Aman
+      icon: dokumen
+      description: Nilai terkecil yang masih aman untuk tiap komponen.
+      columns:
+        - name: nama
+          type: TEXT
+          key: PK
+          description: Nama komponen
+        - name: satuan
+          type: TEXT
+          description: Satuan ukur
+        - name: minimal
+          type: REAL
+          description: Nilai terkecil yang masih lulus
+    - name: periksa
+      label: Buku Pemeriksaan
+      icon: buku
+      description: Hasil pemeriksaan gerbong, 10–22 April 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+        - name: kode_ronde
+          type: TEXT
+          description: "Satu ronde = satu gerbong, empat komponen. Mis. R-0414-P3: 14 April, pagi, gerbong 3"
+        - name: gerbong
+          type: TEXT
+          description: "'G-1', 'G-2', atau 'G-3'"
+        - name: komponen
+          type: TEXT
+          key: FK
+          references: komponen.nama
+          description: Komponen yang diperiksa
+        - name: nilai
+          type: REAL
+          description: Angka yang ditulis pemeriksa
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pemeriksa
+    - name: sensor_kopling
+      label: Sensor Kopling
+      icon: kamera
+      description: Kekencangan kopling menurut sensor otomatis, sekali sehari.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: gerbong
+          type: TEXT
+          description: Kode gerbong
+        - name: nilai
+          type: REAL
+          description: Kekencangan (kN)
+briefing:
+  file: story/briefing.md
+steps:
+  - id: persen-lulus
+    title: Persen lulus
+    story:
+      file: story/langkah-1.md
+    objective: "Untuk tiap komponen, tampilkan PERSEN pemeriksaan yang lulus (nilai >= minimal), dibulatkan satu
+      angka di belakang koma. Kolom: komponen dan persennya."
+    concepts:
+      - join
+      - case
+      - group-by
+      - aggregate
+    relatedTables:
+      - periksa
+      - komponen
+    validator:
+      type: resultEquals
+      solution: >-
+        SELECT p.komponen,
+               ROUND(100.0 * SUM(CASE WHEN p.nilai >= k.minimal THEN 1 ELSE 0 END) / COUNT(*), 1) AS persen_lulus
+        FROM periksa AS p
+
+        JOIN komponen AS k ON k.nama = p.komponen
+
+        GROUP BY p.komponen;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT p.komponen, ROUND(SUM(CASE WHEN p.nilai >= k.minimal THEN 1 ELSE 0 END) / COUNT(*) * 100, 1) AS
+            persen_lulus FROM periksa AS p JOIN komponen AS k ON k.nama = p.komponen GROUP BY p.komponen
+          message: Pecahannya sudah terbuang sebelum dikali 100. Tulis 100.0 di depan, sebelum pembagian.
+        - sql: SELECT p.komponen, SUM(CASE WHEN p.nilai >= k.minimal THEN 1 ELSE 0 END) AS persen_lulus FROM periksa AS
+            p JOIN komponen AS k ON k.nama = p.komponen GROUP BY p.komponen
+          message: Itu jumlah yang lulus. Bagi dengan jumlah pemeriksaannya, lalu jadikan persen.
+    hints:
+      - level: 1
+        kind: direction
+        body: Persen = yang lulus dibagi semuanya, dikali seratus.
+      - level: 2
+        kind: tables
+        body: "`SUM(CASE WHEN ... THEN 1 ELSE 0 END)` untuk yang lulus, `COUNT(*)` untuk semuanya, `ROUND(..., 1)`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT p.komponen,
+                 ROUND(____ * SUM(CASE WHEN p.nilai >= ____ THEN 1 ELSE 0 END) / ____, 1) AS persen_lulus
+          FROM periksa AS p
+          JOIN komponen AS k ON k.nama = p.komponen
+          GROUP BY p.komponen;
+      - level: 4
+        kind: solution
+        body: |-
+          - `100.0` adalah bilangan pecahan, jadi hasil pembagiannya ikut menjadi pecahan.
+          - `ROUND(angka, 1)` menyisakan satu angka di belakang koma.
+        insertSql: >-
+          SELECT p.komponen,
+                 ROUND(100.0 * SUM(CASE WHEN p.nilai >= k.minimal THEN 1 ELSE 0 END) / COUNT(*), 1) AS persen_lulus
+          FROM periksa AS p
+
+          JOIN komponen AS k ON k.nama = p.komponen
+
+          GROUP BY p.komponen;
+    onComplete: "Rem, roda, dan pemadam sesekali gagal, seperti seharusnya. Kopling: seratus persen, tiga belas
+      hari berturut-turut."
+    suggestNote:
+      title: Persen lulus tiap komponen
+      tags:
+        - bukti
+  - id: angka-berulang
+    title: Angka yang berulang
+    story:
+      file: story/langkah-2.md
+    objective: "Untuk tiap pemeriksa, tampilkan nama dan PERSEN nilai yang berbeda-beda: jumlah nilai BERBEDA
+      dibagi jumlah pemeriksaannya, dibulatkan satu angka di belakang koma."
+    concepts:
+      - join
+      - group-by
+      - aggregate
+      - distinct
+    relatedTables:
+      - periksa
+      - penduduk
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT w.nama,
+               ROUND(100.0 * COUNT(DISTINCT p.nilai) / COUNT(*), 1) AS persen_beragam
+        FROM periksa AS p
+        JOIN penduduk AS w ON w.nik = p.nik
+        GROUP BY w.nik, w.nama;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT w.nama, COUNT(DISTINCT p.nilai) AS persen_beragam FROM periksa AS p JOIN penduduk AS w ON w.nik =
+            p.nik GROUP BY w.nik, w.nama
+          message: Orang yang lebih sering bertugas wajar punya lebih banyak angka. Bagi dengan jumlah pemeriksaannya.
+        - sql: SELECT w.nama, COUNT(DISTINCT p.nilai) / COUNT(*) AS persen_beragam FROM periksa AS p JOIN penduduk AS w
+            ON w.nik = p.nik GROUP BY w.nik, w.nama
+          message: Hasilnya nol semua, karena bilangan bulat dibagi bilangan bulat. Kalikan 100.0 lebih dulu.
+    hints:
+      - level: 1
+        kind: direction
+        body: Bandingkan banyaknya angka yang berbeda dengan banyaknya pengukuran.
+      - level: 2
+        kind: tables
+        body: "`100.0 * COUNT(DISTINCT p.nilai) / COUNT(*)`, dikelompokkan per pemeriksa."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama,
+                 ROUND(100.0 * ____ / ____, 1) AS persen_beragam
+          FROM periksa AS p
+          JOIN penduduk AS w ON w.nik = p.nik
+          GROUP BY ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `COUNT(DISTINCT kolom)` menghitung nilai yang berbeda saja.
+          - Membagi dengan `COUNT(*)` membuat orang yang jarang dan sering bertugas bisa dibandingkan.
+        insertSql: |-
+          SELECT w.nama,
+                 ROUND(100.0 * COUNT(DISTINCT p.nilai) / COUNT(*), 1) AS persen_beragam
+          FROM periksa AS p
+          JOIN penduduk AS w ON w.nik = p.nik
+          GROUP BY w.nik, w.nama;
+    onComplete: Bu Martha suka membulatkan, jadi angkanya agak seragam. Tapi satu orang lagi hampir tidak pernah
+      menulis angka baru.
+    suggestNote:
+      title: Keragaman angka tiap pemeriksa
+      tags:
+        - bukti
+  - id: ronde-kilat
+    title: Ronde kilat
+    story:
+      file: story/langkah-3.md
+    objective: Satu ronde berisi empat pemeriksaan. Tampilkan kode_ronde dan lamanya dalam MENIT (pemeriksaan
+      terakhir dikurangi yang pertama), hanya untuk ronde yang selesai KURANG DARI 3 menit.
+    concepts:
+      - date-time
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - periksa
+    validator:
+      type: keyColumn
+      column: kode_ronde
+      compare: set
+      solution: |-
+        SELECT kode_ronde,
+               (unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))) / 60 AS menit
+        FROM periksa
+        GROUP BY kode_ronde
+        HAVING (unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))) / 60 < 3;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT kode_ronde, (unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))) / 60 AS menit FROM periksa GROUP BY
+            kode_ronde
+          message: Semua ronde masih tampil. Saring lamanya dengan HAVING.
+        - sql: SELECT kode_ronde, unixepoch(MAX(waktu)) - unixepoch(MIN(waktu)) AS menit FROM periksa GROUP BY
+            kode_ronde HAVING unixepoch(MAX(waktu)) - unixepoch(MIN(waktu)) < 3
+          message: Itu masih dalam detik. Bagi 60 supaya menjadi menit.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tiap ronde punya waktu paling awal dan paling akhir. Kurangkan.
+      - level: 2
+        kind: tables
+        body: "`GROUP BY kode_ronde`, lalu `unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))` dibagi 60."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT kode_ronde,
+                 (unixepoch(____) - unixepoch(____)) / 60 AS menit
+          FROM periksa
+          GROUP BY ____
+          HAVING (unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))) / 60 < ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `MIN` dan `MAX` bekerja juga untuk waktu, karena tulisannya urut dari tahun sampai menit.
+          - `unixepoch` mengubahnya menjadi detik supaya bisa dikurangkan.
+        insertSql: |-
+          SELECT kode_ronde,
+                 (unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))) / 60 AS menit
+          FROM periksa
+          GROUP BY kode_ronde
+          HAVING (unixepoch(MAX(waktu)) - unixepoch(MIN(waktu))) / 60 < 3;
+    onComplete: Sembilan belas ronde yang selesai lebih cepat daripada membuka tutup kotak alat. Hampir semuanya
+      di gerbong tiga.
+    suggestNote:
+      title: Ronde yang terlalu cepat
+      tags:
+        - bukti
+  - id: kata-sensor
+    title: Kata sensor
+    story:
+      file: story/langkah-4.md
+    objective: Cocokkan pemeriksaan 'kopling' dengan sensor_kopling pada GERBONG dan TANGGAL yang sama. Siapa
+      pemeriksa yang angkanya 10 atau lebih DI ATAS sensor, LEBIH DARI SEKALI? Tampilkan nama dan berapa kali.
+    concepts:
+      - join
+      - date-time
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - periksa
+      - sensor_kopling
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        SELECT w.nama, COUNT(*) AS kali
+        FROM periksa AS p
+        JOIN sensor_kopling AS s
+          ON s.gerbong = p.gerbong
+         AND s.tanggal = date(p.waktu)
+        JOIN penduduk AS w ON w.nik = p.nik
+        WHERE p.komponen = 'kopling'
+          AND p.nilai - s.nilai >= 10
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS kali FROM periksa AS p JOIN sensor_kopling AS s ON s.gerbong = p.gerbong JOIN
+            penduduk AS w ON w.nik = p.nik WHERE p.komponen = 'kopling' AND p.nilai - s.nilai >= 10 GROUP BY
+            w.nik, w.nama HAVING COUNT(*) > 1
+          message: Angka hari ini dibandingkan dengan sensor hari lain, jadi semua orang tampak salah. Cocokkan juga
+            tanggalnya.
+        - sql: SELECT w.nama, COUNT(*) AS kali FROM periksa AS p JOIN sensor_kopling AS s ON s.gerbong = p.gerbong AND
+            s.tanggal = date(p.waktu) JOIN penduduk AS w ON w.nik = p.nik WHERE p.komponen = 'kopling' AND
+            p.nilai - s.nilai >= 10 GROUP BY w.nik, w.nama
+          message: Sensor gerbong satu sempat rusak sehari, dan dua pemeriksa kena getahnya. Saring yang berulang dengan
+            HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Dua kolom sekaligus menjadi jembatan: gerbongnya sama, dan harinya sama."
+      - level: 2
+        kind: tables
+        body: "`JOIN sensor_kopling` dengan dua syarat; `date(p.waktu)` mengambil tanggal dari waktu."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kali
+          FROM periksa AS p
+          JOIN sensor_kopling AS s
+            ON s.gerbong = p.gerbong
+           AND s.tanggal = ____
+          JOIN penduduk AS w ON w.nik = p.nik
+          WHERE p.komponen = 'kopling'
+            AND ____ >= 10
+          GROUP BY w.nik, w.nama
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - `ON` boleh berisi beberapa syarat yang digabung `AND`.
+          - `date(waktu)` membuang jamnya, supaya cocok dengan kolom `tanggal`.
+        insertSql: |-
+          SELECT w.nama, COUNT(*) AS kali
+          FROM periksa AS p
+          JOIN sensor_kopling AS s
+            ON s.gerbong = p.gerbong
+           AND s.tanggal = date(p.waktu)
+          JOIN penduduk AS w ON w.nik = p.nik
+          WHERE p.komponen = 'kopling'
+            AND p.nilai - s.nilai >= 10
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) > 1;
+    onComplete: Menurut bukunya, kopling itu kencang. Menurut sensornya, tinggal separuh.
+    suggestNote:
+      title: Pemeriksa yang dibantah sensor
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Ronald Pasaribu
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Martha Kilikily
+      note: Bu Martha suka membulatkan angka, dan sekali ia mengetik satu ronde sekaligus karena tabletnya mati.
+        Tapi angkanya cocok dengan sensor.
+    - name: Agus Salimun
+      note: Angka Agus benar. Sensor gerbong satu yang rusak pada hari itu.
+    - name: Fitriana Djafar
+      note: Angka Fitriana benar. Sensor gerbong satu yang rusak pada hari itu.
+  defaultWrongNote: Orang ini bukan pemeriksa yang angkanya berulang kali dibantah sensor.
+  arrest:
+    scene: penangkapan-angka-yang-terlalu-rapi
+    subtitle: Tujuh puluh dua pemeriksaan, enam angka, nol pengukuran.
+    epilogue:
+      file: story/epilog.md

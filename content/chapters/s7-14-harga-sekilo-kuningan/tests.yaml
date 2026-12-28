@@ -1,0 +1,72 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  harga-per-kilo:
+    pass:
+      - |-
+        SELECT id, lapak, ROUND(harga / berat_kg) AS per_kilo
+        FROM beli
+        WHERE bahan = 'kuningan';
+    fail:
+      - SELECT id, lapak, harga / berat_kg AS per_kilo FROM beli WHERE bahan = 'kuningan'
+      - SELECT id, lapak, harga AS per_kilo FROM beli WHERE bahan = 'kuningan'
+      - SELECT id, lapak, ROUND(harga * berat_kg) AS per_kilo FROM beli WHERE bahan = 'kuningan'
+    expectMistake:
+      - sql: SELECT id, lapak, harga / berat_kg AS per_kilo FROM beli WHERE bahan = 'kuningan'
+        mistake: 0
+      - sql: SELECT id, lapak, harga AS per_kilo FROM beli WHERE bahan = 'kuningan'
+        mistake: 1
+      - sql: SELECT id, lapak, ROUND(harga * berat_kg) AS per_kilo FROM beli WHERE bahan = 'kuningan'
+        mistake: 2
+  termurah-termahal:
+    pass:
+      - |-
+        SELECT lapak,
+               ROUND(MIN(harga / berat_kg)) AS termurah,
+               ROUND(MAX(harga / berat_kg)) AS termahal
+        FROM beli
+        WHERE bahan = 'kuningan'
+        GROUP BY lapak;
+    fail:
+      - SELECT lapak, MIN(harga) AS termurah, MAX(harga) AS termahal FROM beli WHERE bahan = 'kuningan' GROUP BY lapak
+      - SELECT lapak, ROUND(MIN(harga / berat_kg)) AS termurah, ROUND(MAX(harga / berat_kg)) AS termahal FROM beli GROUP BY lapak
+    expectMistake:
+      - sql: SELECT lapak, MIN(harga) AS termurah, MAX(harga) AS termahal FROM beli WHERE bahan = 'kuningan' GROUP BY lapak
+        mistake: 0
+      - sql: SELECT lapak, ROUND(MIN(harga / berat_kg)) AS termurah, ROUND(MAX(harga / berat_kg)) AS termahal FROM beli GROUP BY lapak
+        mistake: 1
+  terlalu-mahal:
+    pass:
+      - |-
+        SELECT id, waktu, lapak, berat_kg
+        FROM beli
+        WHERE bahan = 'kuningan'
+          AND harga / berat_kg > 100000;
+    fail:
+      - SELECT id, waktu, lapak, berat_kg FROM beli WHERE bahan = 'kuningan' AND harga > 100000
+    expectMistake:
+      - sql: SELECT id, waktu, lapak, berat_kg FROM beli WHERE bahan = 'kuningan' AND harga > 100000
+        mistake: 0
+  untung-berlipat:
+    pass:
+      - |-
+        SELECT w.nama, j.harga_jual - b.harga AS untung
+        FROM jual AS j
+        JOIN beli AS b ON b.id = j.beli_id
+        JOIN lapak AS l ON l.nomor = b.lapak
+        JOIN penduduk AS w ON w.nik = l.nik_pemilik
+        WHERE j.harga_jual > 5 * b.harga;
+    fail:
+      - SELECT w.nama, j.harga_jual - b.harga AS untung FROM jual AS j JOIN beli AS b ON b.id = j.beli_id JOIN lapak AS l ON l.nomor = b.lapak JOIN penduduk AS w ON w.nik = l.nik_pemilik WHERE j.harga_jual - b.harga > 500000
+    expectMistake:
+      - sql: SELECT w.nama, j.harga_jual - b.harga AS untung FROM jual AS j JOIN beli AS b ON b.id = j.beli_id JOIN lapak AS l ON l.nomor = b.lapak JOIN penduduk AS w ON w.nik = l.nik_pemilik WHERE j.harga_jual - b.harga > 500000
+        mistake: 0
+report:
+  pass:
+    - Rosalina Tambunan
+    - "  ROSALINA TAMBUNAN "
+  fail:
+    - Haris Munandar
+    - Tobias Rumlus
+    - Ningrum Sekarwati
+    - Ujang Komarudin
+    - Rosalina

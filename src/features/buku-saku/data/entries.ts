@@ -100,6 +100,20 @@ export const BUKU_SAKU_ENTRIES: BukuSakuEntry[] = [
     example: "SELECT nama AS nama_lengkap FROM penduduk p;",
   },
   {
+    id: "hitungan-round",
+    title: "Hitungan dan ROUND",
+    topic: "dasar",
+    concepts: ["select"],
+    description:
+      "Kolom boleh dihitung langsung dengan +, -, *, dan /. ROUND(angka) membulatkan ke bilangan bulat, ROUND(angka, 1) menyisakan satu angka di belakang koma. Bilangan bulat dibagi bilangan bulat membuang pecahannya, jadi kalikan 100.0 lebih dulu saat menghitung persen.",
+    example: "SELECT barang, ROUND(harga / berat_kg) AS per_kilo FROM beli;",
+    dialect: {
+      sqlite: "7 / 2 = 3, tapi 7 / 2.0 = 3.5",
+      postgresql: "Sama; ROUND(angka, 1) hanya untuk tipe numeric",
+      mysql: "7 / 2 = 3.5; pakai DIV untuk membuang pecahannya",
+    },
+  },
+  {
     id: "case",
     title: "CASE WHEN",
     topic: "dasar",

@@ -1,0 +1,101 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  dipesan-dan-datang:
+    pass:
+      - |-
+        SELECT s.id, SUM(p.kursi) AS dipesan, COALESCE(SUM(d.masuk), 0) AS datang
+        FROM sesi AS s
+        JOIN pesanan AS p ON p.sesi_id = s.id
+        LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+        GROUP BY s.id;
+    fail:
+      - SELECT s.id, SUM(p.kursi) AS dipesan, COALESCE(SUM(d.masuk), 0) AS datang FROM sesi AS s JOIN pesanan AS p ON p.sesi_id = s.id JOIN pindai AS d ON d.pesanan_id = p.id GROUP BY s.id
+      - SELECT s.id, SUM(p.kursi) AS dipesan, SUM(d.masuk) AS datang FROM sesi AS s JOIN pesanan AS p ON p.sesi_id = s.id LEFT JOIN pindai AS d ON d.pesanan_id = p.id GROUP BY s.id
+    expectMistake:
+      - sql: SELECT s.id, SUM(p.kursi) AS dipesan, COALESCE(SUM(d.masuk), 0) AS datang FROM sesi AS s JOIN pesanan AS p ON p.sesi_id = s.id JOIN pindai AS d ON d.pesanan_id = p.id GROUP BY s.id
+        mistake: 0
+      - sql: SELECT s.id, SUM(p.kursi) AS dipesan, SUM(d.masuk) AS datang FROM sesi AS s JOIN pesanan AS p ON p.sesi_id = s.id LEFT JOIN pindai AS d ON d.pesanan_id = p.id GROUP BY s.id
+        mistake: 1
+  tak-pernah-datang:
+    pass:
+      - |-
+        SELECT p.akun_id, COUNT(DISTINCT p.sesi_id) AS sesi
+        FROM pesanan AS p
+        LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+        WHERE p.sesi_id BETWEEN 1 AND 6
+        GROUP BY p.akun_id
+        HAVING COUNT(DISTINCT p.sesi_id) >= 3
+           AND COUNT(d.id) = 0;
+      - SELECT akun_id, COUNT(DISTINCT sesi_id) FROM pesanan WHERE sesi_id <= 6 AND akun_id NOT IN (SELECT p.akun_id FROM pesanan AS p JOIN pindai AS d ON d.pesanan_id = p.id) GROUP BY akun_id HAVING COUNT(DISTINCT sesi_id) >= 3
+    fail:
+      - SELECT p.akun_id, COUNT(DISTINCT p.sesi_id) AS sesi FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 AND d.id IS NULL GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3
+      - SELECT p.akun_id, COUNT(DISTINCT p.sesi_id) AS sesi FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3
+    expectMistake:
+      - sql: SELECT p.akun_id, COUNT(DISTINCT p.sesi_id) AS sesi FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 AND d.id IS NULL GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3
+        mistake: 0
+      - sql: SELECT p.akun_id, COUNT(DISTINCT p.sesi_id) AS sesi FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3
+        mistake: 1
+  satu-nomor:
+    pass:
+      - |-
+        WITH hantu AS (
+          SELECT p.akun_id
+          FROM pesanan AS p
+          LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+          WHERE p.sesi_id BETWEEN 1 AND 6
+          GROUP BY p.akun_id
+          HAVING COUNT(DISTINCT p.sesi_id) >= 3
+             AND COUNT(d.id) = 0
+        )
+        SELECT a.nomor_hp, COUNT(*) AS akun
+        FROM hantu AS h
+        JOIN akun AS a ON a.id = h.akun_id
+        GROUP BY a.nomor_hp
+        HAVING COUNT(*) > 1;
+    fail:
+      - SELECT nomor_hp, COUNT(*) AS akun FROM akun GROUP BY nomor_hp HAVING COUNT(*) > 1
+      - WITH hantu AS (SELECT p.akun_id FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3 AND COUNT(d.id) = 0) SELECT a.nomor_hp, COUNT(*) AS akun FROM hantu AS h JOIN akun AS a ON a.id = h.akun_id GROUP BY a.nomor_hp
+    expectMistake:
+      - sql: SELECT nomor_hp, COUNT(*) AS akun FROM akun GROUP BY nomor_hp HAVING COUNT(*) > 1
+        mistake: 0
+      - sql: WITH hantu AS (SELECT p.akun_id FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3 AND COUNT(d.id) = 0) SELECT a.nomor_hp, COUNT(*) AS akun FROM hantu AS h JOIN akun AS a ON a.id = h.akun_id GROUP BY a.nomor_hp
+        mistake: 1
+  sesi-penutup:
+    pass:
+      - |-
+        WITH hantu AS (
+          SELECT p.akun_id
+          FROM pesanan AS p
+          LEFT JOIN pindai AS d ON d.pesanan_id = p.id
+          WHERE p.sesi_id BETWEEN 1 AND 6
+          GROUP BY p.akun_id
+          HAVING COUNT(DISTINCT p.sesi_id) >= 3
+             AND COUNT(d.id) = 0
+        )
+        SELECT w.nama, SUM(p.kursi) AS kursi
+        FROM hantu AS h
+        JOIN akun AS a ON a.id = h.akun_id
+        JOIN pemilik_nomor AS n ON n.nomor_hp = a.nomor_hp
+        JOIN penduduk AS w ON w.nik = n.nik
+        JOIN pesanan AS p ON p.akun_id = h.akun_id
+        WHERE p.sesi_id = 9
+        GROUP BY w.nik, w.nama
+        HAVING SUM(p.kursi) > 6;
+    fail:
+      - WITH hantu AS (SELECT p.akun_id FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3 AND COUNT(d.id) = 0) SELECT w.nama, SUM(p.kursi) AS kursi FROM hantu AS h JOIN akun AS a ON a.id = h.akun_id JOIN pemilik_nomor AS n ON n.nomor_hp = a.nomor_hp JOIN penduduk AS w ON w.nik = n.nik JOIN pesanan AS p ON p.akun_id = h.akun_id GROUP BY w.nik, w.nama HAVING SUM(p.kursi) > 6
+      - WITH hantu AS (SELECT p.akun_id FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3 AND COUNT(d.id) = 0) SELECT w.nama, SUM(p.kursi) AS kursi FROM hantu AS h JOIN akun AS a ON a.id = h.akun_id JOIN pemilik_nomor AS n ON n.nomor_hp = a.nomor_hp JOIN penduduk AS w ON w.nik = n.nik JOIN pesanan AS p ON p.akun_id = h.akun_id WHERE p.sesi_id = 9 GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: WITH hantu AS (SELECT p.akun_id FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3 AND COUNT(d.id) = 0) SELECT w.nama, SUM(p.kursi) AS kursi FROM hantu AS h JOIN akun AS a ON a.id = h.akun_id JOIN pemilik_nomor AS n ON n.nomor_hp = a.nomor_hp JOIN penduduk AS w ON w.nik = n.nik JOIN pesanan AS p ON p.akun_id = h.akun_id GROUP BY w.nik, w.nama HAVING SUM(p.kursi) > 6
+        mistake: 0
+      - sql: WITH hantu AS (SELECT p.akun_id FROM pesanan AS p LEFT JOIN pindai AS d ON d.pesanan_id = p.id WHERE p.sesi_id BETWEEN 1 AND 6 GROUP BY p.akun_id HAVING COUNT(DISTINCT p.sesi_id) >= 3 AND COUNT(d.id) = 0) SELECT w.nama, SUM(p.kursi) AS kursi FROM hantu AS h JOIN akun AS a ON a.id = h.akun_id JOIN pemilik_nomor AS n ON n.nomor_hp = a.nomor_hp JOIN penduduk AS w ON w.nik = n.nik JOIN pesanan AS p ON p.akun_id = h.akun_id WHERE p.sesi_id = 9 GROUP BY w.nik, w.nama
+        mistake: 1
+report:
+  pass:
+    - Nadia Kusumawardani
+    - "  NADIA KUSUMAWARDANI "
+  fail:
+    - Darmawan Sitompul
+    - Yustina Kelen
+    - Sarjono Kartodirjo
+    - Putut Wicaksana
+    - Nadia

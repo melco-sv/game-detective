@@ -47,6 +47,13 @@ describe("assignUniquePortrait", () => {
     }
   });
 
+  it("laki-laki berambut gondrong selalu berkumis atau berjenggot", () => {
+    const portraits = Array.from({ length: 200 }, (_, i) => assignUniquePortrait(`Pelaku Nomor ${i}`, "L", 60, []));
+    const gondrong = portraits.filter((p) => p.hair === "gondrong");
+    expect(gondrong.length).toBeGreaterThan(0);
+    for (const p of gondrong) expect(p.facialHair).not.toBe("tanpa");
+  });
+
   it("beda jenis kelamin tidak pernah dianggap mirip", () => {
     expect(portraitDistance(portraitTraits("X", "L", 30), portraitTraits("X", "P", 30))).toBe(Number.POSITIVE_INFINITY);
   });

@@ -1,0 +1,560 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+formatVersion: 1
+id: s8-ch15-kereta-yang-terlalu-cepat
+slug: kereta-yang-terlalu-cepat
+season: 8
+order: 15
+version: 1.0.0
+locale: id-ID
+title: Kereta yang Terlalu Cepat
+tagline: Relnya hanya kuat enam puluh. Catatannya bilang seratus dua puluh sembilan.
+synopsis: Buku catatan masinis dan layar pengendali berbeda sebelas menit. Waktu tidak bisa dihapus, hanya
+  bisa dipindahkan, dan di suatu tempat keretanya jadi terlihat terlalu cepat.
+difficulty: menengah
+estimatedMinutes: 30
+concepts:
+  - self-join
+  - join
+  - date-time
+  - correlated-subquery
+  - subquery
+  - aggregate
+  - cte
+  - group-by
+  - having
+engine: sqlite
+violence: none
+setting:
+  city: Wiralaga
+  district: Sendang Mulyo
+  date: 2027-04-27
+  timezone: WIB
+characters:
+  - id: kepala
+    name: Bu Meutia Rahman
+    role: Kepala Unit, Unit Rel DID
+  - id: analis
+    name: Bayu
+    role: Analis Unit Rel; menulis petunjuk di panel Bantuan
+database:
+  schema: schema.sql
+  seed:
+    - seed/01_penduduk.sql
+    - seed/02_titik.sql
+    - seed/03_perjalanan.sql
+    - seed/04_lintasan.sql
+    - seed/05_suntingan.sql
+  tables:
+    - name: penduduk
+      label: Data Penduduk
+      icon: orang
+      description: Data kependudukan Kota Wiralaga (fiktif).
+      columns:
+        - name: nik
+          type: TEXT
+          key: PK
+          description: Nomor Induk Kependudukan (fiktif)
+        - name: nama
+          type: TEXT
+          description: Nama lengkap
+        - name: jenis_kelamin
+          type: TEXT
+          description: "'L' atau 'P'"
+        - name: tanggal_lahir
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: pekerjaan
+          type: TEXT
+          description: Pekerjaan
+        - name: alamat
+          type: TEXT
+          description: Alamat
+        - name: kelurahan
+          type: TEXT
+          description: Kelurahan di Wiralaga
+    - name: titik
+      label: Titik Catat
+      icon: peta
+      description: Tujuh titik di jalur Gerbang Timur – Pelabuhan Karang.
+      columns:
+        - name: urut
+          type: INTEGER
+          key: PK
+          description: Urutan titik dari Gerbang Timur
+        - name: nama
+          type: TEXT
+          description: Nama titik
+        - name: km
+          type: REAL
+          description: Jarak dari Gerbang Timur (kilometer)
+        - name: pencatat
+          type: TEXT
+          description: "'petugas' (diketik orang) atau 'sensor' (otomatis)"
+    - name: perjalanan
+      label: Perjalanan Kereta
+      icon: kendaraan
+      description: Perjalanan 12–26 April 2027.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor perjalanan
+        - name: tanggal
+          type: TEXT
+          description: YYYY-MM-DD
+        - name: jenis
+          type: TEXT
+          description: "'penumpang', 'barang', atau 'uji coba'"
+        - name: nik_masinis
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK masinis
+    - name: lintasan
+      label: Catatan Lintasan
+      icon: dokumen
+      description: Jam kereta melewati tiap titik. Sensor yang mati tidak meninggalkan catatan.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor catatan
+        - name: perjalanan_id
+          type: INTEGER
+          key: FK
+          references: perjalanan.id
+          description: Perjalanan
+        - name: urut
+          type: INTEGER
+          key: FK
+          references: titik.urut
+          description: Titik yang dilewati
+        - name: waktu
+          type: TEXT
+          description: YYYY-MM-DD HH:MM
+    - name: suntingan
+      label: Riwayat Suntingan
+      icon: buku
+      description: Catatan lintasan yang pernah diubah setelah disimpan.
+      columns:
+        - name: id
+          type: INTEGER
+          key: PK
+          description: Nomor suntingan
+        - name: lintasan_id
+          type: INTEGER
+          key: FK
+          references: lintasan.id
+          description: Catatan yang diubah
+        - name: waktu
+          type: TEXT
+          description: Waktu diubah (YYYY-MM-DD HH:MM)
+        - name: nik
+          type: TEXT
+          key: FK
+          references: penduduk.nik
+          description: NIK pengubah
+        - name: alasan
+          type: TEXT
+          description: Alasan yang ditulis
+briefing:
+  file: story/briefing.md
+steps:
+  - id: titik-ke-titik
+    title: Dari titik ke titik
+    story:
+      file: story/langkah-1.md
+    objective: "Untuk perjalanan 230, sambungkan lintasan dengan dirinya sendiri: titik kedua = urut titik pertama
+      + 1. Tampilkan urut titik pertama, urut titik kedua, dan lama tempuhnya dalam menit."
+    concepts:
+      - self-join
+      - join
+      - date-time
+    relatedTables:
+      - lintasan
+    validator:
+      type: resultEquals
+      solution: |-
+        SELECT a.urut AS dari, b.urut AS ke,
+               (unixepoch(b.waktu) - unixepoch(a.waktu)) / 60 AS menit
+        FROM lintasan AS a
+        JOIN lintasan AS b
+          ON b.perjalanan_id = a.perjalanan_id
+         AND b.urut = a.urut + 1
+        WHERE a.perjalanan_id = 230;
+      options:
+        rowOrder: any
+        columnOrder: any
+        columnNames: ignore
+    feedback:
+      rowCount: relative
+      columnCount: true
+      mistakes:
+        - sql: SELECT a.urut AS dari, b.urut AS ke, (unixepoch(b.waktu) - unixepoch(a.waktu)) / 60 AS menit FROM
+            lintasan AS a JOIN lintasan AS b ON b.urut = a.urut + 1 WHERE a.perjalanan_id = 230
+          message: Titik berikutnya diambil dari perjalanan lain juga. Samakan perjalanan_id-nya.
+        - sql: SELECT a.urut AS dari, b.urut AS ke, unixepoch(b.waktu) - unixepoch(a.waktu) AS menit FROM lintasan AS a
+            JOIN lintasan AS b ON b.perjalanan_id = a.perjalanan_id AND b.urut = a.urut + 1 WHERE
+            a.perjalanan_id = 230
+          message: Itu masih dalam detik. Bagi 60.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Satu sheet dipakai dua kali: titik asal dan titik tujuan."
+      - level: 2
+        kind: tables
+        body: Self-join `lintasan` lewat `perjalanan_id` yang sama dan `b.urut = a.urut + 1`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT a.urut AS dari, b.urut AS ke,
+                 (unixepoch(b.waktu) - unixepoch(a.waktu)) / ____ AS menit
+          FROM lintasan AS a
+          JOIN lintasan AS b
+            ON b.perjalanan_id = ____
+           AND b.urut = ____
+          WHERE a.perjalanan_id = 230;
+      - level: 4
+        kind: solution
+        body: |-
+          - `a.urut + 1` boleh ditulis langsung di dalam `ON`.
+          - Tujuh titik menghasilkan enam potongan jalan.
+        insertSql: |-
+          SELECT a.urut AS dari, b.urut AS ke,
+                 (unixepoch(b.waktu) - unixepoch(a.waktu)) / 60 AS menit
+          FROM lintasan AS a
+          JOIN lintasan AS b
+            ON b.perjalanan_id = a.perjalanan_id
+           AND b.urut = a.urut + 1
+          WHERE a.perjalanan_id = 230;
+    onComplete: "Lima kilometer dari Karang Sari ke kebun tebu: enam belas menit. Dua puluh tiga kilometer
+      terakhir: empat belas menit."
+    suggestNote:
+      title: Lama tempuh tiap potongan jalan
+      tags:
+        - bukti
+  - id: lebih-dari-delapan-puluh
+    title: Lebih dari delapan puluh
+    story:
+      file: story/langkah-2.md
+    objective: Dari SEMUA perjalanan, tampilkan perjalanan_id, urut titik tujuan, dan kecepatannya (km/jam) untuk
+      potongan jalan yang LEBIH DARI 80 km/jam.
+    concepts:
+      - self-join
+      - join
+      - date-time
+    relatedTables:
+      - lintasan
+      - titik
+    validator:
+      type: keyColumn
+      column: perjalanan_id
+      compare: set
+      solution: |-
+        SELECT a.perjalanan_id, b.urut,
+               ROUND((tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu))) AS kecepatan
+        FROM lintasan AS a
+        JOIN lintasan AS b
+          ON b.perjalanan_id = a.perjalanan_id
+         AND b.urut = a.urut + 1
+        JOIN titik AS ta ON ta.urut = a.urut
+        JOIN titik AS tb ON tb.urut = b.urut
+        WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT a.perjalanan_id, b.urut, (tb.km - ta.km) / (unixepoch(b.waktu) - unixepoch(a.waktu)) AS kecepatan
+            FROM lintasan AS a JOIN lintasan AS b ON b.perjalanan_id = a.perjalanan_id AND b.urut = a.urut + 1
+            JOIN titik AS ta ON ta.urut = a.urut JOIN titik AS tb ON tb.urut = b.urut WHERE (tb.km - ta.km) /
+            (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80
+          message: Tidak ada yang lolos. Selisih waktunya dalam detik, jadi kalikan 3600 supaya kecepatannya menjadi per
+            jam.
+    hints:
+      - level: 1
+        kind: direction
+        body: Tambahkan jarak ke query tadi. Dua titik berarti sheet titik disambung dua kali.
+      - level: 2
+        kind: tables
+        body: "`JOIN titik AS ta` lewat `a.urut`, `AS tb` lewat `b.urut`, lalu `(tb.km - ta.km) * 3600.0 / detik`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT a.perjalanan_id, b.urut,
+                 ROUND((tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu))) AS kecepatan
+          FROM lintasan AS a
+          JOIN lintasan AS b
+            ON b.perjalanan_id = a.perjalanan_id
+           AND b.urut = a.urut + 1
+          JOIN titik AS ta ON ta.urut = ____
+          JOIN titik AS tb ON tb.urut = ____
+          WHERE (tb.km - ta.km) * ____ / (unixepoch(b.waktu) - unixepoch(a.waktu)) > ____;
+      - level: 4
+        kind: solution
+        body: |-
+          - Satu jam ada 3600 detik, jadi km per detik dikali 3600 menjadi km per jam.
+          - Hitungannya ditulis dua kali: untuk ditampilkan, dan untuk disaring.
+        insertSql: |-
+          SELECT a.perjalanan_id, b.urut,
+                 ROUND((tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu))) AS kecepatan
+          FROM lintasan AS a
+          JOIN lintasan AS b
+            ON b.perjalanan_id = a.perjalanan_id
+           AND b.urut = a.urut + 1
+          JOIN titik AS ta ON ta.urut = a.urut
+          JOIN titik AS tb ON tb.urut = b.urut
+          WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80;
+    onComplete: Empat perjalanan yang seharusnya sudah keluar rel.
+    suggestNote:
+      title: Potongan jalan yang terlalu cepat
+      tags:
+        - bukti
+  - id: titik-yang-hilang
+    title: Titik yang hilang
+    story:
+      file: story/langkah-3.md
+    objective: Ulangi pencarian kecepatan lebih dari 80 km/jam, tetapi pasangkan tiap titik dengan titik TERCATAT
+      terakhir sebelumnya di perjalanan yang sama, walaupun ada titik yang hilang. Tampilkan perjalanan_id,
+      urut titik tujuan, dan kecepatannya.
+    concepts:
+      - correlated-subquery
+      - subquery
+      - self-join
+      - join
+      - date-time
+      - aggregate
+    relatedTables:
+      - lintasan
+      - titik
+    validator:
+      type: keyColumn
+      column: perjalanan_id
+      compare: set
+      solution: |-
+        SELECT b.perjalanan_id, b.urut,
+               ROUND((tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu))) AS kecepatan
+        FROM lintasan AS b
+        JOIN lintasan AS a
+          ON a.perjalanan_id = b.perjalanan_id
+         AND a.urut = (
+           SELECT MAX(x.urut)
+           FROM lintasan AS x
+           WHERE x.perjalanan_id = b.perjalanan_id
+             AND x.urut < b.urut
+         )
+        JOIN titik AS ta ON ta.urut = a.urut
+        JOIN titik AS tb ON tb.urut = b.urut
+        WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT a.perjalanan_id, b.urut FROM lintasan AS a JOIN lintasan AS b ON b.perjalanan_id = a.perjalanan_id
+            AND b.urut = a.urut + 1 JOIN titik AS ta ON ta.urut = a.urut JOIN titik AS tb ON tb.urut = b.urut
+            WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80
+          message: Dua perjalanan masih lolos karena titik 6-nya hilang. Cari urut terbesar yang masih lebih kecil, di
+            perjalanan yang sama.
+    hints:
+      - level: 1
+        kind: direction
+        body: "Untuk tiap titik, tanyakan: urut terbesar mana yang masih di bawah saya, di perjalanan ini?"
+      - level: 2
+        kind: tables
+        body: Subquery `MAX(x.urut)` dengan `x.perjalanan_id = b.perjalanan_id AND x.urut < b.urut`.
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          SELECT b.perjalanan_id, b.urut,
+                 ROUND((tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu))) AS kecepatan
+          FROM lintasan AS b
+          JOIN lintasan AS a
+            ON a.perjalanan_id = b.perjalanan_id
+           AND a.urut = (
+             SELECT ____
+             FROM lintasan AS x
+             WHERE x.perjalanan_id = ____
+               AND x.urut ____ b.urut
+           )
+          JOIN titik AS ta ON ta.urut = a.urut
+          JOIN titik AS tb ON tb.urut = b.urut
+          WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80;
+      - level: 4
+        kind: solution
+        body: |-
+          - Subquery ini dihitung ulang untuk tiap titik, karena memakai `b.perjalanan_id` dan `b.urut`.
+          - Cara ini tetap benar walaupun ada satu atau beberapa titik yang hilang.
+        insertSql: |-
+          SELECT b.perjalanan_id, b.urut,
+                 ROUND((tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu))) AS kecepatan
+          FROM lintasan AS b
+          JOIN lintasan AS a
+            ON a.perjalanan_id = b.perjalanan_id
+           AND a.urut = (
+             SELECT MAX(x.urut)
+             FROM lintasan AS x
+             WHERE x.perjalanan_id = b.perjalanan_id
+               AND x.urut < b.urut
+           )
+          JOIN titik AS ta ON ta.urut = a.urut
+          JOIN titik AS tb ON tb.urut = b.urut
+          WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80;
+    onComplete: Enam perjalanan, bukan empat. Dua yang tadi lolos justru yang paling awal.
+    suggestNote:
+      title: Semua perjalanan yang terlalu cepat
+      tags:
+        - bukti
+  - id: yang-menyunting
+    title: Yang merapikan jam
+    story:
+      file: story/langkah-4.md
+    objective: Bungkus langkah 3 dengan WITH, tetapi ambil id lintasan titik tujuannya. Siapa yang menyunting
+      LEBIH DARI SATU catatan itu? Tampilkan nama dan jumlahnya.
+    concepts:
+      - cte
+      - correlated-subquery
+      - subquery
+      - self-join
+      - join
+      - date-time
+      - group-by
+      - having
+      - aggregate
+    relatedTables:
+      - lintasan
+      - titik
+      - suntingan
+      - penduduk
+    validator:
+      type: keyColumn
+      column: nama
+      compare: set
+      solution: |-
+        WITH kilat AS (
+          SELECT b.id
+          FROM lintasan AS b
+          JOIN lintasan AS a
+            ON a.perjalanan_id = b.perjalanan_id
+           AND a.urut = (
+             SELECT MAX(x.urut)
+             FROM lintasan AS x
+             WHERE x.perjalanan_id = b.perjalanan_id
+               AND x.urut < b.urut
+           )
+          JOIN titik AS ta ON ta.urut = a.urut
+          JOIN titik AS tb ON tb.urut = b.urut
+          WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80
+        )
+        SELECT w.nama, COUNT(*) AS suntingan
+        FROM kilat AS k
+        JOIN suntingan AS s ON s.lintasan_id = k.id
+        JOIN penduduk AS w ON w.nik = s.nik
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    feedback:
+      rowCount: relative
+      mistakes:
+        - sql: SELECT w.nama, COUNT(*) AS suntingan FROM suntingan AS s JOIN penduduk AS w ON w.nik = s.nik GROUP BY
+            w.nik, w.nama HAVING COUNT(*) > 1
+          message: Semua petugas pernah menyunting jam, dan kebanyakan wajar. Batasi ke catatan yang membuat kereta
+            terlalu cepat.
+        - sql: WITH kilat AS (SELECT b.id FROM lintasan AS b JOIN lintasan AS a ON a.perjalanan_id = b.perjalanan_id AND
+            a.urut = (SELECT MAX(x.urut) FROM lintasan AS x WHERE x.perjalanan_id = b.perjalanan_id AND x.urut
+            < b.urut) JOIN titik AS ta ON ta.urut = a.urut JOIN titik AS tb ON tb.urut = b.urut WHERE (tb.km -
+            ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80) SELECT w.nama, COUNT(*) AS
+            suntingan FROM kilat AS k JOIN suntingan AS s ON s.lintasan_id = k.id JOIN penduduk AS w ON w.nik
+            = s.nik GROUP BY w.nik, w.nama
+          message: Retno yang salah ketik sekali ikut tampil. Saring dengan HAVING.
+    hints:
+      - level: 1
+        kind: direction
+        body: Langkah 3 memberi enam catatan. Cari siapa saja yang pernah mengubahnya.
+      - level: 2
+        kind: tables
+        body: "`WITH kilat AS (langkah 3, cukup b.id)`, `JOIN suntingan` lewat `lintasan_id`, lalu `GROUP BY` dan
+          `HAVING`."
+      - level: 3
+        kind: skeleton
+        body: "Lengkapi bagian yang kosong:"
+        insertSql: |-
+          WITH kilat AS (
+            SELECT ____
+            FROM lintasan AS b
+            JOIN lintasan AS a
+              ON a.perjalanan_id = b.perjalanan_id
+             AND a.urut = (
+               SELECT MAX(x.urut)
+               FROM lintasan AS x
+               WHERE x.perjalanan_id = b.perjalanan_id
+                 AND x.urut < b.urut
+             )
+            JOIN titik AS ta ON ta.urut = a.urut
+            JOIN titik AS tb ON tb.urut = b.urut
+            WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80
+          )
+          SELECT w.nama, COUNT(*) AS suntingan
+          FROM kilat AS k
+          JOIN suntingan AS s ON s.lintasan_id = ____
+          JOIN penduduk AS w ON w.nik = ____
+          GROUP BY w.nik, w.nama
+          HAVING ____;
+      - level: 4
+        kind: solution
+        body: "- Yang disambungkan nomor catatannya, bukan nomor perjalanannya, supaya suntingan di titik lain tidak
+          ikut."
+        insertSql: |-
+          WITH kilat AS (
+            SELECT b.id
+            FROM lintasan AS b
+            JOIN lintasan AS a
+              ON a.perjalanan_id = b.perjalanan_id
+             AND a.urut = (
+               SELECT MAX(x.urut)
+               FROM lintasan AS x
+               WHERE x.perjalanan_id = b.perjalanan_id
+                 AND x.urut < b.urut
+             )
+            JOIN titik AS ta ON ta.urut = a.urut
+            JOIN titik AS tb ON tb.urut = b.urut
+            WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80
+          )
+          SELECT w.nama, COUNT(*) AS suntingan
+          FROM kilat AS k
+          JOIN suntingan AS s ON s.lintasan_id = k.id
+          JOIN penduduk AS w ON w.nik = s.nik
+          GROUP BY w.nik, w.nama
+          HAVING COUNT(*) > 1;
+    onComplete: Lima malam, lima jam tiba yang dirapikan, satu tangan.
+    suggestNote:
+      title: Penyunting jam tiba
+      tags:
+        - tersangka
+report:
+  suspects:
+    - id: tersangka
+      label: Nama Tersangka
+      answers:
+        - Winda Larasati
+  identity:
+    - table: penduduk
+      key: nik
+      name: nama
+  lookup:
+    table: penduduk
+    column: nama
+  wrongSuspectNotes:
+    - name: Retno Palupi
+      note: Retno sekali salah mengetik menit, dan sudah melaporkannya sendiri.
+    - name: Obet Kambuaya
+      note: Obet hanya membetulkan jam berangkat yang meleset satu menit. Suntingannya tidak mengubah kecepatan apa
+        pun.
+    - name: Gunawan Sasongko
+      note: Pak Gunawan mengikuti perintah dan mencatat semuanya dengan jujur. Tanpa bukunya, kasus ini tidak ada.
+    - name: Lucia Hartanti
+      note: Bu Lucia tidak pernah mengemudikan uji coba malam.
+  defaultWrongNote: Orang ini tidak berulang kali menyunting catatan yang membuat kereta terlihat terlalu cepat.
+  arrest:
+    scene: penangkapan-kereta-yang-terlalu-cepat
+    subtitle: Ia merapikan jam, dan membuat kereta tua itu terbang.
+    epilogue:
+      file: story/epilog.md

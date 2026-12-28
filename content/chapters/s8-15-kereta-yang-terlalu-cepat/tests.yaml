@@ -1,0 +1,102 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  titik-ke-titik:
+    pass:
+      - |-
+        SELECT a.urut AS dari, b.urut AS ke,
+               (unixepoch(b.waktu) - unixepoch(a.waktu)) / 60 AS menit
+        FROM lintasan AS a
+        JOIN lintasan AS b
+          ON b.perjalanan_id = a.perjalanan_id
+         AND b.urut = a.urut + 1
+        WHERE a.perjalanan_id = 230;
+    fail:
+      - SELECT a.urut AS dari, b.urut AS ke, (unixepoch(b.waktu) - unixepoch(a.waktu)) / 60 AS menit FROM lintasan AS a JOIN lintasan AS b ON b.urut = a.urut + 1 WHERE a.perjalanan_id = 230
+      - SELECT a.urut AS dari, b.urut AS ke, unixepoch(b.waktu) - unixepoch(a.waktu) AS menit FROM lintasan AS a JOIN lintasan AS b ON b.perjalanan_id = a.perjalanan_id AND b.urut = a.urut + 1 WHERE a.perjalanan_id = 230
+    expectMistake:
+      - sql: SELECT a.urut AS dari, b.urut AS ke, (unixepoch(b.waktu) - unixepoch(a.waktu)) / 60 AS menit FROM lintasan AS a JOIN lintasan AS b ON b.urut = a.urut + 1 WHERE a.perjalanan_id = 230
+        mistake: 0
+      - sql: SELECT a.urut AS dari, b.urut AS ke, unixepoch(b.waktu) - unixepoch(a.waktu) AS menit FROM lintasan AS a JOIN lintasan AS b ON b.perjalanan_id = a.perjalanan_id AND b.urut = a.urut + 1 WHERE a.perjalanan_id = 230
+        mistake: 1
+  lebih-dari-delapan-puluh:
+    pass:
+      - |-
+        SELECT a.perjalanan_id, b.urut,
+               ROUND((tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu))) AS kecepatan
+        FROM lintasan AS a
+        JOIN lintasan AS b
+          ON b.perjalanan_id = a.perjalanan_id
+         AND b.urut = a.urut + 1
+        JOIN titik AS ta ON ta.urut = a.urut
+        JOIN titik AS tb ON tb.urut = b.urut
+        WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80;
+    fail:
+      - SELECT a.perjalanan_id, b.urut, (tb.km - ta.km) / (unixepoch(b.waktu) - unixepoch(a.waktu)) AS kecepatan FROM lintasan AS a JOIN lintasan AS b ON b.perjalanan_id = a.perjalanan_id AND b.urut = a.urut + 1 JOIN titik AS ta ON ta.urut = a.urut JOIN titik AS tb ON tb.urut = b.urut WHERE (tb.km - ta.km) / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80
+    expectMistake:
+      - sql: SELECT a.perjalanan_id, b.urut, (tb.km - ta.km) / (unixepoch(b.waktu) - unixepoch(a.waktu)) AS kecepatan FROM lintasan AS a JOIN lintasan AS b ON b.perjalanan_id = a.perjalanan_id AND b.urut = a.urut + 1 JOIN titik AS ta ON ta.urut = a.urut JOIN titik AS tb ON tb.urut = b.urut WHERE (tb.km - ta.km) / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80
+        mistake: 0
+  titik-yang-hilang:
+    pass:
+      - |-
+        SELECT b.perjalanan_id, b.urut,
+               ROUND((tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu))) AS kecepatan
+        FROM lintasan AS b
+        JOIN lintasan AS a
+          ON a.perjalanan_id = b.perjalanan_id
+         AND a.urut = (
+           SELECT MAX(x.urut)
+           FROM lintasan AS x
+           WHERE x.perjalanan_id = b.perjalanan_id
+             AND x.urut < b.urut
+         )
+        JOIN titik AS ta ON ta.urut = a.urut
+        JOIN titik AS tb ON tb.urut = b.urut
+        WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80;
+      - WITH u AS (SELECT l.perjalanan_id, l.urut, l.waktu, t.km, LAG(l.waktu) OVER w AS waktu_lalu, LAG(t.km) OVER w AS km_lalu FROM lintasan AS l JOIN titik AS t ON t.urut = l.urut WINDOW w AS (PARTITION BY l.perjalanan_id ORDER BY l.urut)) SELECT perjalanan_id, urut, (km - km_lalu) * 3600.0 / (unixepoch(waktu) - unixepoch(waktu_lalu)) AS kecepatan FROM u WHERE kecepatan > 80
+    fail:
+      - SELECT a.perjalanan_id, b.urut FROM lintasan AS a JOIN lintasan AS b ON b.perjalanan_id = a.perjalanan_id AND b.urut = a.urut + 1 JOIN titik AS ta ON ta.urut = a.urut JOIN titik AS tb ON tb.urut = b.urut WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80
+    expectMistake:
+      - sql: SELECT a.perjalanan_id, b.urut FROM lintasan AS a JOIN lintasan AS b ON b.perjalanan_id = a.perjalanan_id AND b.urut = a.urut + 1 JOIN titik AS ta ON ta.urut = a.urut JOIN titik AS tb ON tb.urut = b.urut WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80
+        mistake: 0
+  yang-menyunting:
+    pass:
+      - |-
+        WITH kilat AS (
+          SELECT b.id
+          FROM lintasan AS b
+          JOIN lintasan AS a
+            ON a.perjalanan_id = b.perjalanan_id
+           AND a.urut = (
+             SELECT MAX(x.urut)
+             FROM lintasan AS x
+             WHERE x.perjalanan_id = b.perjalanan_id
+               AND x.urut < b.urut
+           )
+          JOIN titik AS ta ON ta.urut = a.urut
+          JOIN titik AS tb ON tb.urut = b.urut
+          WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80
+        )
+        SELECT w.nama, COUNT(*) AS suntingan
+        FROM kilat AS k
+        JOIN suntingan AS s ON s.lintasan_id = k.id
+        JOIN penduduk AS w ON w.nik = s.nik
+        GROUP BY w.nik, w.nama
+        HAVING COUNT(*) > 1;
+    fail:
+      - SELECT w.nama, COUNT(*) AS suntingan FROM suntingan AS s JOIN penduduk AS w ON w.nik = s.nik GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+      - WITH kilat AS (SELECT b.id FROM lintasan AS b JOIN lintasan AS a ON a.perjalanan_id = b.perjalanan_id AND a.urut = (SELECT MAX(x.urut) FROM lintasan AS x WHERE x.perjalanan_id = b.perjalanan_id AND x.urut < b.urut) JOIN titik AS ta ON ta.urut = a.urut JOIN titik AS tb ON tb.urut = b.urut WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80) SELECT w.nama, COUNT(*) AS suntingan FROM kilat AS k JOIN suntingan AS s ON s.lintasan_id = k.id JOIN penduduk AS w ON w.nik = s.nik GROUP BY w.nik, w.nama
+    expectMistake:
+      - sql: SELECT w.nama, COUNT(*) AS suntingan FROM suntingan AS s JOIN penduduk AS w ON w.nik = s.nik GROUP BY w.nik, w.nama HAVING COUNT(*) > 1
+        mistake: 0
+      - sql: WITH kilat AS (SELECT b.id FROM lintasan AS b JOIN lintasan AS a ON a.perjalanan_id = b.perjalanan_id AND a.urut = (SELECT MAX(x.urut) FROM lintasan AS x WHERE x.perjalanan_id = b.perjalanan_id AND x.urut < b.urut) JOIN titik AS ta ON ta.urut = a.urut JOIN titik AS tb ON tb.urut = b.urut WHERE (tb.km - ta.km) * 3600.0 / (unixepoch(b.waktu) - unixepoch(a.waktu)) > 80) SELECT w.nama, COUNT(*) AS suntingan FROM kilat AS k JOIN suntingan AS s ON s.lintasan_id = k.id JOIN penduduk AS w ON w.nik = s.nik GROUP BY w.nik, w.nama
+        mistake: 1
+report:
+  pass:
+    - Winda Larasati
+    - "  WINDA LARASATI "
+  fail:
+    - Retno Palupi
+    - Obet Kambuaya
+    - Gunawan Sasongko
+    - Lucia Hartanti
+    - Winda

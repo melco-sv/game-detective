@@ -2,9 +2,11 @@
  * Level Mudah: "Festival Lampion Rawa Teratai" (docs/05-level.md).
  * Tiga minggu menjelang festival, delapan gangguan kecil. Tiap pelaku dibayar
  * lewat amplop bergambar bunga teratai; Bab 8 menemukan pemberinya.
- * Bab 9-12 (mudah-lanjutan.ts) menemukan orang di baliknya.
+ * Bab 9-12 (mudah-lanjutan.ts) menemukan orang di baliknya; Bab 13-16
+ * (mudah-13-16.ts) terjadi dalam satu malam sesudah sidang.
  */
 import { dt, hari, hm, numbered, table, world, type ChapterDef, type LevelDef, type Sql } from "./lib";
+import { mudah13sampai16 } from "./mudah-13-16";
 import { mudahLanjutan } from "./mudah-lanjutan";
 
 const PENDUDUK_NIK = "FK penduduk.nik" as const;
@@ -1299,5 +1301,5 @@ export const mudah = (): LevelDef => ({
   chiefRole: "Kepala Pos, DID Rawa Teratai",
   helper: "Tegar",
   helperRole: "Analis pos; menulis petunjuk di panel Bantuan",
-  chapters: [bab1(), bab2(), bab3(), bab4(), bab5(), bab6(), bab7(), bab8(), ...mudahLanjutan()],
+  chapters: [bab1(), bab2(), bab3(), bab4(), bab5(), bab6(), bab7(), bab8(), ...mudahLanjutan(), ...mudah13sampai16()],
 });

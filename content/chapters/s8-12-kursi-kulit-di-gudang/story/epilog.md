@@ -8,4 +8,6 @@ Adrian duduk di sebelahnya. Lama ia hanya memandang meriam. "Saya memperbaiki at
 
 Lima belas dari lima belas benda kembali. Kursi kulit dari gudang itu kini ditaruh di Ruang Meriam, dengan tulisan kecil: *Silakan duduk. Lihatlah selama yang Anda mau.*
 
-Malamnya, di peron tiga, Bu Meutia menyerahkan tiket kereta kepadamu, sekali jalan. "Unit Forensik Digital di Menara Angin meminta orang terbaik saya. Saya bilang saya tidak punya orang terbaik." Ia tersenyum tipis. "Saya bilang saya punya *kamu*."
+Malamnya, di peron tiga, Bayu membentangkan denah tiga gerbong berdinding kaca. "Museum punya ide," katanya. "Kalau orang jarang datang ke museum, museumnya yang naik kereta." Lima belas benda, dua minggu keliling, gratis untuk siapa saja.
+
+Bu Meutia membaca denah itu lama sekali. "Benda-benda ini pernah naik kereta kita dalam gelap," katanya. "Mari kita pastikan kali ini mereka sampai."

@@ -1,0 +1,77 @@
+# Dihasilkan oleh scripts/seed/level (npm run content:seed:level). Jangan diedit manual.
+steps:
+  merah-atau-oranye:
+    pass:
+      - |-
+        SELECT nama, nik, baju
+        FROM tamu_syukuran
+        WHERE baju = 'merah'
+           OR baju = 'oranye';
+      - SELECT nama, nik, baju FROM tamu_syukuran WHERE baju IN ('merah', 'oranye')
+    fail:
+      - SELECT nama, nik, baju FROM tamu_syukuran WHERE baju = 'merah' AND baju = 'oranye'
+      - SELECT nama, nik, baju FROM tamu_syukuran WHERE baju = 'merah'
+    expectMistake:
+      - sql: SELECT nama, nik, baju FROM tamu_syukuran WHERE baju = 'merah' AND baju = 'oranye'
+        mistake: 0
+      - sql: SELECT nama, nik, baju FROM tamu_syukuran WHERE baju = 'merah'
+        mistake: 1
+  bukan-orang-sini:
+    pass:
+      - |-
+        SELECT nama, nik, asal
+        FROM tamu_syukuran
+        WHERE (baju = 'merah' OR baju = 'oranye')
+          AND asal <> 'Rawa Teratai';
+      - SELECT nama, nik, asal FROM tamu_syukuran WHERE baju IN ('merah', 'oranye') AND NOT asal = 'Rawa Teratai'
+    fail:
+      - SELECT nama, nik, asal FROM tamu_syukuran WHERE baju = 'merah' OR baju = 'oranye' AND asal <> 'Rawa Teratai'
+    expectMistake:
+      - sql: SELECT nama, nik, asal FROM tamu_syukuran WHERE baju = 'merah' OR baju = 'oranye' AND asal <> 'Rawa Teratai'
+        mistake: 0
+  bukan-sandal:
+    pass:
+      - |-
+        SELECT nama, nik, alas_kaki, pulang
+        FROM tamu_syukuran
+        WHERE (baju = 'merah' OR baju = 'oranye')
+          AND asal <> 'Rawa Teratai'
+          AND alas_kaki NOT IN ('sandal', 'bakiak')
+          AND pulang BETWEEN '14:30' AND '15:00';
+      - SELECT nama, nik, alas_kaki, pulang FROM tamu_syukuran WHERE baju IN ('merah', 'oranye') AND asal <> 'Rawa Teratai' AND alas_kaki <> 'sandal' AND alas_kaki <> 'bakiak' AND pulang >= '14:30' AND pulang <= '15:00'
+    fail:
+      - SELECT nama, nik, alas_kaki, pulang FROM tamu_syukuran WHERE (baju = 'merah' OR baju = 'oranye') AND asal <> 'Rawa Teratai' AND (alas_kaki <> 'sandal' OR alas_kaki <> 'bakiak') AND pulang BETWEEN '14:30' AND '15:00'
+      - SELECT nama, nik, alas_kaki, pulang FROM tamu_syukuran WHERE (baju = 'merah' OR baju = 'oranye') AND asal <> 'Rawa Teratai' AND alas_kaki NOT IN ('sandal', 'bakiak')
+    expectMistake:
+      - sql: SELECT nama, nik, alas_kaki, pulang FROM tamu_syukuran WHERE (baju = 'merah' OR baju = 'oranye') AND asal <> 'Rawa Teratai' AND (alas_kaki <> 'sandal' OR alas_kaki <> 'bakiak') AND pulang BETWEEN '14:30' AND '15:00'
+        mistake: 0
+      - sql: SELECT nama, nik, alas_kaki, pulang FROM tamu_syukuran WHERE (baju = 'merah' OR baju = 'oranye') AND asal <> 'Rawa Teratai' AND alas_kaki NOT IN ('sandal', 'bakiak')
+        mistake: 1
+  bukan-tas:
+    pass:
+      - |-
+        SELECT nama, bawaan_pulang
+        FROM tamu_syukuran
+        WHERE (baju = 'merah' OR baju = 'oranye')
+          AND asal <> 'Rawa Teratai'
+          AND alas_kaki NOT IN ('sandal', 'bakiak')
+          AND pulang BETWEEN '14:30' AND '15:00'
+          AND bawaan_pulang NOT LIKE 'tas%';
+      - SELECT nama, bawaan_pulang FROM tamu_syukuran WHERE baju IN ('merah', 'oranye') AND asal <> 'Rawa Teratai' AND alas_kaki = 'sepatu' AND pulang BETWEEN '14:30' AND '15:00' AND bawaan_pulang LIKE 'bungkusan%'
+    fail:
+      - SELECT nama, bawaan_pulang FROM tamu_syukuran WHERE (baju = 'merah' OR baju = 'oranye') AND asal <> 'Rawa Teratai' AND alas_kaki NOT IN ('sandal', 'bakiak') AND pulang BETWEEN '14:30' AND '15:00' AND bawaan_pulang LIKE 'tas%'
+      - SELECT nama, bawaan_pulang FROM tamu_syukuran WHERE bawaan_pulang NOT LIKE 'tas%' AND pulang BETWEEN '14:30' AND '15:00'
+    expectMistake:
+      - sql: SELECT nama, bawaan_pulang FROM tamu_syukuran WHERE (baju = 'merah' OR baju = 'oranye') AND asal <> 'Rawa Teratai' AND alas_kaki NOT IN ('sandal', 'bakiak') AND pulang BETWEEN '14:30' AND '15:00' AND bawaan_pulang LIKE 'tas%'
+        mistake: 0
+      - sql: SELECT nama, bawaan_pulang FROM tamu_syukuran WHERE bawaan_pulang NOT LIKE 'tas%' AND pulang BETWEEN '14:30' AND '15:00'
+        mistake: 1
+report:
+  pass:
+    - Dodi Firmansyah
+    - "  DODI FIRMANSYAH "
+  fail:
+    - Sekar Ayuningtyas
+    - Rio Pangemanan
+    - Salma Kurniasih
+    - Dodi

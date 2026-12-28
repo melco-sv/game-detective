@@ -82,8 +82,9 @@ export interface LevelDef {
 export interface Orang {
   nik: string;
   nama: string;
+  kel: string;
 }
-const KELURAHAN = ["Rawa Teratai", "Tirtamaya", "Banyu Asri", "Sendang Mulyo", "Kali Jernih", "Niagaraya", "Candrawati", "Gerbang Timur", "Pelabuhan Lama"];
+export const KELURAHAN = ["Rawa Teratai", "Tirtamaya", "Banyu Asri", "Sendang Mulyo", "Kali Jernih", "Niagaraya", "Candrawati", "Gerbang Timur", "Pelabuhan Lama"];
 const JALAN = ["Jl. Kenanga", "Jl. Melati", "Jl. Tirta Kencana", "Jl. Sendang", "Jl. Mawar", "Jl. Pahlawan", "Jl. Cempaka", "Jl. Anggrek", "Jl. Nangka", "Jl. Delima", "Jl. Seroja"];
 const DEPAN_L = ["Adi", "Agung", "Andi", "Arif", "Bambang", "Dedi", "Dimas", "Eko", "Hadi", "Imam", "Joko", "Kevin", "Lukman", "Made", "Oki", "Putu", "Rizky", "Sigit", "Slamet", "Wahyu", "Yoga", "Zainal", "Iwan", "Stefanus", "Marthen", "Rahmat", "Anton", "Irfan"];
 const DEPAN_P = ["Ani", "Ayu", "Citra", "Dian", "Eka", "Fitri", "Gita", "Indah", "Intan", "Kartika", "Lia", "Maya", "Mega", "Novi", "Putri", "Rina", "Tika", "Umi", "Vina", "Yuni", "Desi", "Nanik", "Yohana", "Maria", "Lusi", "Hesti"];
@@ -100,7 +101,12 @@ export const dt = (iso: string, min: number) => new Date(Date.parse(`${iso}T00:0
 /** 'YYYY-MM-DD HH:MM:SS' dari tanggal + detik. */
 export const dts = (iso: string, sec: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + sec * 1000).toISOString().slice(0, 19).replace("T", " ");
 
-export function world(seed: number) {
+/**
+ * Dunia satu bab. `umurCocok` menyesuaikan pekerjaan warga acak dengan umurnya
+ * (tidak ada pensiunan umur 23). Bab 1-12 tidak memakainya supaya data yang
+ * sudah terbit tidak berubah.
+ */
+export function world(seed: number, umurCocok = false) {
   let a = seed >>> 0;
   const rand = () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -127,15 +133,18 @@ export function world(seed: number) {
     const [y, m, d] = lahir.split("-").map(Number) as [number, number, number];
     const nik = `9971${pad(KELURAHAN.indexOf(kel) + 1)}${pad(jk === "P" ? d + 40 : d)}${pad(m)}${pad(y % 100)}${pad(rows.length + 1, 4)}`;
     rows.push([nik, nama, jk, lahir, pekerjaan, `${pick(JALAN)} No. ${int(1, 90)}`, kel]);
-    return { nik, nama };
+    return { nik, nama, kel };
   };
-  const warga = (n: number, pekerjaan?: string): Orang[] => {
+  const warga = (n: number, pekerjaan?: string, kel?: string): Orang[] => {
     const out: Orang[] = [];
     while (out.length < n) {
       const jk = rand() < 0.5 ? "L" : "P";
       const nama = `${pick(jk === "L" ? DEPAN_L : DEPAN_P)} ${pick(BELAKANG)}`;
       if (names.has(nama)) continue;
-      out.push(orang(nama, jk, `${int(1958, 2006)}-${pad(int(1, 12))}-${pad(int(1, 28))}`, pekerjaan ?? pick(KERJA)));
+      const lahir = `${int(1958, 2006)}-${pad(int(1, 12))}-${pad(int(1, 28))}`;
+      let kerja = pekerjaan ?? pick(KERJA);
+      if (umurCocok && ((kerja === "Pensiunan" && lahir > "1971") || (kerja === "Mahasiswa" && lahir < "1998"))) kerja = "Karyawan swasta";
+      out.push(orang(nama, jk, lahir, kerja, kel));
     }
     return out;
   };
